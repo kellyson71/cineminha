@@ -190,3 +190,5 @@ button.im-ficha.clica:hover { transform: translateY(-1cqh) rotate(0deg) scale(1.
 }
 @media (prefers-reduced-motion: reduce) { .im *, .im *::before, .im *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 .im-extras-btn { height: 4.4cqh; font-size: max(11px, 1.8cqh); }
+.im-espia { padding: .4cqh 1.2cqh; border-radius: .5cqh; background: rgba(0,0,0,.45); border: 1px dashed rgba(255,217,138,.5); color: rgba(255,217,138,.85); font: 400 max(11px, 1.7cqh) var(--im-maq); }
+.im-espia b { color: var(--im-luz); font: 600 max(12px, 1.9cqh) var(--im-tit); letter-spacing: .05cqh; }

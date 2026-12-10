@@ -156,3 +156,6 @@ button.up-placa.clica:hover { transform: translateY(-.8cqh) rotate(0deg); }
   .up-tutorial { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { .up *, .up *::before, .up *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+.up-num { position: relative; }
+.up-espia { position: absolute; top: 100%; left: 50%; translate: -50% .2cqh; white-space: nowrap; font: 700 max(10px, 1.5cqh) var(--up-corpo); color: rgba(43,33,24,.55); pointer-events: none; }
+.up-carta__nums:has(.up-espia) { row-gap: 3cqh; }

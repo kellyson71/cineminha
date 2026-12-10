@@ -294,12 +294,12 @@ export function criaDobradinha(ctx) {
   function difunde() {
     if (!G) return
     G.seq++; G.t = Date.now()
-    ls.set('db.G', { ...G, fila: undefined }) // a fila do admin não fica salva em lugar nenhum
-    const ks = new Set([...ctx.presentes(), ...G.js.map(j => j.key), ...Object.keys(G.conv || {})])
-    for (const k of ks) if (k !== me.key) ctx.sendTo(k, { db: { v: vista(k) } })
     // cópia completa para o sucessor (o próximo jogador conectado), para ele assumir se eu cair
     const pres = new Set(ctx.presentes())
     G.sucessor = G.js.map(j => j.key).find(k => k !== me.key && pres.has(k)) || [...pres].find(k => k !== me.key) || null
+    ls.set('db.G', { ...G, fila: undefined }) // a fila do admin não fica salva em lugar nenhum
+    const ks = new Set([...ctx.presentes(), ...G.js.map(j => j.key), ...Object.keys(G.conv || {})])
+    for (const k of ks) if (k !== me.key) ctx.sendTo(k, { db: { v: { ...vista(k), suc: G.sucessor } } })
     if (G.sucessor) ctx.sendTo(G.sucessor, { db: { bk: { ...G, fila: undefined } } })
     aplica(vista(me.key))
   }
@@ -431,6 +431,8 @@ export function criaDobradinha(ctx) {
     if (d.op) { if (G && G.host === me.key) hostRecebe(d.op, deKey); return }
     if (d.fim) { if (V?.id === d.fim) aplica(null); return }
     if (d.bk) { if (d.bk.host === deKey) backup = d.bk; return }
+    // cópia velha de quando eu era o sucessor: descarta (senão dois assumem ao mesmo tempo quando o host cai)
+    if (d.v && backup && backup.id === d.v.id && d.v.suc !== me.key) backup = null
     if (d.v) {
       // eu caí e alguém assumiu: deixo de ser host
       if (G && d.v.id === G.id && d.v.host !== me.key) { clearTimeout(timer); G = null; ls.set('db.G', null) }

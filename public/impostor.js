@@ -14,6 +14,7 @@ const MODOS = {
   parecida: ['Palavra parecida', 'O impostor recebe outra palavra do mesmo tema e nem sabe que é o impostor'],
 }
 const PTS = { inocente: 1, impostor: 2, roubo: 3 }
+const ADMIN = 'kellyson' // admin logado: um clique no logo mostra a palavra e quem é o impostor (como o mapa no Codnames)
 
 const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n }
 const embaralha = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]] } return a }
@@ -270,6 +271,8 @@ export function criaImpostor(ctx) {
       op: { modo: G.op.modo, imps: G.op.imps, cats: G.op.cats, nExtras: G.op.extras.length },
       js: G.js.map(j => ({ key: j.key, nome: j.nome, pontos: j.pontos })),
       minha, nImps: r?.imps.length || 0,
+      // a trapaça do admin vai só para ele, à parte (a tela só mostra se ele clicar no logo)
+      espia: k === ADMIN && r && !fim ? { palavra: r.palavra, cat: r.cat, falsa: r.modo === 'parecida' ? r.falsa : null, imps: r.imps } : null,
       r: r && {
         modo: r.modo, pegos: r.pegos, vistos: Object.keys(r.vistos), perg: r.perg, nPerg: r.nPerg, pedidos: Object.keys(r.pedidos),
         votaram: Object.keys(r.votos), meuVoto: r.votos[k] || null, votacao: r.votacao, ultVoto: r.ultVoto, chute: r.chute,
@@ -326,7 +329,8 @@ export function criaImpostor(ctx) {
   }, 1500)
 
   /* ================================================================ cliente */
-  let V = null, ultEv = 0, dispensado = ''
+  let V = null, ultEv = 0, dispensado = '', espiaAdmin = false
+  const souAdmin = () => me.key === ADMIN && me.admin && V?.espia
   const vistos = new Set()
   const novo = k => vistos.has(k) ? false : (vistos.add(k), true)
   const souHost = () => V && V.host === me.key
@@ -353,6 +357,7 @@ export function criaImpostor(ctx) {
   }
   function aplica(v) {
     const antes = V
+    if (!v || antes?.id !== v.id) espiaAdmin = false
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
     V = v
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []
@@ -400,7 +405,8 @@ export function criaImpostor(ctx) {
     const qual = ativo?.classList.contains('im-extras__in') ? '.im-extras__in' : '.im-chute__in'
     const sel = ativo && [ativo.selectionStart, ativo.selectionEnd]
     const topo = el('header', { className: 'im-topo' },
-      el('span', { className: 'im-logo' }, el('b', { textContent: 'Impostor' })),
+      el('span', { className: 'im-logo', onclick: () => { if (!souAdmin()) return; espiaAdmin = !espiaAdmin; ctx.logInterno?.(`trapaça do admin ${espiaAdmin ? 'aberta' : 'fechada'}`); render() } }, el('b', { textContent: 'Impostor' })),
+      espiaAdmin && souAdmin() ? el('span', { className: 'im-espia', title: 'Só você vê (admin)' }, el('b', { textContent: V.espia.palavra }), V.espia.falsa ? ` · impostor recebeu ${V.espia.falsa}` : '', ` · impostor: ${V.espia.imps.map(N).join(' e ')}`) : '',
       V.rodada && V.fase !== 'convite' ? el('span', { className: 'im-chip', textContent: `Rodada ${V.rodada}` }) : '',
       V.nImps > 1 && V.fase !== 'convite' ? el('span', { className: 'im-chip im-chip--red', textContent: `${V.nImps} impostores` }) : '',
       el('span', { className: 'im-grow' }),

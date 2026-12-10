@@ -9,6 +9,7 @@ const SOM = n => `jogos/coup/sons/${n}.mp3`
 const SONS = ['embaralhar', 'desliza1', 'desliza2', 'desliza3', 'poe1', 'poe2', 'leque', 'carimbo', 'papel', 'vez', 'clique', 'tique']
 const VOL = { embaralhar: .5, carimbo: .6, papel: .5, vez: .5, clique: .3, tique: .3 }
 const SAIU_MS = 12000, HOST_MS = 10000, MIN_JOG = 3, TOTAL = 13
+const ADMIN = 'kellyson' // admin logado: um clique no logo mostra a carta quando é ele quem adivinha (como o mapa no Codnames)
 const CORES = ['#ff8f8f', '#ffc46b', '#8fe3a1', '#8fd0ff', '#d6a8ff']
 
 const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n }
@@ -246,6 +247,8 @@ export function criaUmaPalavra(ctx) {
         dicas, enviaram: Object.keys(c.dicas), minhas: c.dicas[k] || null, prontos: Object.keys(c.prontos), chute: c.chute, res: c.res, aceito: c.aceito || null, extra: aberto && c.extra ? c.extra[0] : c.extra ? '?' : null }
     }
     return { id: G.id, seq: G.seq, host: G.host, hostNome: G.hostNome, fase: f, conv: G.conv, op: { nExtras: G.op.extras.length },
+      // a trapaça do admin vai só para ele, à parte (a tela só mostra se ele clicar no logo)
+      espia: k === ADMIN && c && souQuem && f !== 'mostra' && f !== 'fim' ? { carta: c.carta, num: c.num } : null,
       js: G.js.map(j => ({ key: j.key, nome: j.nome })), cur, monte: G.monte.length, feitas: G.feitas, total: TOTAL, cancelada: !!G.cancelada, ev: G.ev }
   }
   function difunde() {
@@ -294,7 +297,8 @@ export function criaUmaPalavra(ctx) {
   }, 1500)
 
   /* ================================================================ cliente */
-  let V = null, ultEv = 0, dispensado = ''
+  let V = null, ultEv = 0, dispensado = '', espiaAdmin = false
+  const souAdmin = () => me.key === ADMIN && me.admin && V?.espia
   const vistos = new Set()
   const novo = k => vistos.has(k) ? false : (vistos.add(k), true)
   const souHost = () => V && V.host === me.key
@@ -320,6 +324,7 @@ export function criaUmaPalavra(ctx) {
   }
   function aplica(v) {
     const antes = V
+    if (!v || antes?.id !== v.id) espiaAdmin = false
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
     V = v
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []
@@ -366,7 +371,7 @@ export function criaUmaPalavra(ctx) {
     const qual = ativo ? `.up-in[data-campo="${ativo.dataset.campo}"]` : ''
     const sel = ativo && [ativo.selectionStart, ativo.selectionEnd]
     const topo = el('header', { className: 'up-topo' },
-      el('span', { className: 'up-logo' }, el('b', { textContent: 'Uma Palavra' })),
+      el('span', { className: 'up-logo', onclick: () => { if (!souAdmin()) return; espiaAdmin = !espiaAdmin; ctx.logInterno?.(`trapaça do admin ${espiaAdmin ? 'aberta' : 'fechada'}`); render() } }, el('b', { textContent: 'Uma Palavra' })),
       V.fase !== 'convite' ? trilha() : '',
       el('span', { className: 'up-grow' }),
       souHost() ? botao(icon('x'), encerrar, 'up-btn--ic', 'Encerrar a mesa para todo mundo')
@@ -434,6 +439,7 @@ export function criaUmaPalavra(ctx) {
         el('span', { className: 'up-carta__logo', textContent: 'Uma Palavra' }),
         el('div', { className: 'up-carta__nums' }, ...[1, 2, 3, 4, 5].map(n => {
           const b = el(escolhendo ? 'button' : 'span', { type: 'button', className: 'up-num' + (c.num === n ? ' on' : ''), style: `--cor:${CORES[n - 1]}`, textContent: n })
+          if (espiaAdmin && souAdmin()) b.append(el('small', { className: 'up-espia', textContent: V.espia.carta[n - 1] }))
           if (escolhendo) b.addEventListener('click', () => { som('poe'); manda({ op: 'escolhe', num: n }) })
           return b
         })))

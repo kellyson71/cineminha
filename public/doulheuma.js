@@ -276,12 +276,12 @@ export function criaDouLheUma(ctx) {
   function difunde() {
     if (!G) return
     G.seq++; G.t = Date.now()
+    const pres = new Set(ctx.presentes())
+    G.sucessor = G.js.map(j => j.key).find(k => k !== me.key && pres.has(k)) || [...pres].find(k => k !== me.key) || null
     ls.set('du.G', G)
     const v = vista()
     const ks = new Set([...ctx.presentes(), ...G.js.map(j => j.key), ...Object.keys(G.conv || {})])
-    for (const k of ks) if (k !== me.key) ctx.sendTo(k, { du: { v } })
-    const pres = new Set(ctx.presentes())
-    G.sucessor = G.js.map(j => j.key).find(k => k !== me.key && pres.has(k)) || [...pres].find(k => k !== me.key) || null
+    for (const k of ks) if (k !== me.key) ctx.sendTo(k, { du: { v: { ...v, suc: G.sucessor } } })
     if (G.sucessor) ctx.sendTo(G.sucessor, { du: { bk: G } })
     aplica(vista())
   }
@@ -353,6 +353,8 @@ export function criaDouLheUma(ctx) {
     if (d.op) { if (G && G.host === me.key) hostRecebe(d.op, deKey); return }
     if (d.fim) { if (V?.id === d.fim) aplica(null); return }
     if (d.bk) { if (d.bk.host === deKey) backup = d.bk; return }
+    // cópia velha de quando eu era o sucessor: descarta (senão dois assumem ao mesmo tempo quando o host cai)
+    if (d.v && backup && backup.id === d.v.id && d.v.suc !== me.key) backup = null
     if (d.v) {
       if (G && d.v.id === G.id && d.v.host !== me.key) { G = null; ls.set('du.G', null) }
       if (d.v.id === dispensado) return
