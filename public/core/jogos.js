@@ -11,8 +11,10 @@ export const JOGOS = {
   du: { nome: 'Dou-lhe Uma', mod: './doulheuma.js', cria: 'criaDouLheUma', tela: 'du', on: 'du-on', css: ['doulheuma.css'], fontes: 'family=Bowlby+One+SC&family=Archivo+Narrow:wght@500;600;700' },
   qq: { nome: 'Quadro a Quadro', mod: './quadro.js', cria: 'criaQuadro', tela: 'qq', on: 'qq-on', css: ['quadro.css'], fontes: 'family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700' },
   ag: { nome: 'Codnames', mod: './agentes.js', cria: 'criaAgentes', tela: 'ag', on: 'ag-on', css: ['agentes.css'], fontes: 'family=Alfa+Slab+One&family=Barlow+Condensed:wght@500;600;700;800' },
+  im: { nome: 'Impostor', mod: './impostor.js', cria: 'criaImpostor', tela: 'im', on: 'im-on', css: ['impostor.css'], fontes: 'family=Special+Elite&family=Oswald:wght@500;600;700' },
+  up: { nome: 'Uma Palavra', mod: './umapalavra.js', cria: 'criaUmaPalavra', tela: 'up', on: 'up-on', css: ['umapalavra.css'], fontes: 'family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&family=Nunito:wght@500;700;800' },
   nt: { nome: 'Na Testa', mod: './natesta.js', cria: 'criaNaTesta', tela: 'nt', on: 'nt-on', css: ['natesta.css'], fontes: 'family=Gochi+Hand&family=Outfit:wght@400;600;700' },
 }
 
 // mensagem da ação "jogo" → [id do jogo, conteúdo]. O Faixa a Faixa manda sem envelope.
-export const jogoDaMsg = d => d?.coup ? ['coup', d.coup] : d?.dc ? ['dc', d.dc] : d?.pp ? ['pp', d.pp] : d?.ab ? ['ab', d.ab] : d?.db ? ['db', d.db] : d?.du ? ['du', d.du] : d?.nt ? ['nt', d.nt] : d?.qq ? ['qq', d.qq] : d?.ag ? ['ag', d.ag] : ['faixa', d]
+export const jogoDaMsg = d => d?.coup ? ['coup', d.coup] : d?.dc ? ['dc', d.dc] : d?.pp ? ['pp', d.pp] : d?.ab ? ['ab', d.ab] : d?.db ? ['db', d.db] : d?.du ? ['du', d.du] : d?.nt ? ['nt', d.nt] : d?.qq ? ['qq', d.qq] : d?.ag ? ['ag', d.ag] : d?.im ? ['im', d.im] : d?.up ? ['up', d.up] : ['faixa', d]

@@ -1,0 +1,631 @@
+// Impostor: todo mundo recebe a mesma palavra secreta, menos o impostor. Em voz, um pergunta para o outro sobre a palavra
+// (quem respondeu escolhe a quem perguntar). Quando a maioria pedir, votação secreta. Pegaram o impostor? Ele ainda pode
+// chutar a palavra e roubar a vitória. Com dois impostores, uma votação por impostor; um voto errado e eles vencem.
+// Mesma estrutura dos outros jogos: o host guarda tudo e manda para cada um só o que pode ver ({ im: ... }).
+import { CATEGORIAS } from './jogos/impostor/palavras.js'
+
+const SOM = n => `jogos/coup/sons/${n}.mp3`
+const SONS = ['embaralhar', 'desliza1', 'desliza2', 'desliza3', 'poe1', 'poe2', 'leque', 'carimbo', 'papel', 'vez', 'clique', 'tique']
+const VOL = { embaralhar: .5, carimbo: .6, papel: .5, vez: .5, clique: .3, tique: .3 }
+const SAIU_MS = 12000, HOST_MS = 10000, MIN_JOG = 3
+const MODOS = {
+  categoria: ['Só o tema', 'O impostor sabe o tema da palavra'],
+  nada: ['Nada', 'O impostor não sabe nem o tema'],
+  parecida: ['Palavra parecida', 'O impostor recebe outra palavra do mesmo tema e nem sabe que é o impostor'],
+}
+const PTS = { inocente: 1, impostor: 2, roubo: 3 }
+
+const rnd = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n }
+const embaralha = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]] } return a }
+const sorteio = a => a[rnd(a.length)]
+const ls = { get: k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} } }
+const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/^(o |a |um |uma |e |eh )+/, '').replace(/[^a-z0-9]+/g, ' ').trim()
+function dist(a, b) {
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)])
+  for (let j = 1; j <= n; j++) d[0][j] = j
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+  return d[m][n]
+}
+const bate = (chute, certa) => { const p = norm(chute), t = norm(certa); if (p.length < 2) return false; return p === t || p.replace(/ /g, '') === t.replace(/ /g, '') || p.replace(/s$/, '') === t.replace(/s$/, '') || dist(p, t) <= Math.floor(t.length * .2) }
+// "palavra" ou "palavra: tema", uma por linha
+const leExtras = txt => String(txt || '').split(/\n|;/).map(l => l.split(':')).map(([p, c]) => ({ p: (p || '').replace(/\s+/g, ' ').trim().slice(0, 40), c: (c || '').replace(/\s+/g, ' ').trim().slice(0, 30) })).filter(x => x.p.length > 1).slice(0, 200)
+
+export function criaImpostor(ctx) {
+  const { icon, toast, sysMsg, me } = ctx
+  const tela = ctx.tela
+  const el = (tag, props = {}, ...kids) => {
+    const dados = {}, resto = {}
+    for (const [k, v] of Object.entries(props)) (k.startsWith('data-') ? dados : resto)[k] = v
+    const n = ctx.el(tag, resto, ...kids.flat())
+    for (const [k, v] of Object.entries(dados)) n.setAttribute(k, v)
+    return n
+  }
+
+  /* ================================================================ host: estado completo */
+  let G = null, restaurou = false
+  const ausDesde = new Map()
+  const jog = k => G?.js.find(j => j.key === k)
+  const ev = e => { G.ev.push({ ...e, n: ++G.evN }); if (G.ev.length > 30) G.ev.splice(0, G.ev.length - 30) }
+  const novoId = () => Math.random().toString(36).slice(2, 9)
+  const presentes = () => new Set(ctx.presentes())
+  // quem ainda está no jogo da rodada (impostor pego sai das perguntas e da votação)
+  const ativos = () => G.js.map(j => j.key).filter(k => !G.r?.pegos.includes(k))
+  const soltos = () => G.r.imps.filter(k => jog(k) && !G.r.pegos.includes(k))
+  const qtdImps = n => Math.max(1, Math.min(G.op.imps || (n >= 7 ? 2 : 1), Math.floor((n - 1) / 2)))
+
+  function abrir(chamados) {
+    const op = ls.get('im.op') || {}
+    G = { id: novoId(), host: me.key, hostNome: me.name, fase: 'convite',
+      op: { modo: MODOS[op.modo] ? op.modo : 'categoria', imps: [1, 2, 3].includes(op.imps) ? op.imps : 0, cats: (op.cats || []).filter(c => CATEGORIAS[c]), extras: Array.isArray(op.extras) ? op.extras : [] },
+      conv: Object.fromEntries(ctx.presentes().map(k => [k, k === me.key || chamados?.includes(k) ? 'sim' : '?'])),
+      js: [], r: null, rodada: 0, usadas: [], ev: [], evN: 0, seq: 0, t: Date.now() }
+    sysMsg(`${me.name} abriu uma mesa de Impostor`)
+    difunde()
+  }
+  const temaPorNome = nome => Object.keys(CATEGORIAS).find(k => norm(CATEGORIAS[k].nome) === norm(nome))
+  // a palavra "parecida" do impostor: outra do mesmo tema
+  function outraDoTema(cat, p) {
+    const k = temaPorNome(cat)
+    let lista = k ? CATEGORIAS[k].itens : G.op.extras.filter(x => norm(x.c) === norm(cat)).map(x => x.p)
+    lista = lista.filter(x => norm(x) !== norm(p))
+    if (!lista.length) lista = G.op.extras.map(x => x.p).filter(x => norm(x) !== norm(p))
+    if (!lista.length) lista = Object.values(CATEGORIAS).flatMap(c => c.itens).filter(x => norm(x) !== norm(p))
+    return sorteio(lista)
+  }
+  // palavras da galera primeiro (sem repetir); depois o banco, nos temas escolhidos
+  function sorteiaPalavra() {
+    const usadas = new Set(G.usadas)
+    const extras = G.op.extras.filter(x => !usadas.has(x.p))
+    let w
+    if (extras.length) { const x = sorteio(extras); w = { p: x.p, cat: x.c ? (CATEGORIAS[temaPorNome(x.c)]?.nome || x.c) : 'Da galera' } }
+    else {
+      const cats = G.op.cats.length ? G.op.cats : Object.keys(CATEGORIAS)
+      const todas = cats.flatMap(c => CATEGORIAS[c].itens.map(p => ({ p, cat: CATEGORIAS[c].nome })))
+      let pool = todas.filter(x => !usadas.has(x.p))
+      if (!pool.length) { G.usadas = []; pool = todas }
+      w = sorteio(pool)
+    }
+    G.usadas.push(w.p); if (G.usadas.length > 500) G.usadas.splice(0, 100)
+    return { ...w, falsa: outraDoTema(w.cat, w.p) }
+  }
+  function comecar() {
+    if (G?.fase !== 'convite') return
+    const pres = presentes()
+    const ks = embaralha(Object.keys(G.conv).filter(k => G.conv[k] === 'sim' && pres.has(k)))
+    if (ks.length < MIN_JOG) return toast(`Precisa de pelo menos ${MIN_JOG} pessoas.`)
+    ls.set('im.op', G.op)
+    G.js = ks.map(k => ({ key: k, nome: ctx.nomeDe(k), pontos: 0 }))
+    sysMsg(`Impostor começou: ${G.js.map(j => j.nome).join(', ')}`)
+    novaRodada()
+  }
+  function novaRodada() {
+    if (G.js.length < MIN_JOG) return toast(`Precisa de pelo menos ${MIN_JOG} pessoas.`)
+    const w = sorteiaPalavra(), ks = G.js.map(j => j.key)
+    G.rodada++
+    G.r = { palavra: w.p, cat: w.cat, falsa: w.falsa, modo: G.op.modo, imps: embaralha(ks.slice()).slice(0, qtdImps(ks.length)), pegos: [],
+      vistos: {}, perg: null, nPerg: 0, pedidos: {}, votos: {}, votacao: 0, ultVoto: null, chute: null, res: null, ganhos: {}, votosFim: null }
+    G.fase = 'espia'
+    ev({ t: 'inicio', rodada: G.rodada })
+    difunde()
+  }
+  function viu(key) {
+    if (G.fase !== 'espia' || !jog(key)) return
+    G.r.vistos[key] = true
+    const pres = presentes()
+    if (G.js.every(j => G.r.vistos[j.key] || !pres.has(j.key))) return comecaPerguntas()
+    difunde()
+  }
+  function comecaPerguntas() {
+    G.fase = 'perguntas'
+    const a = ativos(), de = sorteio(a)
+    G.r.perg = { de, para: sorteio(a.filter(k => k !== de)) }
+    G.r.nPerg = 1
+    ev({ t: 'perg', ...G.r.perg })
+    difunde()
+  }
+  // quem acabou de responder escolhe a quem perguntar (não pode devolver para quem perguntou, se houver outra opção)
+  const alvosDe = (key, de) => { const a = ativos().filter(k => k !== key); const sem = a.filter(k => k !== de); return sem.length ? sem : a }
+  function passa(key, alvo, forca) {
+    const p = G.r?.perg
+    if (G.fase !== 'perguntas' || !p || (key !== p.para && !forca)) return
+    if (!alvosDe(p.para, p.de).includes(alvo)) return
+    G.r.perg = { de: p.para, para: alvo }
+    G.r.nPerg++
+    ev({ t: 'perg', ...G.r.perg })
+    difunde()
+  }
+  function sorteiaPerg(key) {
+    const p = G.r?.perg
+    if (G.fase !== 'perguntas' || !p || (key !== p.para && key !== G.host)) return
+    passa(key, sorteio(alvosDe(p.para, p.de)), true)
+  }
+  // pedir votação: abre quando mais da metade de quem está jogando pede
+  function pede(key) {
+    if (G.fase !== 'perguntas' || !ativos().includes(key)) return
+    if (G.r.pedidos[key]) delete G.r.pedidos[key]; else G.r.pedidos[key] = true
+    ev({ t: 'pedido', key, on: !!G.r.pedidos[key] })
+    const a = ativos()
+    if (a.filter(k => G.r.pedidos[k]).length > a.length / 2) return abreVotacao()
+    difunde()
+  }
+  function abreVotacao() {
+    if (G.fase !== 'perguntas') return
+    G.fase = 'votacao'; G.r.votos = {}; G.r.pedidos = {}; G.r.votacao++
+    ev({ t: 'votacao' })
+    difunde()
+  }
+  function vota(key, alvo) {
+    if (G.fase !== 'votacao' || !ativos().includes(key)) return
+    if (alvo !== 'pular' && (!ativos().includes(alvo) || alvo === key)) return
+    G.r.votos[key] = alvo
+    ev({ t: 'votou', key })
+    const pres = presentes()
+    if (ativos().filter(k => pres.has(k)).every(k => G.r.votos[k])) return apura()
+    difunde()
+  }
+  function apura() {
+    if (G.fase !== 'votacao') return
+    const cont = {}
+    for (const a of Object.values(G.r.votos)) cont[a] = (cont[a] || 0) + 1
+    const pular = cont.pular || 0; delete cont.pular
+    const max = Math.max(0, ...Object.values(cont)), topo = Object.keys(cont).filter(k => cont[k] === max)
+    const acusado = max && topo.length === 1 && max > pular ? topo[0] : null
+    G.r.ultVoto = { cont, pular, acusado, votos: { ...G.r.votos } }
+    G.r.votos = {}
+    if (!acusado) { G.fase = 'perguntas'; ev({ t: 'apurou', acusado: null }); return difunde() }
+    if (!G.r.imps.includes(acusado)) return fimRodada('imp', acusado)
+    G.r.pegos.push(acusado)
+    G.r.chute = { key: acusado, txt: '', certo: false }
+    G.fase = 'chute'
+    ev({ t: 'pego', key: acusado })
+    difunde()
+  }
+  function chuta(key, txt, desiste) {
+    if (G.fase !== 'chute' || G.r.chute?.key !== key) return
+    txt = desiste ? '' : String(txt || '').replace(/\s+/g, ' ').trim().slice(0, 40)
+    if (!desiste && !txt) return
+    const certo = !!txt && bate(txt, G.r.palavra)
+    Object.assign(G.r.chute, { txt, certo, feito: true })
+    ev({ t: 'chute', key, txt, certo })
+    if (certo) return fimRodada('roubou', key)
+    segueOuFecha()
+  }
+  // depois de um impostor pego (e o chute errado): ainda tem impostor solto? Mais perguntas e outra votação
+  function segueOuFecha() {
+    if (!soltos().length) return fimRodada('grupo')
+    G.fase = 'perguntas'
+    const a = ativos(), p = G.r.perg
+    if (!p || !a.includes(p.de) || !a.includes(p.para)) { const de = sorteio(a); G.r.perg = { de, para: sorteio(a.filter(k => k !== de)) } }
+    ev({ t: 'segue', resta: soltos().length })
+    difunde()
+  }
+  function fimRodada(res, quem) {
+    const r = G.r, g = {}
+    if (res === 'grupo') for (const j of G.js) if (!r.imps.includes(j.key)) g[j.key] = PTS.inocente
+    if (res === 'imp') for (const k of r.imps) if (jog(k)) g[k] = PTS.impostor
+    if (res === 'roubou') { for (const k of r.imps) if (jog(k) && !r.pegos.includes(k)) g[k] = PTS.impostor; g[quem] = PTS.roubo }
+    for (const [k, p] of Object.entries(g)) { const j = jog(k); if (j) j.pontos += p }
+    r.res = res; r.quem = quem || null; r.ganhos = g
+    G.fase = 'resultado'
+    ev({ t: 'fim', res, quem: quem || null })
+    difunde()
+  }
+  function revanche() {
+    const ant = new Set(G.js.map(j => j.key))
+    G.conv = Object.fromEntries(ctx.presentes().map(k => [k, ant.has(k) || k === me.key ? 'sim' : '?']))
+    Object.assign(G, { id: novoId(), fase: 'convite', js: [], r: null, rodada: 0, ev: [], evN: 0 })
+    difunde()
+  }
+  function remove(key) {
+    if (G.fase === 'convite') { if (key in G.conv) { delete G.conv[key]; difunde() } return }
+    const i = G.js.findIndex(j => j.key === key)
+    if (i < 0) return
+    const j = G.js[i], r = G.r
+    G.js.splice(i, 1)
+    ausDesde.delete(key)
+    ev({ t: 'saiu', key, nome: j.nome }); sysMsg(`${j.nome} saiu do Impostor`)
+    if (G.fase === 'resultado' || !r) return difunde()
+    delete r.vistos[key]; delete r.pedidos[key]; delete r.votos[key]
+    for (const [k, a] of Object.entries(r.votos)) if (a === key) delete r.votos[k]
+    if (G.js.length < MIN_JOG) return fimRodada('cancelada')
+    if (G.fase === 'chute' && r.chute?.key === key) return segueOuFecha()
+    if (r.imps.includes(key) && !r.pegos.includes(key) && !soltos().length) return fimRodada('fugiu', key)
+    if (G.fase === 'espia') { const pres = presentes(); if (G.js.every(x => r.vistos[x.key] || !pres.has(x.key))) return comecaPerguntas(); return difunde() }
+    const a = ativos(), p = r.perg
+    if (p && (p.de === key || p.para === key)) { const de = a.includes(p.de) ? p.de : sorteio(a); r.perg = { de, para: sorteio(a.filter(k => k !== de)) }; ev({ t: 'perg', ...r.perg }) }
+    if (G.fase === 'votacao') { const pres = presentes(); if (a.filter(k => pres.has(k)).every(k => r.votos[k])) return apura() }
+    difunde()
+  }
+  function hostRecebe(d, key) {
+    if (!G || !key || d.id !== G.id) return
+    const host = key === G.host
+    switch (d.op) {
+      case 'resp': if (G.fase === 'convite') { G.conv[key] = d.sim ? 'sim' : 'nao'; difunde() } break
+      case 'sai': if (!host) remove(key); break
+      case 'viu': viu(key); break
+      case 'pulaEspia': if (host && G.fase === 'espia') comecaPerguntas(); break
+      case 'passa': passa(key, d.alvo); break
+      case 'sorteia': sorteiaPerg(key); break
+      case 'pede': pede(key); break
+      case 'votar': if (host) abreVotacao(); break
+      case 'vota': vota(key, d.alvo); break
+      case 'apura': if (host) apura(); break
+      case 'chuta': chuta(key, d.txt, d.desiste); break
+      case 'proxima': if (host && G.fase === 'resultado') novaRodada(); break
+    }
+  }
+  // o que cada um vê: a própria palavra (ou o aviso de impostor); o resto só no fim da rodada
+  function vista(k) {
+    const r = G.r, f = G.fase, fim = f === 'resultado', souJ = !!jog(k)
+    let minha = null
+    if (r && souJ) {
+      if (!r.imps.includes(k)) minha = { palavra: r.palavra, cat: r.cat }
+      else if (r.modo === 'parecida') minha = { palavra: r.falsa, cat: r.cat, imp: r.pegos.includes(k) || fim }
+      else minha = { imp: true, cat: r.modo === 'categoria' ? r.cat : null }
+    }
+    // quem só assiste vê tudo (é divertido acompanhar), quem joga só no fim
+    const aberto = fim || (r && !souJ)
+    return {
+      id: G.id, seq: G.seq, host: G.host, hostNome: G.hostNome, fase: f, conv: G.conv, rodada: G.rodada,
+      op: { modo: G.op.modo, imps: G.op.imps, cats: G.op.cats, nExtras: G.op.extras.length },
+      js: G.js.map(j => ({ key: j.key, nome: j.nome, pontos: j.pontos })),
+      minha, nImps: r?.imps.length || 0,
+      r: r && {
+        modo: r.modo, pegos: r.pegos, vistos: Object.keys(r.vistos), perg: r.perg, nPerg: r.nPerg, pedidos: Object.keys(r.pedidos),
+        votaram: Object.keys(r.votos), meuVoto: r.votos[k] || null, votacao: r.votacao, ultVoto: r.ultVoto, chute: r.chute,
+        res: r.res, quem: r.quem, ganhos: r.ganhos,
+        palavra: aberto ? r.palavra : null, falsa: aberto && r.modo === 'parecida' ? r.falsa : null, cat: aberto ? r.cat : null,
+        imps: aberto ? r.imps : null,
+      },
+      ev: G.ev,
+    }
+  }
+  function difunde() {
+    if (!G) return
+    G.seq++; G.t = Date.now()
+    const pres = presentes()
+    G.sucessor = G.js.map(j => j.key).find(k => k !== me.key && pres.has(k)) || [...pres].find(k => k !== me.key) || null
+    ls.set('im.G', G)
+    const ks = new Set([...ctx.presentes(), ...G.js.map(j => j.key), ...Object.keys(G.conv || {})])
+    for (const k of ks) if (k !== me.key) ctx.sendTo(k, { im: { v: { ...vista(k), suc: G.sucessor } } })
+    if (G.sucessor) ctx.sendTo(G.sucessor, { im: { bk: G } })
+    aplica(vista(me.key))
+  }
+  function encerrar() {
+    if (!G) return
+    ctx.send({ im: { fim: G.id } })
+    ls.set('im.G', null)
+    G = null
+    aplica(null)
+  }
+  let backup = null, hostSumiu = 0
+  function assumeSePreciso() {
+    if (G || !V || !backup || backup.id !== V.id || backup.sucessor !== me.key || souHost()) { hostSumiu = 0; return }
+    if (ctx.presentes().includes(V.host)) { hostSumiu = 0; return }
+    if (!hostSumiu) hostSumiu = Date.now()
+    if (Date.now() - hostSumiu < HOST_MS) return
+    const antigo = backup.host, nomeAntigo = backup.hostNome
+    G = backup; backup = null; hostSumiu = 0
+    G.host = me.key; G.hostNome = me.name; G.seq += 5
+    sysMsg(`${nomeAntigo} caiu: ${me.name} assumiu a mesa de Impostor`)
+    remove(antigo)
+    if (G) difunde()
+  }
+  setInterval(() => {
+    if (!G && !restaurou && me.key) {
+      restaurou = true
+      const s = ls.get('im.G')
+      if (s && s.host === me.key && Date.now() - s.t < 3 * 3600e3) setTimeout(() => { if (G || (V && V.host !== me.key)) return ls.set('im.G', null); G = s; difunde() }, 3000)
+    }
+    assumeSePreciso()
+    if (!G || G.host !== me.key) return
+    const pres = presentes(), agora = Date.now()
+    const quem = G.fase === 'convite' ? Object.keys(G.conv).filter(k => k !== me.key) : G.js.map(j => j.key).filter(k => k !== me.key)
+    for (const k of quem) { if (pres.has(k)) ausDesde.delete(k); else if (!ausDesde.has(k)) ausDesde.set(k, agora) }
+    for (const [k, t] of ausDesde) if (agora - t > SAIU_MS) return remove(k)
+  }, 1500)
+
+  /* ================================================================ cliente */
+  let V = null, ultEv = 0, dispensado = ''
+  const vistos = new Set()
+  const novo = k => vistos.has(k) ? false : (vistos.add(k), true)
+  const souHost = () => V && V.host === me.key
+  const N = k => k === me.key ? 'Você' : (V?.js.find(j => j.key === k)?.nome || ctx.nomeDe(k))
+  const nome = k => k === me.key ? 'você' : N(k)
+  function manda(d) {
+    if (!V) return
+    const m = { id: V.id, ...d }
+    if (souHost()) hostRecebe(m, me.key)
+    else ctx.sendTo(V.host, { im: { op: m } })
+  }
+  function got(d, deKey) {
+    if (!d) return
+    if (d.op) { if (G && G.host === me.key) hostRecebe(d.op, deKey); return }
+    if (d.fim) { if (V?.id === d.fim) aplica(null); return }
+    if (d.bk) { if (d.bk.host === deKey) backup = d.bk; return }
+    if (d.v) {
+      if (backup && backup.id === d.v.id && d.v.suc !== me.key) backup = null
+      if (G && d.v.id === G.id && d.v.host !== me.key) { G = null; ls.set('im.G', null) }
+      if (d.v.id === dispensado) return
+      if (V && d.v.id === V.id && d.v.seq <= V.seq) return
+      aplica(d.v)
+    }
+  }
+  function aplica(v) {
+    const antes = V
+    if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
+    V = v
+    const evs = v ? v.ev.filter(e => e.n > ultEv) : []
+    if (v) ultEv = Math.max(ultEv, ...v.ev.map(e => e.n))
+    render()
+    anima(evs)
+  }
+
+  /* ---------- sons ---------- */
+  const buf = new Map()
+  let carregando = null
+  function carregaSons() {
+    if (carregando) return carregando
+    let ac; try { ac = ctx.audioCtx() } catch { return Promise.resolve() }
+    carregando = Promise.all(SONS.map(n => fetch(SOM(n)).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(d => buf.set(n, d)).catch(() => {})))
+    return carregando
+  }
+  function som(n, atraso = 0, vol = 1) {
+    if (n === 'desliza') n = `desliza${1 + rnd(3)}`
+    if (n === 'poe') n = `poe${1 + rnd(2)}`
+    let ac; try { ac = ctx.audioCtx() } catch { return }
+    const b = buf.get(n)
+    if (!ac || !b) { carregaSons(); return }
+    if (ac.state === 'suspended') ac.resume()
+    const s = ac.createBufferSource(); s.buffer = b
+    s.playbackRate.value = .95 + Math.random() * .1
+    const g = ac.createGain(); g.gain.value = (VOL[n] ?? .55) * vol
+    s.connect(g).connect(ctx.saida())
+    s.start(ac.currentTime + atraso / 1000)
+    s.onended = () => g.disconnect()
+  }
+
+  /* ---------- a sala de interrogatório ---------- */
+  const botao = (conteudo, fn, cls = '', title = '') => { const b = el('button', { type: 'button', className: `im-btn ${cls}`, title }); b.append(...[conteudo].flat()); b.addEventListener('click', e => { e.stopPropagation(); b.blur(); som('clique'); fn(e) }); return b }
+  const retrato = (k, cls = '') => el('span', { className: `im-foto ${cls}`, 'data-key': k }, ctx.pfp(k, 120, N(k)))
+  const giro = k => ((([...k].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 7) - 3) * .8).toFixed(1)
+  const SETA = '<svg viewBox="0 0 48 24" aria-hidden="true"><path d="M2 12h38m-9-8 9 8-9 8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  let espiando = false, rascunho = '', extrasTxt = null, verExtras = false
+
+  function render() {
+    tela.classList.toggle('im--on', !!V)
+    ctx.onAtivo?.(!!V)
+    if (!V) { tela.replaceChildren(); return }
+    const ativo = document.activeElement?.matches?.('.im-chute__in, .im-extras__in') ? document.activeElement : null
+    const qual = ativo?.classList.contains('im-extras__in') ? '.im-extras__in' : '.im-chute__in'
+    const sel = ativo && [ativo.selectionStart, ativo.selectionEnd]
+    const topo = el('header', { className: 'im-topo' },
+      el('span', { className: 'im-logo' }, el('b', { textContent: 'Impostor' })),
+      V.rodada && V.fase !== 'convite' ? el('span', { className: 'im-chip', textContent: `Rodada ${V.rodada}` }) : '',
+      V.nImps > 1 && V.fase !== 'convite' ? el('span', { className: 'im-chip im-chip--red', textContent: `${V.nImps} impostores` }) : '',
+      el('span', { className: 'im-grow' }),
+      souHost() ? botao(icon('x'), encerrar, 'im-btn--ic', 'Encerrar a mesa para todo mundo')
+        : botao(icon('x'), () => { dispensado = V.id; aplica(null) }, 'im-btn--ic', 'Sair da mesa (só para você)'))
+    let corpo
+    if (V.fase === 'convite') corpo = convite()
+    else if (V.fase === 'resultado') corpo = resultado()
+    else corpo = mesa()
+    tela.replaceChildren(el('i', { className: 'im-luz' }), topo, corpo, bilhete())
+    ctx.hydrate(tela)
+    const inp = tela.querySelector(qual)
+    if (inp && ativo) { inp.focus(); try { inp.setSelectionRange(...sel) } catch {} }
+  }
+
+  /* ---- página inicial: tutorial + opções ---- */
+  function convite() {
+    const host = souHost()
+    const n = Object.entries(V.conv).filter(([k, v]) => v === 'sim' && ctx.presentes().includes(k)).length
+    const quadro = (num, cena, rotulo) => el('div', { className: 'im-passo', style: `--d:${num * 160}ms` }, el('div', { className: `im-cena im-cena--${num}` }, ...cena), el('span', { className: 'im-passo__rot', textContent: rotulo }))
+    const env = (txt, cls = '') => el('span', { className: `im-mini-env ${cls}` }, el('i', { textContent: txt }))
+    const tutorial = el('div', { className: 'im-tutorial' },
+      quadro(1, [env('Pizza', 'a'), env('Pizza', 'b'), env('???', 'c imp')], 'Todos recebem a palavra, menos um'),
+      quadro(2, [el('span', { className: 'im-mini-rosto a' }), el('span', { className: 'im-mini-seta', innerHTML: SETA }), el('span', { className: 'im-mini-rosto b' }), el('span', { className: 'im-mini-balao', textContent: 'Tem queijo?' })], 'Perguntem uns aos outros'),
+      quadro(3, [el('span', { className: 'im-mini-ficha' }, el('span', { className: 'im-mini-rosto c' })), el('span', { className: 'im-mini-carimbo', textContent: 'Impostor' })], 'Votem. Pego, ele ainda chuta a palavra'))
+    const chip = (on, conteudo, fn, title = '') => host ? botao(conteudo, fn, 'im-op' + (on ? ' im-sel' : ''), title) : el('span', { className: 'im-op' + (on ? ' im-sel' : ''), title }, ...[conteudo].flat())
+    const modos = el('div', { className: 'im-ops' }, el('span', { className: 'im-ops__rot', textContent: 'O impostor recebe' }),
+      ...Object.entries(MODOS).map(([m, [t, d]]) => chip(V.op.modo === m, t, () => { G.op.modo = m; difunde() }, d)))
+    const nImp = el('div', { className: 'im-ops' }, el('span', { className: 'im-ops__rot', textContent: 'Impostores' }),
+      ...[[0, 'Automático'], [1, '1'], [2, '2'], [3, '3']].map(([q, t]) => chip(V.op.imps === q, t, () => { G.op.imps = q; difunde() }, q ? '' : '1 até 6 jogadores; 2 a partir de 7')))
+    const todas = !V.op.cats.length
+    const temas = el('div', { className: 'im-ops im-ops--temas' }, el('span', { className: 'im-ops__rot', textContent: 'Temas' }),
+      chip(todas, 'Todos', () => { G.op.cats = []; difunde() }),
+      ...Object.entries(CATEGORIAS).map(([c, x]) => chip(!todas && V.op.cats.includes(c), x.nome, () => { const s = new Set(G.op.cats); s.has(c) ? s.delete(c) : s.add(c); G.op.cats = Object.keys(CATEGORIAS).filter(k => s.has(k)); difunde() })))
+    let extras
+    if (host && !verExtras) extras = botao(V.op.nExtras ? `Palavras da sala · ${V.op.nExtras}` : '+ Palavras da sala', () => { verExtras = true; render(); tela.querySelector('.im-extras__in')?.focus() }, 'im-btn--leve im-extras-btn', 'Palavras próprias da galera: saem primeiro')
+    else if (host) {
+      if (extrasTxt == null) extrasTxt = G.op.extras.map(x => x.c ? `${x.p}: ${x.c}` : x.p).join('\n')
+      const ta = el('textarea', { className: 'im-extras__in', rows: 3, placeholder: 'Palavras da galera, uma por linha (tema opcional depois de ":")\nCasa da vó: Lugar\nO pastel do seu Zé', value: extrasTxt, spellcheck: false })
+      ta.addEventListener('input', () => { extrasTxt = ta.value })
+      ta.addEventListener('blur', () => { const x = leExtras(ta.value); if (!x.length) verExtras = false; if (JSON.stringify(x) !== JSON.stringify(G.op.extras)) { G.op.extras = x; difunde() } })
+      extras = el('label', { className: 'im-extras' }, el('span', { className: 'im-ops__rot', textContent: `Palavras da sala${V.op.nExtras ? ` · ${V.op.nExtras}` : ''}` }), ta,
+        el('small', { textContent: 'Saem primeiro, sem repetir. Depois o jogo usa o banco.' }))
+    } else extras = V.op.nExtras ? el('p', { className: 'im-espera', textContent: `${V.op.nExtras} palavras da sala na mesa` }) : ''
+    const pessoas = el('div', { className: 'im-pessoas' }, ...Object.entries(V.conv).map(([k, v]) => el('span', { className: `im-pessoa im-pessoa--${v}`, title: v === 'sim' ? 'vai jogar' : v === 'nao' ? 'só assiste' : 'decidindo' }, retrato(k), el('small', { textContent: k === me.key ? 'você' : ctx.nomeDe(k) }))))
+    const ir = host ? botao(n >= MIN_JOG ? `Distribuir envelopes · ${n}` : `Precisa de ${MIN_JOG}`, comecar, 'im-btn--forte im-btn--grande') : el('small', { className: 'im-espera', textContent: `${V.hostNome} vai começar` })
+    if (host && n < MIN_JOG) ir.disabled = true
+    return el('div', { className: 'im-inicio' }, tutorial,
+      el('div', { className: 'im-opcoes' }, modos, nImp, temas, extras),
+      pessoas,
+      el('div', { className: 'im-linha' }, host ? botao(V.conv[me.key] === 'sim' ? 'Eu jogo' : 'Eu só assisto', () => { G.conv[me.key] = G.conv[me.key] === 'sim' ? 'nao' : 'sim'; difunde() }, 'im-btn--leve') : '', ir))
+  }
+  function bilhete() {
+    if (V.fase !== 'convite' || souHost() || V.conv[me.key] !== '?') return ''
+    if (novo('conv:' + V.id)) som('papel')
+    return el('div', { className: 'im-bilhete' },
+      el('div', { className: 'im-linha' }, retrato(V.host), el('span', {}, el('b', { textContent: V.hostNome }), ' chamou você para o Impostor')),
+      el('div', { className: 'im-linha' }, botao('Jogar', () => manda({ op: 'resp', sim: true }), 'im-btn--forte'), botao('Só assistir', () => manda({ op: 'resp', sim: false }), 'im-btn--leve')))
+  }
+
+  /* ---- o envelope: segure para espiar ---- */
+  function envelope() {
+    const m = V.minha, r = V.r
+    let carta
+    if (m?.imp && !m.palavra) carta = [el('small', { textContent: 'você é o' }), el('b', { className: 'im-carta__imp', textContent: 'Impostor' }), el('span', { className: 'im-carta__cat', textContent: m.cat ? `Tema: ${m.cat}` : 'Sem pista nenhuma. Blefe!' })]
+    else if (m) carta = [el('small', { textContent: 'a palavra é' }), el('b', { textContent: m.palavra }), el('span', { className: 'im-carta__cat', textContent: m.imp ? 'Era a palavra errada: você é o impostor!' : `Tema: ${m.cat}` })]
+    else carta = [el('small', { textContent: 'você está assistindo' }), el('b', { textContent: r?.palavra || '—' }), el('span', { className: 'im-carta__cat', textContent: r?.imps ? `Impostor: ${r.imps.map(N).join(' e ')}` : '' })]
+    const box = el('div', { className: 'im-env' + (espiando ? ' aberto' : '') + (m?.imp ? ' imp' : ''), tabIndex: 0, role: 'button', title: 'Segure para ver a sua palavra' },
+      el('div', { className: 'im-env__carta' }, ...carta),
+      el('div', { className: 'im-env__frente' }, el('span', { className: 'im-env__selo', textContent: 'Confidencial' }), el('small', { textContent: espiando ? 'solte para esconder' : 'segure para espiar' })))
+    const abre = e => { e.preventDefault(); if (espiando) return; espiando = true; box.classList.add('aberto'); som('papel', 0, .5) }
+    box.addEventListener('pointerdown', abre)
+    box.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') abre(e) })
+    return box
+  }
+  const fecha = () => { if (!espiando) return; espiando = false; tela.querySelector('.im-env')?.classList.remove('aberto') }
+  addEventListener('pointerup', fecha); addEventListener('pointercancel', fecha); addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') fecha() }); addEventListener('blur', fecha)
+
+  /* ---- fichas dos suspeitos ---- */
+  function ficha(j, extra = {}) {
+    const r = V.r, k = j.key, p = r?.perg
+    const pego = r?.pegos.includes(k), imp = extra.revela && r?.imps?.includes(k)
+    const cls = ['im-ficha', k === me.key && 'eu', p?.de === k && V.fase === 'perguntas' && 'pergunta', p?.para === k && V.fase === 'perguntas' && 'responde', pego && 'pego', extra.clica && 'clica', extra.alvo && 'alvo', imp && 'imp'].filter(Boolean).join(' ')
+    const f = el(extra.clica ? 'button' : 'div', { className: cls, type: 'button', 'data-key': k, style: `--giro:${giro(k)}deg` },
+      el('i', { className: 'im-clipe' }),
+      retrato(k),
+      el('b', { className: 'im-ficha__nome', textContent: k === me.key ? 'Você' : j.nome }),
+      el('span', { className: 'im-ficha__pts', textContent: `${j.pontos} pt${j.pontos === 1 ? '' : 's'}` }),
+      extra.selo || '',
+      pego || imp ? el('span', { className: 'im-carimbo' + (novo(`car:${V.id}:${V.rodada}:${k}:${V.fase}`) ? ' bate' : ''), textContent: 'Impostor' }) : '',
+      extra.revela && r?.ganhos?.[k] ? el('span', { className: 'im-ganho', textContent: `+${r.ganhos[k]}` }) : '',
+      extra.votos ? el('span', { className: 'im-alfinetes' }, ...Array.from({ length: extra.votos }, (_, i) => el('i', { style: `--i:${i}` }))) : '')
+    if (extra.clica) f.addEventListener('click', () => { som('poe', 0, .7); extra.clica() })
+    return f
+  }
+  function mesa() {
+    const r = V.r, f = V.fase, eu = V.js.find(j => j.key === me.key)
+    const ativo = eu && !r.pegos.includes(me.key)
+    const p = r.perg
+    let painel, fichas
+    if (f === 'espia') {
+      const viuJa = r.vistos.includes(me.key)
+      fichas = V.js.map(j => ficha(j, { selo: el('span', { className: 'im-selo' + (r.vistos.includes(j.key) ? ' ok' : ''), textContent: r.vistos.includes(j.key) ? 'leu' : 'lendo…' }) }))
+      painel = el('div', { className: 'im-painel' + (novo(`esp:${V.id}:${V.rodada}`) ? ' entra' : '') },
+        el('p', { className: 'im-painel__t' }, el('b', { textContent: 'Envelopes na mesa.' }), ' Segure o seu para ler a palavra. Não deixe ninguém ver!'),
+        el('div', { className: 'im-linha' },
+          eu ? botao(viuJa ? 'Pronto ✓' : 'Já li', () => manda({ op: 'viu' }), viuJa ? 'im-btn--leve' : 'im-btn--forte', '') : '',
+          el('span', { className: 'im-espera', textContent: `${r.vistos.length} de ${V.js.length} leram` }),
+          souHost() ? botao('Começar assim', () => manda({ op: 'pulaEspia' }), 'im-btn--leve') : ''))
+      if (eu && viuJa) painel.querySelector('.im-btn')?.setAttribute('disabled', '')
+    } else if (f === 'perguntas') {
+      const escolho = p?.para === me.key
+      fichas = V.js.map(j => ficha(j, {
+        clica: escolho && j.key !== me.key && !r.pegos.includes(j.key) && (j.key !== p.de || V.js.filter(x => !r.pegos.includes(x.key)).length <= 2) ? () => manda({ op: 'passa', alvo: j.key }) : null,
+        selo: r.pedidos.includes(j.key) ? el('span', { className: 'im-selo im-selo--voto', textContent: 'quer votar' }) : '',
+      }))
+      const pedi = r.pedidos.includes(me.key), nAt = V.js.filter(j => !r.pegos.includes(j.key)).length
+      const precisa = Math.floor(nAt / 2) + 1
+      const faixa = p ? el('div', { className: 'im-faixa' + (novo(`perg:${V.id}:${V.rodada}:${r.nPerg}`) ? ' entra' : '') },
+        retrato(p.de, 'im-foto--faixa'), el('span', { className: 'im-faixa__txt' }, el('b', { textContent: N(p.de) }), el('small', { textContent: p.de === me.key ? 'pergunte para' : 'pergunta para' })),
+        el('span', { className: 'im-faixa__seta', innerHTML: SETA }),
+        el('span', { className: 'im-faixa__txt' }, el('b', { textContent: N(p.para) }), el('small', { textContent: p.para === me.key ? 'responda em voz alta' : 'responde' })), retrato(p.para, 'im-foto--faixa')) : ''
+      const dica = p?.de === me.key ? 'Faça uma pergunta sobre a palavra, sem entregar demais.'
+        : escolho ? 'Responda em voz alta. Depois toque na ficha de quem você vai interrogar.'
+        : ativo ? 'Escute com atenção. Quem está blefando?' : 'Assistindo o interrogatório.'
+      painel = el('div', { className: 'im-painel' },
+        faixa,
+        el('p', { className: 'im-painel__dica', textContent: dica }),
+        el('div', { className: 'im-linha' },
+          escolho || souHost() ? botao([icon('refresh-cw'), 'Sortear'], () => manda({ op: 'sorteia' }), 'im-btn--leve', 'Sorteia quem será interrogado agora') : '',
+          ativo ? botao(pedi ? `Pedi votação · ${r.pedidos.length}/${precisa}` : `Pedir votação · ${r.pedidos.length}/${precisa}`, () => manda({ op: 'pede' }), pedi ? 'im-btn--forte im-btn--red' : 'im-btn--leve', 'A votação abre quando mais da metade pedir') : '',
+          souHost() ? botao('Votar agora', () => manda({ op: 'votar' }), 'im-btn--leve') : '',
+          el('small', { className: 'im-espera', textContent: `${r.nPerg} pergunta${r.nPerg === 1 ? '' : 's'}` })))
+    } else if (f === 'votacao') {
+      const meu = r.meuVoto
+      fichas = V.js.map(j => ficha(j, {
+        clica: ativo && j.key !== me.key && !r.pegos.includes(j.key) ? () => manda({ op: 'vota', alvo: j.key }) : null,
+        alvo: meu === j.key,
+        selo: r.votaram.includes(j.key) ? el('span', { className: 'im-selo ok', textContent: 'votou' }) : '',
+      }))
+      const nAt = V.js.filter(j => !r.pegos.includes(j.key)).length
+      painel = el('div', { className: 'im-painel im-painel--voto' + (novo(`vot:${V.id}:${V.rodada}:${r.votacao}`) ? ' entra' : '') },
+        el('p', { className: 'im-painel__t' }, el('b', { textContent: 'Votação secreta.' }), ativo ? (meu ? ` Você votou em ${meu === 'pular' ? 'ninguém' : N(meu)}. Dá para trocar até todos votarem.` : ' Toque na ficha de quem você acha que é o impostor.') : ' A sala está votando.'),
+        el('div', { className: 'im-linha' },
+          ativo ? botao('Ninguém (pular)', () => manda({ op: 'vota', alvo: 'pular' }), 'im-btn--leve' + (meu === 'pular' ? ' im-sel' : ''), 'Se pular ganhar ou der empate, ninguém é acusado') : '',
+          el('span', { className: 'im-espera', textContent: `${r.votaram.length} de ${nAt} votaram` }),
+          souHost() && r.votaram.length ? botao('Apurar agora', () => manda({ op: 'apura' }), 'im-btn--leve') : ''))
+    } else if (f === 'chute') {
+      const c = r.chute, euPego = c?.key === me.key
+      fichas = V.js.map(j => ficha(j, { votos: r.ultVoto?.cont?.[j.key] || 0 }))
+      if (euPego) {
+        const inp = el('input', { className: 'im-chute__in', placeholder: 'Qual é a palavra?', maxLength: 40, autocomplete: 'off', spellcheck: false, value: rascunho })
+        inp.addEventListener('input', () => { rascunho = inp.value })
+        const form = el('form', { className: 'im-chute' }, inp, botao('Chutar', () => form.requestSubmit(), 'im-btn--forte im-btn--red'))
+        form.addEventListener('submit', e => { e.preventDefault(); const t = inp.value.trim(); if (!t) return inp.focus(); rascunho = ''; manda({ op: 'chuta', txt: t }) })
+        painel = el('div', { className: 'im-painel im-painel--chute entra' },
+          el('p', { className: 'im-painel__t' }, el('b', { textContent: 'Pegaram você!' }), ' Última chance: acerte a palavra e roube a vitória.'),
+          el('div', { className: 'im-linha' }, form, botao('Não sei', () => manda({ op: 'chuta', desiste: true }), 'im-btn--leve')))
+      } else painel = el('div', { className: 'im-painel im-painel--chute' },
+        el('p', { className: 'im-painel__t' }, retrato(c.key, 'im-foto--mini'), el('span', {}, el('b', { textContent: N(c.key) }), ' foi pego! Agora tenta adivinhar a palavra…')))
+    }
+    return el('div', { className: 'im-mesa' },
+      el('div', { className: 'im-fichas' }, ...fichas),
+      el('div', { className: 'im-base' }, envelope(), painel))
+  }
+
+  /* ---- fim da rodada: revelação e placar ---- */
+  function resultado() {
+    const r = V.r
+    const titulo = { grupo: 'A sala pegou o impostor!', imp: V.nImps > 1 ? 'Os impostores venceram!' : 'O impostor venceu!', roubou: `${N(r.quem)} roubou a vitória!`, fugiu: 'O impostor fugiu da sala', cancelada: 'Rodada cancelada' }[r.res] || 'Fim da rodada'
+    const sub = r.res === 'imp' && r.ultVoto?.acusado ? `${r.ultVoto.acusado === me.key ? 'Você era' : `${N(r.ultVoto.acusado)} era`} inocente.`
+      : r.res === 'roubou' ? `Pego, mas acertou: “${r.chute?.txt}”.`
+      : r.res === 'grupo' && r.chute?.feito ? (r.chute.txt ? `O chute “${r.chute.txt}” não era a palavra.` : 'Pego e sem chute.') : r.res === 'cancelada' ? 'Gente de menos na mesa.' : ''
+    const venceu = r.res === 'grupo' ? 'grupo' : ['imp', 'roubou'].includes(r.res) ? 'imp' : ''
+    const revela = el('div', { className: 'im-revela' + (novo(`rev:${V.id}:${V.rodada}`) ? ' entra' : '') },
+      el('div', { className: 'im-revela__carta' }, el('small', { textContent: 'a palavra era' }), el('b', { textContent: r.palavra }), el('span', { textContent: `Tema: ${r.cat}` })),
+      r.falsa ? el('div', { className: 'im-revela__carta im-revela__carta--falsa' }, el('small', { textContent: 'o impostor recebeu' }), el('b', { textContent: r.falsa })) : '')
+    const ord = V.js.slice().sort((a, b) => b.pontos - a.pontos)
+    const votosFinais = r.ultVoto?.cont || {}
+    return el('div', { className: `im-fim im-fim--${venceu || 'nada'}` },
+      el('div', { className: 'im-fim__topo' }, el('b', { className: 'im-fim__t', textContent: titulo }), sub ? el('small', { className: 'im-fim__sub', textContent: sub }) : ''),
+      revela,
+      el('div', { className: 'im-fichas im-fichas--fim' }, ...ord.map(j => ficha(j, { revela: true, votos: votosFinais[j.key] || 0 }))),
+      souHost() ? el('div', { className: 'im-linha' }, (b => { b.disabled = V.js.length < MIN_JOG; return b })(botao(V.js.length < MIN_JOG ? `Precisa de ${MIN_JOG}` : 'Próxima rodada', () => manda({ op: 'proxima' }), 'im-btn--forte im-btn--grande', 'Nova palavra e novos impostores')), botao('Mudar opções', revanche, 'im-btn--leve', 'Volta para a página inicial (zera o placar)'), botao('Fechar', encerrar, 'im-btn--leve'))
+        : el('small', { className: 'im-espera', textContent: `${V.hostNome} decide se tem outra rodada` }))
+  }
+
+  /* ---- efeitos ---- */
+  function anima(evs) {
+    for (const e of evs) {
+      if (e.t === 'inicio') { espiando = false; som('embaralhar'); tela.querySelectorAll('.im-ficha').forEach((n, i) => { n.style.animationDelay = `${120 + i * 110}ms`; n.classList.add('distribui') }); tela.querySelector('.im-env')?.classList.add('chega') }
+      else if (e.t === 'perg') { if (e.para === me.key) som('vez', 0, .8); else som('desliza', 0, .5) }
+      else if (e.t === 'pedido') som('tique', 0, .6)
+      else if (e.t === 'votacao') { som('leque'); toast('Votação aberta: quem é o impostor?', 2600) }
+      else if (e.t === 'votou') som('poe', 0, .5)
+      else if (e.t === 'apurou') { som('desliza'); toast('Empate ou maioria pulou: ninguém acusado. Mais perguntas!', 3200) }
+      else if (e.t === 'pego') som('carimbo')
+      else if (e.t === 'chute') { if (!e.certo) toast(e.txt ? `${N(e.key)} chutou “${e.txt}”. Errou!` : `${N(e.key)} não arriscou`, 3000) }
+      else if (e.t === 'segue') { som('vez'); toast(`Ainda tem ${e.resta > 1 ? `${e.resta} impostores` : 'um impostor'} na sala!`, 3200) }
+      else if (e.t === 'fim') { som('carimbo'); som('leque', 400) }
+      else if (e.t === 'saiu') toast(`${e.nome} saiu da mesa`, 3200)
+    }
+  }
+  ;(function loop() {
+    if (V) {
+      const pres = new Set(ctx.presentes())
+      for (const s of tela.querySelectorAll('[data-key]')) { s.classList.toggle('caiu', !pres.has(s.dataset.key)); s.classList.toggle('fala', s.classList.contains('im-ficha') && !!ctx.falando(s.dataset.key)) }
+    }
+    setTimeout(loop, 400)
+  })()
+
+  function iniciar(chamados) {
+    carregaSons()
+    if (V && !souHost()) return toast(`Já tem uma mesa aberta (de ${V.hostNome})`)
+    if (G) return toast('A mesa já está aberta')
+    extrasTxt = null
+    abrir(chamados)
+  }
+  window.__im = () => ({ G, V, difunde })
+  return {
+    got: (d, k) => { carregaSons(); got(d, k) }, iniciar, ativo: () => !!V,
+    lider: () => !!V && souHost(),
+    encerra: () => { if (G && G.host === me.key) encerrar() },
+    sair: () => { if (!V) return; if (G && G.host === me.key) return encerrar(); manda({ op: 'sai' }); dispensado = V.id; aplica(null) },
+    jogadores: () => !V ? [] : V.fase === 'convite' || !V.js?.length ? Object.keys(V.conv || {}).filter(k => V.conv[k] === 'sim') : V.js.map(j => j.key),
+    entrouAlguem: key => { if (!G || G.host !== me.key) return; if (G.fase === 'convite' && !(key in G.conv)) { G.conv[key] = '?'; return difunde() } ctx.sendTo(key, { im: { v: vista(key) } }) },
+  }
+}

@@ -1,6 +1,6 @@
 # Jogos do Cineminha — contexto
 
-Tudo o que um jogo novo precisa seguir. Os oito jogos atuais são a referência viva:
+Tudo o que um jogo novo precisa seguir. Os jogos atuais são a referência viva:
 
 | Jogo | Arquivos | Chave da mensagem | Tipo |
 |---|---|---|---|
@@ -14,6 +14,8 @@ Tudo o que um jogo novo precisa seguir. Os oito jogos atuais são a referência 
 | Dou-lhe Uma | `public/doulheuma.js`, `doulheuma.css`, `jogos/doulheuma/` | `du` | leilão de listas (quem cita mais), sem relógio; tarja de TV de leilão rural |
 | Na Testa | `public/natesta.js`, `natesta.css`, `jogos/natesta/` | `nt` | quem sou eu? (post-it na testa, perguntas de sim/não); mural de cortiça |
 | Codnames | `public/agentes.js`, `agentes.css`, `jogos/codnames/` (+ `jogos/agentes/palavras.js`) | `ag` | dicas em dois times; cartas em comandas que viram (agente, cliente, X9), dica com seletor de número, clique para sugerir e duplo para abrir; baralho próprio Da Casa e 5 pacotes em caixas 3D; skins Escritório (padrão) e Bar, só para quem escolhe; admin: um clique no logo mostra o mapa; efeitos originais restaurados em `jogos/codnames/sons/`, pelo mixer |
+| Impostor | `public/impostor.js`, `impostor.css`, `jogos/impostor/` | `im` | palavra secreta, menos para o impostor (só o tema, nada, ou palavra parecida sem saber); perguntas em voz (quem respondeu escolhe a quem perguntar), votação secreta quando a maioria pede, impostor pego chuta a palavra; 2 impostores a partir de 7 (uma votação por impostor); placar entre rodadas; palavras da sala; sala de interrogatório com fichas de suspeito e envelope de segurar para espiar |
+| Uma Palavra | `public/umapalavra.js`, `umapalavra.css`, `jogos/umapalavra/` | `up` | cooperativo de dicas únicas, monte de 13 cartas de 5 palavras (banco próprio + palavras da sala); adivinhador escolhe 1–5 às cegas; repetidas (sem acento/plural) e a própria palavra se anulam sozinhas, revisão em que qualquer um risca; passar perde a carta, errar perde ela e mais uma, "Valeu" aceita o chute; 2 dicas cada com 3 jogadores; mesa de madeira com lousinhas de giz |
 
 Comece copiando a estrutura do **Red Flags** (o mais simples e completo) ou do modelo em
 `.agents/skills/cineminha-jogos/modelo.js`.

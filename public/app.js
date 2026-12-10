@@ -15,6 +15,8 @@ let descarte = null // Uno (cartas de cor e número), ver descarte.js
 let dobradinha = null // Dobro (escalada de cartas no boteco), ver dobradinha.js
 let douLheUma = null // Dou-lhe Uma (leilão de listas), ver doulheuma.js
 let naTesta = null // Na Testa (quem sou eu?), ver natesta.js
+let impostor = null // Impostor (palavra secreta e interrogatório), ver impostor.js
+let umaPalavra = null // Uma Palavra (dicas únicas, cooperativo), ver umapalavra.js
 let agentes = null // Codnames (dicas em dois times), ver agentes.js
 let quadro = null // Quadro a Quadro (adivinhe o filme pelo frame), ver quadro.js
 let parPerfeito = null // Red Flags (monte um pretendente), ver parperfeito.js
@@ -665,7 +667,7 @@ async function start(pw) {
     const voltou = sumindo.has(d.key)
     if (voltou) { clearTimeout(sumindo.get(d.key).timer); sumindo.delete(d.key); avisouVolta.delete(d.key) }
     if (isNew) voltaFim()
-    if (isNew) { if (!voltou && !voltandoAgora()) { sysMsg(`${name} entrou`); sfx('entrou', d.key) }; evento('entrou', voltou ? `${name} voltou` : `conectou com ${name}`); conectadoDesde.set(peerId, Date.now()); faixa?.entrouAlguem(d.key, name); coup?.entrouAlguem(d.key); descarte?.entrouAlguem(d.key); parPerfeito?.entrouAlguem(d.key); amigosDeBosta?.entrouAlguem(d.key); dobradinha?.entrouAlguem(d.key); douLheUma?.entrouAlguem(d.key); naTesta?.entrouAlguem(d.key); quadro?.entrouAlguem(d.key); agentes?.entrouAlguem(d.key) }
+    if (isNew) { if (!voltou && !voltandoAgora()) { sysMsg(`${name} entrou`); sfx('entrou', d.key) }; evento('entrou', voltou ? `${name} voltou` : `conectou com ${name}`); conectadoDesde.set(peerId, Date.now()); faixa?.entrouAlguem(d.key, name); coup?.entrouAlguem(d.key); descarte?.entrouAlguem(d.key); parPerfeito?.entrouAlguem(d.key); amigosDeBosta?.entrouAlguem(d.key); dobradinha?.entrouAlguem(d.key); douLheUma?.entrouAlguem(d.key); naTesta?.entrouAlguem(d.key); quadro?.entrouAlguem(d.key); agentes?.entrouAlguem(d.key); impostor?.entrouAlguem(d.key); umaPalavra?.entrouAlguem(d.key) }
     applyPeerVols(); applyTileVols()
     renderAll()
   }
@@ -1673,7 +1675,7 @@ function carregaJogo(id) {
       const m = await import(J.mod)
       const j = m[J.cria](ctxJogo(id))
       jogos[id] = j
-      if (id === 'faixa') faixa = j; else if (id === 'coup') coup = j; else if (id === 'dc') descarte = j; else if (id === 'pp') parPerfeito = j; else if (id === 'db') dobradinha = j; else if (id === 'du') douLheUma = j; else if (id === 'nt') naTesta = j; else if (id === 'qq') quadro = j; else if (id === 'ag') agentes = j; else amigosDeBosta = j
+      if (id === 'faixa') faixa = j; else if (id === 'coup') coup = j; else if (id === 'dc') descarte = j; else if (id === 'pp') parPerfeito = j; else if (id === 'db') dobradinha = j; else if (id === 'du') douLheUma = j; else if (id === 'nt') naTesta = j; else if (id === 'qq') quadro = j; else if (id === 'ag') agentes = j; else if (id === 'im') impostor = j; else if (id === 'up') umaPalavra = j; else amigosDeBosta = j
       return j
     } catch (e) { console.error(e); toast(`Não consegui abrir ${J.nome}. Tente de novo.`) ; return null }
     finally { aviso.remove(); delete carregando[id] }
@@ -1762,11 +1764,13 @@ function trocaJogo(atual, novoId) {
   m.querySelector('.trocajogo__op')?.focus()
 }
 // quem abriu uma mesa e recarregou a página: o jogo volta sozinho (o módulo confere se ainda é o host)
-for (const [id, k] of [['faixa', 'faixa.S'], ['coup', 'coup.G'], ['dc', 'dc.G'], ['pp', 'pp.G'], ['ab', 'ab.G'], ['db', 'db.G'], ['du', 'du.G'], ['nt', 'nt.G'], ['qq', 'qq.G'], ['ag', 'ag.G']]) { try { if (localStorage.getItem(k)) carregaJogo(id) } catch {} }
+for (const [id, k] of [['faixa', 'faixa.S'], ['coup', 'coup.G'], ['dc', 'dc.G'], ['pp', 'pp.G'], ['ab', 'ab.G'], ['db', 'db.G'], ['du', 'du.G'], ['nt', 'nt.G'], ['qq', 'qq.G'], ['ag', 'ag.G'], ['im', 'im.G'], ['up', 'up.G']]) { try { if (localStorage.getItem(k)) carregaJogo(id) } catch {} }
 
 /* ---------- Botão de jogos: escolher o jogo ---------- */
 // ícones do menu: desenhados no centro de um quadrado de 24, para ficarem alinhados
 const ICONES_JOGO = {
+  up: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="1" fill="#253a32" stroke="#b7834f" stroke-width="1.8"/><path d="M10 16l-2 5m6-5 2 5" stroke="#b7834f" stroke-width="1.6" stroke-linecap="round"/><text x="12" y="13.4" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="8.5" fill="#f3f1e7">1</text></svg>',
+  im: '<svg viewBox="0 0 24 24"><path d="M3 7h18v13H3z" fill="#e3cb98"/><path d="M3 7l9 6 9-6" fill="none" stroke="#8a6d3b" stroke-width="1.4"/><rect x="5.5" y="14.5" width="13" height="4" rx=".6" fill="none" stroke="#c8322b" stroke-width="1.3" transform="rotate(-8 12 16.5)"/><text x="12" y="5.6" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="6.5" fill="#c8322b">?</text></svg>',
   ag: '<svg viewBox="0 0 24 24"><rect x="2" y="4" width="13" height="9" rx="1.5" fill="#d85b49"/><rect x="9" y="11" width="13" height="9" rx="1.5" fill="#3289b0"/><circle cx="14" cy="15" r="1.8" fill="none" stroke="#fff" stroke-width="1.2"/><path d="m15.3 16.2 3 2m-1.5-1 1-1" fill="none" stroke="#fff" stroke-width="1.2"/></svg>',
   qq: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1.6" fill="#050404"/><g fill="#f4ecdf" opacity=".55"><rect x="3.5" y="6.2" width="1.6" height="1.1" rx=".3"/><rect x="7.5" y="6.2" width="1.6" height="1.1" rx=".3"/><rect x="11.5" y="6.2" width="1.6" height="1.1" rx=".3"/><rect x="15.5" y="6.2" width="1.6" height="1.1" rx=".3"/><rect x="19" y="6.2" width="1.6" height="1.1" rx=".3"/><rect x="3.5" y="16.7" width="1.6" height="1.1" rx=".3"/><rect x="7.5" y="16.7" width="1.6" height="1.1" rx=".3"/><rect x="11.5" y="16.7" width="1.6" height="1.1" rx=".3"/><rect x="15.5" y="16.7" width="1.6" height="1.1" rx=".3"/><rect x="19" y="16.7" width="1.6" height="1.1" rx=".3"/></g><rect x="3.6" y="8.4" width="7.6" height="7.2" rx=".6" fill="#f5b841"/><rect x="12.8" y="8.4" width="7.6" height="7.2" rx=".6" fill="#f5b841" opacity=".35"/></svg>',
   faixa: '<svg viewBox="0 0 24 24" fill="#fff"><rect x="4" y="9" width="3" height="6" rx="1.5"/><rect x="8.5" y="5" width="3" height="14" rx="1.5"/><rect x="13" y="7.5" width="3" height="9" rx="1.5"/><rect x="17.5" y="10" width="3" height="4" rx="1.5"/></svg>',
@@ -1784,10 +1788,12 @@ const LISTA_JOGOS = [
   ['db', 'Dobro', '2 a 6', () => el('img', { className: 'jogosmenu__ic jogosmenu__ic--db jogosmenu__arte', src: 'jogos/dobro/miniatura.webp', alt: '' })],
   ['du', 'Dou-lhe Uma', '2 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--du', innerHTML: ICONES_JOGO.du })],
   ['nt', 'Na Testa', '2 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--nt', innerHTML: ICONES_JOGO.nt })],
+  ['up', 'Uma Palavra', '3 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--up', innerHTML: ICONES_JOGO.up })],
+  ['im', 'Impostor', '3 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--im', innerHTML: ICONES_JOGO.im })],
   ['ag', 'Codnames', '4 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--ag', innerHTML: ICONES_JOGO.ag })],
   ['qq', 'Quadro a Quadro', '1 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--qq', innerHTML: ICONES_JOGO.qq })],
 ]
-const DESC_JOGO = { ag: 'Dicas em dois times: ache seus agentes', faixa: 'Adivinhe a música do dia', coup: 'Blefe e intriga na corte', dc: 'Combine cor ou número', pp: 'Monte o pretendente ideal', ab: 'Votem em quem merece', db: 'Suba o valor; empatou, dobra', du: 'Leilão de listas: quem cita mais?', nt: 'Descubra quem está na sua testa', qq: 'Adivinhe o filme pelo frame' }
+const DESC_JOGO = { up: 'Uma dica cada; repetidas se anulam', im: 'Todos sabem a palavra, menos o impostor', ag: 'Dicas em dois times: ache seus agentes', faixa: 'Adivinhe a música do dia', coup: 'Blefe e intriga na corte', dc: 'Combine cor ou número', pp: 'Monte o pretendente ideal', ab: 'Votem em quem merece', db: 'Suba o valor; empatou, dobra', du: 'Leilão de listas: quem cita mais?', nt: 'Descubra quem está na sua testa', qq: 'Adivinhe o filme pelo frame' }
 function menuJogos(btn) {
   const aberto = document.querySelector('.jogosmenu')
   if (aberto) return aberto.remove()
