@@ -1,12 +1,33 @@
+import {desenhoCadeira} from './cadeiras.js'
+import {artefatos,cadeiras,pets,brincadeiras,sons,vitorias,derrotas} from './catalogo-sala.js'
+const bichos=[...pets,'ursinho']
+const brinquedos=brincadeiras.filter(id=>id!=='ursinho')
+const eventos=[...brincadeiras,...sons,...vitorias,...derrotas,'aplauso','cometa']
 // Um único atlas para a loja, a sala e os distintivos.
 export const atlas = ['milho','refri','gato','fantasma','ouro-real','mago','bilhete','direcao','coruja']
 export const extras=['camarote','orbital','aplauso','chuva','fumaca','cometa','letreiro']
-export const objetos=[...atlas,...extras]
+export const objetos=[...artefatos,...atlas,...extras]
 export function figura(id) {
   const i = atlas.indexOf(id)
   const f = document.createElement('i')
   f.className = 'cine-figura'
   f.ariaHidden = 'true'
+  if(cadeiras.includes(id)){
+    f.classList.add('cadeira')
+    f.innerHTML=desenhoCadeira(id,true)
+    return f
+  }
+  if(bichos.includes(id)||brinquedos.includes(id)){
+    const pet=bichos.includes(id), n=(pet?bichos:brinquedos).indexOf(id)
+    f.classList.add(pet?'mascote':'brinquedo')
+    f.style.backgroundPosition=(n%3)*50+'% '+Math.floor(n/3)*50+'%'
+    return f
+  }
+  if(artefatos.includes(id)){
+    f.classList.add('selo-som')
+    f.textContent=({fogos:'🎆',louros:'🌿',garoa:'🌧️',bandeira:'🏳️'})[id]||(({discord:'🎧',slack:'💬',xp:'🖥️',boom:'💥',bruh:'🗿','arcade':'🕹️',sinos:'🔔',jazz:'🎷',ceu:'🌙'})[id.split('-')[1]]+(id.startsWith('entrada')?'↗':'↘'))
+    return f
+  }
   if(i<0){
     f.dataset.objeto=id
     return f
@@ -30,9 +51,10 @@ export function vestir(node, itens, entrada=false) {
   node.dataset.roupa=chave
   node.querySelectorAll(':scope > .cine-figura').forEach(n=>n.remove())
   for(const id of ids) {
-    if(['aplauso','chuva','fumaca','cometa'].includes(id))continue
+    if(eventos.includes(id))continue
     if (['bilhete','direcao'].includes(id) && !entrada) continue
     const f=figura(id)
+    if(cadeiras.includes(id))f.innerHTML=desenhoCadeira(id)
     f.dataset.item=id
     node.append(f)
     if(['bilhete','direcao'].includes(id)) setTimeout(()=>f.remove(),2000)
@@ -47,6 +69,11 @@ export function gesto(node,id) {
   const rot=riso?[0,-7,6,-6,5,0]:susto?[0,-8,8,0]:[0,5,-3,0]
   animar(av,rot.map((r,i)=>({rotate:r+'deg',translate:'0 '+(i%2 && i!==rot.length-1?(susto?-13:-4):0)+'%'})),580)
   const roupa=av.dataset.roupa?.split(' ')||[]
+  if(id==='saiu'&&roupa.includes('disco')){
+    av.style.background='linear-gradient(transparent,#7affdd77)'
+    animar(av,[{opacity:1},{translate:'0 -95%',opacity:0}],540)
+    setTimeout(()=>av.style.background='',550)
+  }
   if(id==='ganhou' || id==='perdeu' || id==='saiu' || id==='aplauso'){
     const especial=({ganhou:'chuva',perdeu:'fumaca',saiu:'cometa',aplauso:'aplauso'})[id]
     if(roupa.includes(especial)){

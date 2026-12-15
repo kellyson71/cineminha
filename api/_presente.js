@@ -3,7 +3,7 @@ import {carteira,itens,premiar} from '../public/core/pipocas.js'
 // A compra e a entrega são uma operação única. Um segundo clique nunca cobra novamente.
 export async function presentear(redis,de,para,id) {
   const item=itens.find(i=>i.id===id)
-  if(!item || !para || de===para)return {erro:'Escolha outra pessoa.'}
+  if(!item?.preco || !para || de===para)return {erro:'Escolha outra pessoa.'}
   const a='pipocas:'+de, b='pipocas:'+para
   for(let tentativa=0;tentativa<3;tentativa++){
     const [origem,destino]=await redis('MGET',a,b)

@@ -1,3 +1,4 @@
+import {artefatos,cadeiras,gravacoes,brincadeiras,podeBrincar} from '../public/core/catalogo-sala.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -12,6 +13,7 @@ test('cada cosmético tem arte animada própria e respeita movimento reduzido', 
   const css=await readFile(new URL('../public/poltronas.css',import.meta.url),'utf8')
   assert.match(css,/prefers-reduced-motion:no-preference/)
   for (const item of itens) {
+    if(artefatos.includes(item.id)){assert.ok(item.efeito);artes.add(item.id);continue}
     if(atlas.includes(item.id)||extras.includes(item.id)){
       assert.ok(item.efeito)
       assert.ok(css.includes('data-item="'+item.id+'"')||css.includes('data-objeto='+item.id+']'),item.id)
@@ -25,4 +27,42 @@ test('cada cosmético tem arte animada própria e respeita movimento reduzido', 
     artes.add(svg)
   }
   assert.equal(artes.size,itens.length)
+})
+
+import {carteira,atualizar} from '../public/core/pipocas.js'
+import {falas,indicesFala} from '../public/core/falas-pets.js'
+import {escolherFala} from '../public/core/palco.js'
+import {desenhoCadeira} from '../public/core/cadeiras.js'
+test('companhias têm falas completas, filtro e rotação sem repetição',async()=>{
+  for(const {id} of itens.filter(i=>i.tipo==='Companhia')){
+    const ns=[...indicesFala(false,true),...indicesFala(true,true)]
+    assert.equal(new Set(ns).size,falas[id].length)
+    for(const n of ns){
+      assert.ok(falas[id][n])
+      assert.ok((await readFile(new URL('../public/sounds/pets/'+id+'-'+n+'.mp3',import.meta.url))).length>3000)
+    }
+    for(const venceu of [true,false])for(const acido of [true,false]){
+      const lista=indicesFala(venceu,acido)
+      const sorteio=lista.map(()=>escolherFala(id,venceu,acido))
+      assert.deepEqual(new Set(sorteio),new Set(lista))
+      if(!venceu&&!acido)assert.ok(sorteio.every(n=>n<2))
+    }
+  }
+})
+test('cadeiras distintas, gravações grátis e brincadeiras cumulativas',async()=>{
+  assert.equal(new Set(cadeiras.map(id=>desenhoCadeira(id))).size,cadeiras.length)
+  const c=carteira()
+  for(const [id,nome] of Object.entries(gravacoes)){
+    assert.ok((await readFile(new URL('../public/sounds/'+nome+'.mp3',import.meta.url))).length>1000)
+    assert.ok(atualizar(c,{tipo:'equipar',id}))
+    assert.equal(atualizar(c,{tipo:'comprar',id}),false)
+  }
+  assert.equal(c.saldo,20)
+  assert.equal(c.compras.length,0)
+  assert.equal(podeBrincar('ursinho',[],true),true)
+  assert.equal(podeBrincar('tomate',[],true),false)
+  c.saldo=2000
+  for(const id of brincadeiras)assert.ok(atualizar(c,{tipo:'comprar',id}))
+  assert.equal(c.usando.Brincadeira,undefined)
+  assert.ok(brincadeiras.every(id=>podeBrincar(id,c.compras)))
 })

@@ -1,11 +1,12 @@
+import {novidades} from './catalogo-sala.js'
 import { desafios, feitos, cinema, registrarSessao } from './desafios.js'
 import { JOGOS } from './jogos.js'
 // Catálogo compartilhado entre a vitrine e a conta. Somente o servidor debita o saldo.
-export const itens = [
+export const itens = novidades.concat([
   ['milho','Lanche','Pipoca de estreia',15,'#ffb060','Um balde listrado no braço da sua poltrona.'],
   ['refri','Lanche','Gelo e limão',20,'#51dad1','Um copo com canudo que balança quando você fala.'],
-  ['gato','Companhia','Fubá',55,'#ffab58','Um gato ruivo que cochila aos seus pés.'],
-  ['fantasma','Companhia','Penadinho',70,'#b2befd','Um fantasma flutua ao seu lado.'],
+  ['gato','Companhia','Fubá',55,'#ffab58','Rouba pipoca e depois tira uma soneca no colo.'],
+  ['fantasma','Companhia','Penadinho',70,'#b2befd','Esconde o rosto e desaparece quando você fala.'],
   ['coruja','Companhia','Insônia',95,'#ffd27a','Uma lua de bolso que brilha na madrugada.'],
   ['ouro-real','Acessório','Sua majestade',85,'#ffc74f','Uma coroa dourada acompanha sua cabeça.'],
   ['mago','Acessório','Abracadabra',60,'#cf85fe','Chapéu estrelado de mágico.'],
@@ -38,7 +39,7 @@ export const itens = [
   ['saturno','Galeria','Além dos anéis',145,'#ff9464','Um planeta flutua entre as estrelas.'],
   ['templo','Galeria','Primavera',125,'#ff8198','Pétalas de cerejeira atravessam o portal.'],
   ['abismo','Galeria','Águas-vivas',130,'#8297ff','Águas-vivas flutuam entre bolhas no fundo do mar.'],
-].map(([id,tipo,nome,preco,a,efeito])=>({id,tipo,nome,preco,a,efeito}))
+].map(([id,tipo,nome,preco,a,efeito])=>({id,tipo,nome,preco,a,efeito})))
 
 // Cada linha é uma família: a mesma estatística com metas crescentes (bronze, prata, ouro, platina).
 export const categorias = [
@@ -169,13 +170,15 @@ export function atualizar(c, pedido) {
     const item = itens.find(i=>i.id === id)
     if (!item) return false
     if (tipo === 'comprar') {
+      if(!item.preco)return false
       if (c.saldo < item.preco || c.compras.includes(id)) return false
       c.saldo -= item.preco
       somar('gastou', item.preco)
       c.compras.push(id)
       somar('compras')
-    } else if (tipo !== 'equipar' || !c.compras.includes(id)) return false
-    c.usando[item.tipo] = c.usando[item.tipo] === id ? '' : id
+    } else if (tipo !== 'equipar' || (item.preco && !c.compras.includes(id))) return false
+    if(item.tipo==="Brincadeira" && tipo==="equipar")return false
+    if(item.tipo!=="Brincadeira")c.usando[item.tipo] = c.usando[item.tipo] === id ? '' : id
   }
   premiar(c)
   return true

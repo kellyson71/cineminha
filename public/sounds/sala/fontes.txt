@@ -1,0 +1,15 @@
+Som de entrada e saída da sala
+
+Slack Huddles usa os quatro arquivos existentes em sounds/
+eu-entrei.mp3, eu-sai.mp3, entrou.mp3 e saiu.mp3.
+
+Clipes do MyInstants
+entrada-discord.mp3 https://www.myinstants.com/media/sounds/discord-user-joined-sound-effect.mp3
+saida-discord.mp3 https://www.myinstants.com/media/sounds/discord-leave-noise.mp3
+entrada-xp.mp3 https://www.myinstants.com/media/sounds/windows-xp-startup.mp3
+saida-xp.mp3 https://www.myinstants.com/media/sounds/clean-windows-xp-shutdown-sound.mp3
+entrada-boom.mp3 https://www.myinstants.com/media/sounds/vine-boom.mp3
+saida-bruh.mp3 https://www.myinstants.com/media/sounds/bruh-sound-effect_WstdzdM.mp3
+
+Vozes sintetizadas localmente usando Piper, pt_BR, modelos cadu, faber e jeff (medium)
+https://huggingface.co/rhasspy/piper-voices/tree/main/pt/pt_BR

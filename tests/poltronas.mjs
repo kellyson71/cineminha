@@ -12,8 +12,8 @@ test('luz da sessão segue o relógio local',()=>{
 })
 test('um acessório por categoria sem perder o restante',()=>{
   const c=carteira()
-  c.saldo=1000
-  for(const id of objetos)assert.ok(atualizar(c,{tipo:'comprar',id}))
+  c.saldo=itens.reduce((s,i)=>s+i.preco,0)
+  for(const id of objetos)assert.ok(atualizar(c,{tipo:itens.find(i=>i.id===id).preco?'comprar':'equipar',id}),id)
   assert.equal(c.usando.Companhia,'coruja')
   assert.equal(c.usando.Lanche,'refri')
   assert.equal(c.usando.Poltrona,'orbital')

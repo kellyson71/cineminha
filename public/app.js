@@ -1,3 +1,6 @@
+import {brincadeiras,podeBrincar,nomeItem,entradas,saidas,vitorias,derrotas} from './core/catalogo-sala.js'
+import {falas} from './core/falas-pets.js'
+import {pararFala,pararPrevia,falar,escolherFala,efeito,somItem,passeio,reagirPet,fotoTurma} from './core/palco.js'
 import {basePadrao,encaixe,escolherObjeto,compor} from './core/sprites.js'
 import { objetos, figura, vestir, gesto, instalarGesto, madrugada } from './core/poltronas.js'
 import { cotas } from './core/rede.js'
@@ -272,7 +275,7 @@ const clube = criarClube({ me, el,
   mao:meuEncaixe,
   amigos:()=>PEOPLE.some(p=>p.id===me.key)?PEOPLE.filter(p=>p.id!==me.key && !p.ausente):[],
   equipou:ids=>{me.aderecos=ids;sendHello();renderSeats()},
-  resultadoLocal:marcas=>{if(!marcas.semVencedor)gesto(seatNodes.get(me.key),marcas.venceu?'ganhou':'perdeu')},
+  resultadoLocal,testarItem,pararFala:pararPrevia,
  loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name), som:()=>{ const ac = audioCtx(); return [ac, mix.jogo] },
   chamar:pedido=>api('conta',{ method:'POST',body:{ op:'pipocas', t:conta?.token, pedido } }) })
 {
@@ -456,7 +459,7 @@ async function enter(pw, key, name) {
   if (ESTADO?.deaf) setDeaf(true, true)
   if (ESTADO?.rascunho) $('#chatInput').value = ESTADO.rascunho
   admRestore()
-  if (!VOLTA) setTimeout(() => sfx('euEntrei'), 400)
+  if (!VOLTA) setTimeout(() => somPresenca('euEntrei',me), 400)
   loadCanais()
 }
 
@@ -539,6 +542,7 @@ function aplicaModo() {
 function somDespedida() {
   const ac = audioCtx()
   if (me.deaf || prefs.sfx <= 0) return
+  if(me.aderecos?.some(id=>saidas.includes(id)))return somPresenca('euSai',me)
   if (sfxBuf.euSai) return sfx('euSai')
   // Se a saída for antes do download dos efeitos, toque duas notas descendentes.
   for (const [i,f] of [660,440].entries()) {
@@ -759,7 +763,7 @@ function someDaSala(p) {
   if (p.saindo) {
     sumindo.delete(p.key)
     const msg = p.name + (p.soJogar ? ' saiu da sala' : ' saiu da call')
-    evento('saiu', msg); sysMsg(msg); sfx('saiu', p.key)
+    evento('saiu', msg); sysMsg(msg); somPresenca('saiu',p)
     return
   }
   evento('rede', p.name + ' está reconectando')
@@ -989,9 +993,9 @@ async function start(pw) {
     if (isNew) voltaFim()
     else if (mudouVoz && h.key !== me.key) {
       sysMsg(name + (h.soJogar ? ' saiu da call e continua na sala' : ' entrou na call'))
-      sfx(h.soJogar ? 'saiu' : 'entrou', h.key)
+      somPresenca(h.soJogar ? 'saiu' : 'entrou',p)
     }
-    if (isNew) { if (!repetido && !voltou && !voltandoAgora()) { sysMsg(`${name} entrou`); sfx('entrou', d.key) }; evento('entrou', voltou ? `${name} voltou` : `conectou com ${name}`); conectadoDesde.set(peerId, Date.now()); faixa?.entrouAlguem(d.key, name); coup?.entrouAlguem(d.key); descarte?.entrouAlguem(d.key); parPerfeito?.entrouAlguem(d.key); amigosDeBosta?.entrouAlguem(d.key); dobradinha?.entrouAlguem(d.key); douLheUma?.entrouAlguem(d.key); naTesta?.entrouAlguem(d.key); quadro?.entrouAlguem(d.key); agentes?.entrouAlguem(d.key); impostor?.entrouAlguem(d.key); umaPalavra?.entrouAlguem(d.key) }
+    if (isNew) { if (!repetido && !voltou && !voltandoAgora()) { sysMsg(`${name} entrou`); somPresenca('entrou',p) }; evento('entrou', voltou ? `${name} voltou` : `conectou com ${name}`); conectadoDesde.set(peerId, Date.now()); faixa?.entrouAlguem(d.key, name); coup?.entrouAlguem(d.key); descarte?.entrouAlguem(d.key); parPerfeito?.entrouAlguem(d.key); amigosDeBosta?.entrouAlguem(d.key); dobradinha?.entrouAlguem(d.key); douLheUma?.entrouAlguem(d.key); naTesta?.entrouAlguem(d.key); quadro?.entrouAlguem(d.key); agentes?.entrouAlguem(d.key); impostor?.entrouAlguem(d.key); umaPalavra?.entrouAlguem(d.key) }
     applyPeerVols(); applyTileVols()
     renderAll()
   }
@@ -3284,7 +3288,8 @@ function seatNode(key) {
     gesto(node,'toque')
     toast('Você cutucou '+nomeDe(key))
   }}, icon('bell'), 'Cutucar')
-  const pop = el('div', { className: 'pvol', hidden: true }, account, editarBoneco, susBtn, cutucar, volBox, moveBox, adm)
+  const jogosSociais=el('div',{className:'brincar'})
+  const pop = el('div', { className: 'pvol', hidden: true }, account, editarBoneco, susBtn, cutucar, jogosSociais, volBox, moveBox, adm)
   node.append(pop)
   node.querySelector('.seat__avatar').addEventListener('click', () => {
     if (!node.classList.contains('online')) return
@@ -3294,6 +3299,8 @@ function seatNode(key) {
     if (!open) return
     editarBoneco.hidden= !mine; account.hidden = !mine; volBox.hidden = mine; moveBox.hidden = !mine
     cutucar.hidden=mine || node.classList.contains('ghost')
+    jogosSociais.replaceChildren()
+    if(!cutucar.hidden)botoesBrincar(jogosSociais,key)
     susBtn.hidden = cutucar.hidden || me.soJogar || estadoDe(key).soJogar
     susBtn.lastChild.textContent = sus?.key === key ? 'Parar de sussurrar' : 'Sussurrar'
     susBtn.title = sus?.key === key ? '' : 'Só essa pessoa ouve o que você falar (dica: segure na poltrona para sussurrar só enquanto segura)'
@@ -4877,7 +4884,7 @@ async function switchCanal(id, peloAdmin) {
   try { await start(roomPw) } finally { trocando = false }
   $('#chatInput').value=rascunhos.get(chatR())||''
   sysMsg(`Você entrou em #${canalNome(id)}`)
-  sfx('euEntrei')
+  somPresenca('euEntrei',me)
 }
 
 $('#diaryX').addEventListener('click', () => { $('#diaryModal').hidden = true })
@@ -4932,6 +4939,8 @@ function sairDaCall() {
 }
 $('#btnSairCall').addEventListener('click', sairDaCall)
 async function leave(msg) {
+  ursoCom=null
+  pararFala()
   if (!room || document.body.classList.contains('locked')) return
   fecharNuvem()
   const envio = avisarSaida()
@@ -5398,6 +5407,9 @@ function renderSetPrefs() {
       el('p',{className:'cine-atalhos',textContent:'M microfone · D som · R reações · C chat · F tela cheia · T teatro · G palco · ? atalhos. Segure um retrato para sussurrar. Shift + roda na poltrona ajusta o volume.'}),
       setToggle('Cenário da loja','Usar o fundo equipado na sala de espera',()=>prefs.cenario!==false,v=>{prefs.cenario=v;iluminar()}),
       setToggle('Sessão da madrugada','Luz baixa das 00h30 às 6h, no seu horário local',()=>prefs.noite!==false,v=>{prefs.noite=v;iluminar()}),
+      setToggle('Voz dos pets','Só você ouve seu pet. O balão continua visível.',()=>prefs.vozPet!==false,v=>{prefs.vozPet=v;pararFala()}),
+      setToggle('Humor sem filtro','Inclui palavrões nas derrotas',()=>prefs.acido!==false,v=>{prefs.acido=v;pararFala()}),
+      setToggle('Receber brincadeiras','Itens interativos dos amigos',()=>prefs.brincadeiras!==false,v=>prefs.brincadeiras=v),
       setToggle('Receber cutucadas','Toque e aviso pessoal na sala',()=>prefs.cutucadas!==false,v=>prefs.cutucadas=v),
       setToggle('Avisar quando falo no mudo','O medidor do microfone identifica atividade localmente',()=>prefs.avisoMudo!==false,v=>prefs.avisoMudo=v),
       setToggle('Mostrar movimentos da plateia','Inclinar, respirar e reagir',()=>prefs.movimento!==false,v=>{prefs.movimento=v;iluminar()}),
@@ -5687,6 +5699,8 @@ function showReact(id, key) {
   const def = REACT_BY[id]
   if (!def) return
   gesto(seatNodes.get(key),id)
+  const av=avatarSala(key)
+  reagirPet(av,def.e||id,av?.querySelector('[data-item=papagaio]')?reactArt(def,25):null)
   reactCount++
   if (def.e === '1f44f' || id==='aplauso') {
     setPose(key, 'palmas', 2600)
@@ -5754,7 +5768,99 @@ function toque(key){
     o.start(t);o.stop(t+.23)
   }
 }
+function audioSala(){
+  if(me.deaf||prefs.sfx<=0)return
+  return [audioCtx(),mix.sfx]
+}
+function somPresenca(nome,p){
+  const chegada=nome==='euEntrei'||nome==='entrou'
+  const id=p.aderecos?.find(x=>(chegada?entradas:saidas).includes(x))
+  if(chegada)for(const av of filaViva())reagirPet(av,'entrou')
+  if(id)somItem(id,audioSala(),personGain(p.key,'effects'),p!==me)
+  else sfx(nome,p===me?undefined:p.key)
+}
+function filaViva(){
+  return [...document.querySelectorAll('.seat.online:not(.ghost) .seat__avatar')].filter(n=>n.offsetWidth)
+}
+setInterval(()=>{if(room)passeio(filaViva())},14500)
+function avatarSala(key){
+  const av=seatNodes.get(key)?.querySelector('.seat__avatar')
+  return av?.offsetWidth?av:[...document.querySelectorAll('[data-cochicho]')].find(n=>n.dataset.cochicho===key&&n.offsetWidth)
+}
+function vozPet(id,venceu,palco){
+  if(!falas[id])return
+  const n=escolherFala(id,venceu,prefs.acido!==false)
+  falar(id,n,palco,prefs.vozPet===false?null:audioSala())
+}
+function testarItem(id,palco,venceu){
+  if(falas[id])return vozPet(id,venceu,palco)
+  somItem(id,audioSala())
+  efeito(id,null,palco.querySelector('.cine-modelo'),palco)
+}
+function fimVisual(p,venceu){
+  const av=avatarSala(p.key),acao=venceu?'ganhou':'perdeu'
+  gesto(seatNodes.get(p.key),acao)
+  reagirPet(av,acao)
+  const id=p.aderecos?.find(i=>(venceu?vitorias:derrotas).includes(i))
+  if(id&&(!['chuva','fumaca'].includes(id)||!av?.classList.contains('seat__avatar'))){
+    efeito(id,av,av)
+    somItem(id,audioSala(),personGain(p.key,'effects'))
+  }
+}
+function resultadoLocal(m){
+  if(m.semVencedor)return
+  fimVisual(me,m.venceu)
+  vozPet(me.aderecos?.find(id=>falas[id]),m.venceu)
+  if(me.aderecos?.some(id=>id==='dragao'||vitorias.includes(id)||derrotas.includes(id)))actions?.react.send({final:!!m.venceu})
+}
+let ursoCom=null
+function brincarNaSala(p,id,para){
+  if(!p?.key||p.key===para||!podeBrincar(id,p.aderecos||[],ursoCom===p.key))return
+  if(para!==me.key&&![...peers.values()].some(q=>q.key===para&&!q.saindo))return
+  const meu=p.key===me.key
+  if(!intervaloToque('item:'+p.key,3000)){
+    if(meu)toast('Espere um instante antes da próxima brincadeira.')
+    return
+  }
+  if(id==='ursinho')ursoCom=para
+  if(meu)actions?.react.send({brincar:id,para})
+  else if(prefs.brincadeiras===false||(id==='campainha'&&prefs.cutucadas===false)||!intervaloToque('item:geral',850))return
+  const alvo=avatarSala(para)
+  efeito(id,avatarSala(p.key),alvo)
+  somItem(id,audioSala(),personGain(p.key,'effects'))
+  if(id==='foto'&&meu){
+    const fila=[...seatNodes].filter(([,n])=>n.matches('.online:not(.ghost)')).map(([key,n])=>({av:n.querySelector('.seat__avatar'),nome:nomeDe(key)}))
+    setTimeout(()=>fotoTurma(fila),850)
+  }
+  if(para===me.key)toast(nomeDe(p.key)+' · '+nomeItem(id)+(id==='ursinho'?' · Passe adiante nas reações!':''),3200)
+}
+function botoesBrincar(box,key){
+  box.replaceChildren()
+  const ids=brincadeiras.filter(id=>podeBrincar(id,me.aderecos||[],ursoCom===me.key))
+  if(!ids.length){
+    if(key)box.append(el('button',{className:'explorar',textContent:'Ver brincadeiras na loja',onclick:()=>{closePops();clube.abrir('Loja','Brincadeira')}}))
+    return
+  }
+  const quem=el('select',{ariaLabel:'Brincar com quem?'})
+  if(!key){
+    for(const k of new Set([...peers.values()].filter(p=>!p.saindo&&p.key&&p.key!==me.key).map(p=>p.key)))quem.append(el('option',{value:k,textContent:nomeDe(k)}))
+    if(!quem.value)return
+    box.append(quem)
+  }
+  for(const id of ids)box.append(el('button',{type:'button',title:nomeItem(id),ariaLabel:nomeItem(id),onclick:()=>{
+    closePops()
+    brincarNaSala(me,id,key||quem.value)
+  }},figura(id)))
+}
+
 function gotReact(d, peerId) {
+  const autor=peers.get(peerId)
+  if(d?.brincar||typeof d?.final==='boolean'){
+    if(!autor?.key||autor.saindo||autor.key===me.key)return
+    if(d.brincar)return brincarNaSala(autor,d.brincar,d.para)
+    if(prefs.brincadeiras!==false&&intervaloToque('final:'+autor.key,4500))fimVisual(autor,d.final)
+    return
+  }
   const key = peers.get(peerId)?.key
   if(d?.cutucar){
     if(!key || prefs.cutucadas===false || !intervaloToque('de:'+key,15000) || !intervaloToque('geral',3000))return
@@ -5885,8 +5991,11 @@ document.querySelectorAll('.reactgrid__tab').forEach(t => t.addEventListener('cl
   if (t.dataset.tab === 'sons') { loadSons(); $('#sonsQ').focus() }
 }))
 const bis=el('button',{type:'button',title:'Bis!',className:'reactgrid__item',onclick:()=>react('aplauso'),hidden:true},reactArt(REACT_BY.aplauso,34),el('span',{textContent:'Bis!'}))
+const barraItens=el('div',{className:'brincar'})
+$('#reactEmoji').prepend(barraItens)
 $('#reactEmoji').append(bis)
 function toggleReactGrid(open = rgrid.hidden) {
+  if(open)botoesBrincar(barraItens)
   bis.hidden=!me.aderecos?.includes('aplauso')
   closePops(open ? rgrid : null)
   rgrid.hidden = !open
@@ -6044,6 +6153,10 @@ async function loadSons() {
   if (q) return grid.replaceChildren(...(list.length ? sonsList(list, `Resultados para “${q}”`) : [el('p', { className: 'gifs__msg', textContent: r ? 'Nada encontrado. Tente outra palavra.' : 'Não deu para buscar agora.' })]))
   const sala = (top?.list || []).filter(x => x.vezes >= 2).slice(0, 9)
   grid.replaceChildren(
+    el('div',{className:'sons__title atalhos-presenca'},...['SomEntrada','SomSaida'].map((tipo,i)=>el('button',{
+      type:'button',textContent:i?'Som de saída ↘':'Som de entrada ↗',
+      onclick:()=>{stopPreview();closePops();clube.abrir('Loja',tipo)}
+    }))),
     ...(sala.length ? sonsList(sala, 'Mais tocados na sala') : []),
     ...(prefs.sonsRec.length ? sonsList(prefs.sonsRec.slice(0, 6), 'Seus recentes') : []),
     ...sonsList(list.slice(0, 24), 'Em alta no Brasil'))
