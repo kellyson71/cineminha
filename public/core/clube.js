@@ -1,7 +1,7 @@
-import { carteira, itens, resultado, trofeus } from './pipocas.js'
+import { carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
 
 export function criarClube({ me, el, loja, toast, chamar, rosto }) {
-  let c = carteira(), chave, fila = Promise.resolve(), janela, aba = 'Loja', sincronizado = false
+  let c = carteira(), chave, fila = Promise.resolve(), janela, aba = 'Loja', filtro = '', sincronizado = false, palco, festa = []
   const t = (tag, textContent) => el(tag, { textContent })
   const btn = (textContent, onclick, disabled = false) => el('button', { type:'button', textContent, onclick, disabled })
   const cache = () => 'pipocas.' + me.key
@@ -38,7 +38,8 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
         return
       }
       const novos = trofeus.filter(t => c.ganhos[t.id] && !antes.ganhos[t.id])
-      if (novos.length || pedido.tipo === 'fim') toast((novos.length ? '🏆 ' + novos.map(t=>t.nome).join(' · ') + '   ' : '') + (c.saldo > antes.saldo ? '+' + (c.saldo - antes.saldo) + ' 🍿' : ''), 4800)
+      if (novos.length) comemorar(novos, antes)
+      else if (pedido.tipo === 'fim' && c.saldo > antes.saldo) toast('+' + (c.saldo - antes.saldo) + ' 🍿', 2600)
     }).catch(() => toast('Não foi possível atualizar as pipocas.'))
     return fila
   }
@@ -69,12 +70,60 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
     return el('article', {}, arte, t('small', i.tipo), t('b', i.nome),
       btn(equipado ? 'Remover' : possui ? 'Equipar' : 'Comprar · ' + i.preco + ' 🍿', comprar, !sincronizado || (!possui && c.saldo < i.preco)))
   }
+  const medalha = (trof, ganho) => el('span', { className:'clube-medalha clube-medalha--' + trof.nivel + (ganho ? '' : ' apagada') },
+    el('i', { textContent: trof.secreto && !ganho ? '?' : trof.icone }))
   function trofeu(trof) {
-    const ganho = c.ganhos[trof.id], n = Math.min(trof.meta,c.stats[trof.stat] || 0)
-    return el('article', { className:'clube-trofeu' + (ganho ? ' ganho' : '') },
-      t('strong', ganho ? '🏆' : '☆'), t('b',trof.nome), t('span',trof.desc),
-      el('progress',{ max:trof.meta, value:n, ariaLabel:trof.nome }),
-      t('small',(ganho ? 'Conquistado' : n + ' / ' + trof.meta) + ' · ' + trof.premio + ' 🍿'))
+    const ganho = c.ganhos[trof.id], n = Math.min(trof.meta, c.stats[trof.stat] || 0)
+    const oculto = trof.secreto && !ganho, novo = ganho && Date.now() - ganho < 864e5
+    return el('article', { className:'clube-trofeu' + (ganho ? ' ganho' : '') + (novo ? ' novo' : ''), style:'--p:' + (n / trof.meta) },
+      medalha(trof, ganho),
+      el('div', {}, t('b', oculto ? 'Conquista secreta' : trof.nome), t('span', oculto ? 'Continue jogando para descobrir.' : trof.desc)),
+      el('div', { className:'clube-barra' }, el('i')),
+      el('small', {}, el('em', { textContent: ganho ? 'Conquistado' : oculto ? '???' : n + ' / ' + trof.meta }), el('em', { textContent: '+' + trof.premio + ' 🍿' })))
+  }
+  function perfil() {
+    const nv = nivel(c), ganhou = trofeus.filter(t => c.ganhos[t.id]).length
+    return el('div', { className:'clube-perfil', style:'--p:' + (nv.de / nv.ate) },
+      el('div', { className:'clube-anel' }, rosto(), el('b', { textContent: nv.n })),
+      el('div', {}, t('small', 'Nível ' + nv.n), t('strong', nv.titulo),
+        el('div', { className:'clube-barra' }, el('i')), t('span', nv.de + ' / ' + nv.ate + ' XP até o próximo nível')),
+      el('div', { className:'clube-placar' },
+        ...[[c.stats.partidas || 0, 'partidas'], [c.stats.vitorias || 0, 'vitórias'], [ganhou + '/' + trofeus.length, 'troféus'], [c.stats.sequencia || 0, 'melhor sequência']]
+          .map(([v, r]) => el('span', {}, t('b', String(v)), t('small', r)))))
+  }
+  function salaTrofeus() {
+    const chips = [['', 'Todas', '✦'], ...categorias.map(k => [k.id, k.nome, k.icone])].map(([id, nome, ic]) => {
+      const b = btn(ic + ' ' + nome, () => { filtro = id; render() })
+      b.setAttribute('aria-pressed', String(filtro === id))
+      return b
+    })
+    const grupos = categorias.filter(k => !filtro || k.id === filtro).map(k => {
+      const lista = trofeus.filter(tr => tr.cat === k.id)
+      const feitos = lista.filter(tr => c.ganhos[tr.id]).length
+      return el('div', { className:'clube-grupo' },
+        el('h3', {}, k.icone + ' ' + k.nome, t('small', feitos + ' de ' + lista.length)),
+        el('section', { className:'clube-trofeus' }, ...lista.map((tr, i) => { const a = trofeu(tr); a.style.setProperty('--k', i); return a })))
+    })
+    return [perfil(), el('nav', { className:'clube-chips' }, ...chips), ...grupos]
+  }
+  // Uma conquista por vez, no meio da tela, com raios e confete.
+  function comemorar(novos, antes) {
+    festa.push(...novos)
+    if (palco) return
+    const proxima = () => {
+      const trof = festa.shift()
+      if (!trof) { palco?.remove(); palco = null; return }
+      palco?.remove()
+      palco = el('div', { className:'clube-festa', role:'status', title:'Toque para fechar', onclick: () => { festa.length = 0; proxima() } },
+        el('div', { className:'clube-festa__raios' }),
+        el('div', { className:'clube-festa__confete' }, ...Array.from({ length: 24 }, (_, i) => el('i', { style:`--i:${i};--x:${(i * 37) % 100}%;--c:${['#ffd34d','#ff6b5b','#6ff0c7','#9b8cff','#fff'][i % 5]}` }))),
+        el('div', { className:'clube-festa__card clube-festa__card--' + trof.nivel },
+          medalha(trof, true), t('small', 'Conquista desbloqueada · ' + trof.nivel), t('b', trof.nome), t('span', trof.desc), t('strong', '+' + trof.premio + ' 🍿')))
+      ;(document.fullscreenElement || document.body).append(palco)
+      clearTimeout(palco._t)
+      palco._t = setTimeout(proxima, 3800)
+    }
+    proxima()
   }
   function render() {
     const ganhou = Object.keys(c.ganhos).length
@@ -83,13 +132,17 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
       b.setAttribute('aria-pressed',String(aba===nome))
       return b
     })
-    const cards = aba === 'Troféus' ? trofeus.map(trofeu) : itens.filter(i=>aba==='Loja'||c.compras.includes(i.id)).map(produto)
+    const cards = aba === 'Troféus' ? [] : itens.filter(i=>aba==='Loja'||c.compras.includes(i.id)).map(produto)
     const y = janela.scrollTop
+    // As entradas animadas só tocam ao abrir ou trocar de aba, não a cada sincronização.
+    janela.classList.toggle('anima', janela._vista !== aba + filtro)
+    janela._vista = aba + filtro
     const n = c.stats.partidas || 0, v = c.stats.vitorias || 0
     janela.replaceChildren(el('header',{},t('h2','Clube da Pipoca'),t('strong','🍿 '+c.saldo),btn('Fechar',()=>janela.close())),
-      t('p', n + (n === 1 ? ' partida' : ' partidas') + '  ·  ' + v + (v === 1 ? ' vitória' : ' vitórias') + '  ·  ' + ganhou + '/' + trofeus.length + ' troféus'),
-      el('nav',{},...tabs), t('p', sincronizado ? 'Ganhe 5 pipocas por partida e mais 5 por vitória. No Impostor, cada rodada vale uma partida.' : 'Aguardando conexão com a conta…'),
-      cards.length ? el('section',{},...cards) : t('p','Os itens que você comprar vão aparecer aqui.'))
+      aba === 'Troféus' ? '' : t('p', n + (n === 1 ? ' partida' : ' partidas') + '  ·  ' + v + (v === 1 ? ' vitória' : ' vitórias') + '  ·  ' + ganhou + '/' + trofeus.length + ' troféus'),
+      el('nav',{},...tabs),
+      ...(aba === 'Troféus' ? salaTrofeus() : [t('p', sincronizado ? 'Ganhe 5 pipocas por partida e mais 5 por vitória. No Impostor, cada rodada vale uma partida.' : 'Aguardando conexão com a conta…'),
+        cards.length ? el('section',{},...cards) : t('p','Os itens que você comprar vão aparecer aqui.')]))
     janela.scrollTop = y
   }
   function abrir() {
@@ -101,5 +154,5 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
     janela.showModal()
     sincronizar()
   }
-  return { iniciar, abrir, premiar, saldo:()=>c.saldo }
+  return { iniciar, abrir, premiar, saldo:()=>c.saldo, comemorar }
 }

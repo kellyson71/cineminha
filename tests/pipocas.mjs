@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { carteira, atualizar, resultado } from '../public/core/pipocas.js'
+
+// Meio-dia em Brasília: a conquista da madrugada não interfere nos saldos.
+Date.now = () => Date.parse('2026-12-15T15:00:00Z')
 import { JOGOS } from '../public/core/jogos.js'
 
 test('somente participantes recebem, uma vez por partida e por rodada do Impostor', () => {
@@ -33,7 +36,7 @@ test('compra exige saldo, não duplica e permite tirar e equipar', () => {
   assert.ok(atualizar(c,equipar))
   assert.equal(c.usando.Moldura,'')
   assert.ok(atualizar(c,equipar))
-  assert.equal(c.saldo,60)
+  assert.equal(c.saldo,70)
 })
 
 test('resultados dos doze títulos, coleção e troféus de Uma Palavra', () => {

@@ -397,6 +397,7 @@ export function criaUmaPalavra(ctx) {
     tela.classList.toggle('up--on', !!V)
     ctx.onAtivo?.(!!V)
     if (!V) { tela.replaceChildren(); return }
+    tela.style.setProperty('--t', (-performance.now() / 1000).toFixed(2) + 's')
     const ativo = document.activeElement?.matches?.('.up-in, .prep textarea') ? document.activeElement : null
     const qual = ativo?.matches('textarea') ? '.prep textarea' : ativo ? `.up-in[data-campo="${ativo.dataset.campo}"]` : ''
     const sel = ativo && [ativo.selectionStart, ativo.selectionEnd]
