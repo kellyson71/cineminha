@@ -29,7 +29,6 @@
 .cfg-extra button {width:100%}
 .toast.show button {margin-left:12px;color:#ffd397;font-weight:700;background:none;border:0;pointer-events:auto;cursor:pointer}
 .sys details div {padding-top:4px}
-body.lateral-aberta #chat {visibility:hidden}
 .rail-sala:not(.on,.cheia),.rail-sep+.rail-sep {display:none}
 @media(min-width:1000px) {
   body.com-lateral:not(.locked,.palco-on,.so-jogar) .rail-sair {display:none}
@@ -97,8 +96,7 @@ body.madrugada [data-item="coruja"] {filter:drop-shadow(0 0 6px #ffdc82)}
 @media(min-width:1000px) {
   body.com-lateral:not(.locked,.so-jogar) .rail-voz {display:none}
   body.com-lateral:not(.locked,.so-jogar) .theater:not(:fullscreen,.palco) .stage>.toolbar .voicectl {display:flex;order:0;padding:0;border:0}
-  body.com-lateral:not(.locked) .lat-painel {position:fixed;left:auto;right:0;top:0;bottom:0;width:clamp(305px,25vw,370px);border:0;clip-path:inset(0 0 0 100%)}
-  body.com-lateral.lateral-aberta:not(.locked) .lat-painel {clip-path:inset(0 0 0 -60px)}
+  body.com-lateral:not(.locked) .lat-painel {width:clamp(304px,24vw,350px)}
 }
 .volta .volta__card {background:none;border:none;box-shadow:none;flex-direction:column;color:#fbe2b0}
 .volta__card::before {content:'';background:url(assets/bomboniere.png) 0 100%/300% 300%;width:105px;height:105px}
@@ -180,3 +178,21 @@ body.com-cenario.cenario-ativo.madrugada:not(.so-jogar) #empty .empty__bg {filte
 @media(min-width:1000px){
   body.com-lateral:not(.locked) .theater:not(:fullscreen,.palco) .row__line:has(.seat:nth-child(6)) {grid-template-columns:repeat(var(--n),minmax(0,64px));max-width:min(45vw,calc(100vw - 640px))}
 }
+
+.lat-rail .rail-menu {width:52px;height:49px;border-radius:14px;background:#22222b;color:#eeeef4;align-content:center;gap:3px}
+.rail-menu span {font:650 11px/1.1 Inter,system-ui}
+.rail-menu svg:first-child {width:19px;height:19px}
+.rail-menu svg:last-child {width:12px;height:12px;position:absolute;right:3px;top:11px;color:#ffb9ae;transition:rotate .2s}
+.rail-menu[aria-expanded=true] svg:last-child {rotate:180deg}
+.lat-rail .rail-menu:is(:hover,[aria-expanded=true]) {background:#492329;color:#ffdedb}
+.lat-rail .rail-store,.lat-rail .rail-trophy {border-radius:15px}
+.rail-store,.lat-clube button:first-of-type svg {color:#67e1c1}
+.rail-trophy,.lat-clube button:nth-of-type(2) svg {color:#ffca73}
+.lat-clube {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:6px 6px 14px;border-bottom:1px solid #ffffff12}
+.lat-clube>div {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;padding:4px 2px 7px;font:600 13px Inter,system-ui}
+.lat-clube .clube-saldo {background:none;padding:0;color:#ffcf81;font-size:13px}
+.lat-clube button {display:flex;align-items:center;gap:8px;border:0;padding:11px 9px;border-radius:10px;background:#202027;color:#ececf3;cursor:pointer;font:600 12px Inter,system-ui}
+.lat-clube button svg {width:17px;height:17px;flex:none}
+.lat-clube button:hover {background:#30303b}
+.lateral button:focus-visible {outline:2px solid #ffce89;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.lateral .lat-painel,.rail-menu svg:last-child {transition:none}}

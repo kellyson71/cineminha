@@ -4344,14 +4344,35 @@ async function loadTextos() {
 // Lateral = trilho fino sempre à mostra (salas em círculos, chats, projetar, mic, som e você) +
 // painel completo que abre por cima ao clicar no trilho (e fecha ao clicar fora).
 const lateral = el('nav', { className: 'lateral', ariaLabel: 'Salas e chats' })
-const rail = el('div', { className: 'lat-rail' }), painel = el('div', { className: 'lat-painel' })
+const rail = el('div', { className: 'lat-rail' }), painel = el('div', { className: 'lat-painel', id:'painelSalas' })
 lateral.append(rail, painel)
 document.body.append(lateral, el('div', { className: 'lateral__fundo', onclick: () => fechaLateral() }))
-const abreLateral = () => { document.body.classList.add('lateral-aberta'); renderLateral() }
-const fechaLateral = () => document.body.classList.remove('lateral-aberta')
+const menuSalas = el('button',{type:'button',className:'rail-b rail-menu',ariaLabel:'Abrir menu de salas'},
+  icon('menu'),el('span',{textContent:'Menu'}),icon('chevron-right'))
+const botoesMenu=[menuSalas,$('#btnLateral')]
+for(const botao of botoesMenu){
+  botao.setAttribute('aria-controls',painel.id)
+  botao.setAttribute('aria-expanded','false')
+}
+function mostrarLateral(aberta){
+  document.body.classList.toggle('lateral-aberta',aberta)
+  for(const botao of botoesMenu)botao.setAttribute('aria-expanded',String(aberta))
+  menuSalas.ariaLabel=aberta?'Fechar menu de salas':'Abrir menu de salas'
+  if(aberta)renderLateral()
+  else if(painel.contains(document.activeElement))botoesMenu.find(b=>b.offsetWidth)?.focus({preventScroll:true})
+}
+const abreLateral=()=>mostrarLateral(true)
+const fechaLateral=()=>mostrarLateral(false)
+const alternarLateral=()=>mostrarLateral(!document.body.classList.contains('lateral-aberta'))
+const atalhosClube=[
+  ['store','Loja',()=>clube.abrir('Loja')],
+  ['trophy','Conquistas',()=>clube.abrir('Conquistas')],
+  ['collection','Coleção',()=>clube.abrir('Coleção')],
+  ['pencil','Estúdio',abrirAtelier]
+].map(([icone,nome,abrir])=>({icone,nome,acao:()=>{fechaLateral();abrir()}}))
 rail.addEventListener('click', e => {
   if (e.target.closest('.rail-logo') && !e.shiftKey && jogos[foco]?.espiar?.()) return
-  if (!e.target.closest('[data-direto]')) abreLateral()
+  if (!e.target.closest('[data-direto]')) alternarLateral()
 })
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('lateral-aberta')) fechaLateral() })
 // o "Projetar" (com o menu de tela/arquivo/YouTube) mora na lateral fora da tela cheia; em tela cheia volta para a barra
@@ -4417,14 +4438,14 @@ function renderLateral() {
   const som = bolinha(icon(me.deaf ? 'headphone-off' : 'headphones'), me.deaf ? 'off' : '', me.deaf ? 'Ligar o som (D)' : 'Cortar o som (D) · botão direito: voz e áudio', () => $('#btnDeaf').click(), true)
   som.classList.add("rail-voz")
   for (const b of [mic, som]) b.addEventListener('contextmenu', e => { e.preventDefault(); openAudioMenu(b, e.clientX, e.clientY) })
-  trocaSeMudou(rail, [
+  const mudouTrilho=trocaSeMudou(rail, [
     bolinha(el('img', { src: 'assets/icon.svg', alt: '' }), 'rail-logo', 'Abrir salas e chats'),
     el('i', { className: 'rail-sep' }),
     ...salas.map(c => {
       const n = gente(c).length, atual = c.id === canal
       const rostos = gente(c).slice(0, 4)
       const miolo = rostos.length ? el('span', { className: 'rail-rostos rail-rostos--' + rostos.length }, ...rostos.map(p => pfpImg(p.key, rostos.length === 1 ? 46 : 22, p.name))) : emojiDe(c.nome)[0] ? el('span', { className: 'rail-emoji', textContent: emojiDe(c.nome)[0] }) : icon('armchair')
-      const b = bolinha([miolo, n > 4 ? el('b', { className: 'rail-n', textContent: '+' + (n - 4) }) : ''], 'rail-sala' + (atual ? ' on' : '') + (atual && tiles.size ? ' aovivo' : '') + (rostos.length ? ' cheia' : ''), `${c.nome}${n ? ` · ${gente(c).map(p => p.name || person(p.key).nome).join(', ')}` : ' · vazia'}${(atual ? callIni || entrouEm : n && c.callIni) ? ` · call há ${durTxt(Date.now() - (atual ? callIni || entrouEm : c.callIni))}` : ''}${atual ? ' · você está aqui' : ''}`, () => { if (!atual) switchCanal(c.id) }, true)
+      const b = bolinha([miolo, n > 4 ? el('b', { className: 'rail-n', textContent: '+' + (n - 4) }) : ''], 'rail-sala' + (atual ? ' on' : '') + (atual && tiles.size ? ' aovivo' : '') + (rostos.length ? ' cheia' : ''), `${c.nome}${n ? ` · ${gente(c).map(p => p.name || person(p.key).nome).join(', ')}` : ' · vazia'}${(atual ? callIni || entrouEm : n && c.callIni) ? ` · call há ${durTxt(Date.now() - (atual ? callIni || entrouEm : c.callIni))}` : ''}${atual ? ' · você está aqui' : ''}`, () => { if (atual) alternarLateral(); else switchCanal(c.id) }, true)
       b.dataset.nome = c.nome
       return b
     }),
@@ -4432,10 +4453,13 @@ function renderLateral() {
     bolinha([icon('message-square'), mencoes.size ? el('b', { className: 'rail-n rail-n--mencao', textContent: '@' }) : totalNaoLidas ? el('b', { className: 'rail-n rail-n--vermelho', textContent: totalNaoLidas > 99 ? '99+' : totalNaoLidas }) : ''], '', mencoes.size ? 'Chats · te marcaram' : 'Chats'),
     (() => { const b = bolinha(icon('ticket'), 'rail-convite', 'Convidar: copia o link · botão direito: personalizar', () => $('#btnInvite').click(), true); b.addEventListener('contextmenu', e => { e.preventDefault(); $('#btnInviteDetails').click() }); return b })(),
     bolinha(icon(myShare ? 'monitor-off' : 'projector'), 'rail-proj' + (myShare ? ' ativo' : ''), myShare ? 'Parar de projetar' : 'Projetar (tela, arquivo ou YouTube)', myShare ? () => stopShare() : null, !!myShare),
+    el('i', { className: 'rail-sep' }),
+    ...atalhosClube.slice(0,2).map(({icone,nome,acao})=>bolinha(icon(icone),'rail-'+icone,nome,acao,true)),
     el('span', { className: 'rail-grow' }),
     me.soJogar ? bolinha(icon('gamepad-2'), 'rail-jogos', 'Só jogar · Abrir jogos', () => $('#btnJogo').click(), true) : mic, som,
     bolinha(icon(me.soJogar ? 'log-out' : 'phone-off'), 'rail-sair', me.soJogar ? 'Sair da sala' : 'Sair da call', sairDaCall, true),
     bolinha(pfpImg(me.key, 36, me.name), 'rail-eu' + (me.speaking ? ' fala' : ''), `${me.name} · conta, configurações e sair`, e => menuPerfil(e.currentTarget), true)])
+  if(mudouTrilho)rail.querySelector('.rail-logo').after(menuSalas)
   if (!document.body.classList.contains('lateral-aberta')) { painel._sig = null; if (!projSlot.isConnected) painel.append(projSlot); return } // o menu de projetar precisa continuar na página
   // ---------- painel ----------
   const projAntes = projSlot.parentNode, projProx = projSlot.nextSibling
@@ -4497,6 +4521,9 @@ function renderLateral() {
       (() => { const b = el('button', { type: 'button', className: 'lateral__ic', title: 'Diário de sessões' }, icon('book-open')); b.addEventListener('click', () => { fechaLateral(); openDiary() }); return b })(),
       (() => { const b = el('button', { type: 'button', className: 'lateral__ic', title: 'Fechar (Esc)' }, icon('chevron-left')); b.addEventListener('click', fechaLateral); return b })()),
     el('div', { className: 'lateral__corpo' },
+      el('div',{className:'lat-clube'},
+        el('div',{},el('b',{textContent:'Clube da Pipoca'}),el('span',{className:'clube-saldo',textContent:'🍿 '+clube.saldo()})),
+        ...atalhosClube.map(({icone,nome,acao})=>el('button',{type:'button',onclick:acao},icon(icone),nome))),
       secSalas, ...salas.map(linhaSala),
       secChats, linhaChat('', 'conversa-da-sala', 'volume-2'), ...textosOrd.map(t => linhaChat(t.id, t.nome, 'hash'))),
     eu], () => { if (projAntes && painel.contains(projAntes)) projAntes.insertBefore(projSlot, projProx?.parentNode === projAntes ? projProx : null) })
@@ -4740,7 +4767,7 @@ function menuPerfil(ancora) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelector('.perfil-menu')?.remove() })
 // mantém a lista de quem está em cada sala atualizada
 let lateralTimer = 0
-$('#btnLateral')?.addEventListener('click', () => document.body.classList.contains('lateral-aberta') ? fechaLateral() : abreLateral())
+$('#btnLateral').addEventListener('click',alternarLateral)
 function ligaLateral() {
   document.body.classList.add('com-lateral')
   $('#chat .chat__head h2').textContent = 'Conversa da sala'; setIcon($('#chat .chat__head svg'), 'volume-2')
@@ -5055,7 +5082,7 @@ async function updateVoice(values, profile = 'custom') {
   await restartMic()
 }
 // janelinhas que abrem perto da borda esquerda não podem ficar atrás do trilho da lateral
-const minEsq = () => document.body.classList.contains('com-lateral') && innerWidth >= 1000 && !imersivo() ? 80 + (document.body.classList.contains('lateral-aberta') ? 272 : 0) : 8
+const minEsq = () => document.body.classList.contains('com-lateral') && innerWidth >= 1000 && !imersivo() ? 80 + (document.body.classList.contains('lateral-aberta') ? painel.offsetWidth : 0) : 8
 const audioMenu = el('section', { className: 'pop audio-menu', id: 'audioMenu', hidden: true, role: 'dialog', ariaLabel: 'Entrada, saída e processamento de voz' })
 audioMenu.innerHTML = `<header class="audio-menu__head"><span class="audio-menu__mark" title="Voz e áudio"><svg data-icon="headphones"></svg></span><button type="button" id="audioMenuClose" aria-label="Fechar" title="Fechar"><svg data-icon="x"></svg></button></header>
 <label class="audio-menu__field" title="Escolha o microfone usado na sala"><span><svg data-icon="mic"></svg>Entrada</span><select id="audioInput" aria-label="Entrada de som"></select></label>

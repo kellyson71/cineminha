@@ -294,8 +294,13 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, bon
     if(!lateral && aba!=='Dados') janela.querySelector('.vitrine-grade').scrollTop=topoGrade
     if(lateral){ lateral.scrollTop=y; lateral.scrollLeft=x; janela.querySelector('.clube-lista').scrollTop=pos }
   }
-  function abrir() {
+  function abrir(destino) {
     if (janela?.open) return
+    if (['Loja','Coleção','Conquistas'].includes(destino)) {
+      aba=destino
+      categoria=''
+      selecionado=null
+    }
     opcoes=false
     janela = el('dialog',{className:'clube', ariaLabel:'Clube da Pipoca'})
     janela.onclose = () => janela.remove()
