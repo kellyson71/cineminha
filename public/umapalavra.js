@@ -3,6 +3,7 @@
 // sozinhas; na revisão qualquer um risca mais alguma. Quem adivinha vê só as que sobraram e chuta ou passa.
 // Acertou: a carta fica. Passou: perde a carta. Errou: perde a carta e mais uma do monte. Monte de 13 cartas.
 // Mesma estrutura dos outros jogos: o host guarda tudo e manda para cada um só o que pode ver ({ up: ... }).
+import { preparar, escolhas } from './core/preparar.js'
 import { PALAVRAS, NOTAS } from './jogos/umapalavra/cartas.js'
 
 const SOM = n => `jogos/coup/sons/${n}.mp3`
@@ -53,17 +54,17 @@ export function criaUmaPalavra(ctx) {
 
   function abrir(chamados) {
     const op = ls.get('up.op') || {}
-    G = { id: novoId(), host: me.key, hostNome: me.name, fase: 'convite', op: { extras: Array.isArray(op.extras) ? op.extras : [] },
+    G = { id: novoId(), host: me.key, hostNome: me.name, fase: 'convite', op: { total: [5, 9, 13].includes(op.total) ? op.total : TOTAL, dicas: [1, 2].includes(op.dicas) ? op.dicas : 0, extras: Array.isArray(op.extras) ? op.extras : [] },
       conv: Object.fromEntries(ctx.presentes().map(k => [k, k === me.key || chamados?.includes(k) ? 'sim' : '?'])),
       js: [], vez: 0, monte: [], feitas: [], cur: null, ev: [], evN: 0, seq: 0, t: Date.now() }
     sysMsg(`${me.name} abriu uma mesa de Uma Palavra`)
     difunde()
   }
-  // 13 cartas de 5 palavras: as da galera espalhadas uma por carta, o resto do banco
+  // Cartas de 5 palavras: as da galera espalhadas uma por carta, o resto do banco
   function montaCartas() {
-    const usadas = new Set(), cartas = Array.from({ length: TOTAL }, () => [])
+    const usadas = new Set(), cartas = Array.from({ length: G.op.total || TOTAL }, () => [])
     const extras = embaralha(G.op.extras.slice())
-    extras.forEach((p, i) => { const c = cartas[i % TOTAL]; if (c.length < 5 && !usadas.has(plano(p))) { c.push(p); usadas.add(plano(p)) } })
+    extras.forEach((p, i) => { const c = cartas[i % cartas.length]; if (c.length < 5 && !usadas.has(plano(p))) { c.push(p); usadas.add(plano(p)) } })
     const banco = embaralha([...PALAVRAS, ...reforco])
     for (const c of cartas) {
       while (c.length < 5) { const p = banco.pop(); if (!usadas.has(plano(p))) { usadas.add(plano(p)); c.push(p) } }
@@ -86,7 +87,7 @@ export function criaUmaPalavra(ctx) {
   function novaCarta() {
     if (!G.monte.length) return fim()
     const quem = G.js[G.vez % G.js.length].key
-    G.cur = { carta: G.monte.shift(), quem, nd: G.js.length === 3 ? 2 : 1, num: null, palavra: null, dicas: {}, auto: {}, risco: {}, prontos: {}, chute: '', res: null, extra: null }
+    G.cur = { carta: G.monte.shift(), quem, nd: G.op.dicas || (G.js.length === 3 ? 2 : 1), num: null, palavra: null, dicas: {}, auto: {}, risco: {}, prontos: {}, chute: '', res: null, extra: null }
     G.fase = 'escolhe'
     ev({ t: 'carta', quem })
     difunde()
@@ -246,10 +247,10 @@ export function criaUmaPalavra(ctx) {
       cur = { quem: c.quem, nd: c.nd, num: c.num, carta: souQuem && !aberto ? null : c.carta, palavra: souQuem && !aberto ? null : c.palavra,
         dicas, enviaram: Object.keys(c.dicas), minhas: c.dicas[k] || null, prontos: Object.keys(c.prontos), chute: c.chute, res: c.res, aceito: c.aceito || null, extra: aberto && c.extra ? c.extra[0] : c.extra ? '?' : null }
     }
-    return { id: G.id, seq: G.seq, host: G.host, hostNome: G.hostNome, fase: f, conv: G.conv, op: { nExtras: G.op.extras.length },
+    return { id: G.id, seq: G.seq, host: G.host, hostNome: G.hostNome, fase: f, conv: G.conv, op: { dicas: G.op.dicas || 0, nExtras: G.op.extras.length },
       // a trapaça do admin vai só para ele, à parte (a tela só mostra se ele clicar no logo)
       espia: k === ADMIN && c && souQuem && f !== 'mostra' && f !== 'fim' ? { carta: c.carta, num: c.num } : null,
-      js: G.js.map(j => ({ key: j.key, nome: j.nome })), cur, monte: G.monte.length, feitas: G.feitas, total: TOTAL, cancelada: !!G.cancelada, ev: G.ev }
+      js: G.js.map(j => ({ key: j.key, nome: j.nome })), cur, monte: G.monte.length, feitas: G.feitas, total: G.op.total || TOTAL, cancelada: !!G.cancelada, ev: G.ev }
   }
   function difunde() {
     if (!G) return
@@ -324,7 +325,8 @@ export function criaUmaPalavra(ctx) {
   }
   function aplica(v) {
     const antes = V
-    if (!v || antes?.id !== v.id) espiaAdmin = false
+    if (!v || antes?.id !== v.id) estado = {}
+    if (!v?.espia || antes?.id !== v.id || antes.feitas.length !== v.feitas.length) espiaAdmin = false
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
     V = v
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []
@@ -361,17 +363,46 @@ export function criaUmaPalavra(ctx) {
   const botao = (conteudo, fn, cls = '', title = '') => { const b = el('button', { type: 'button', className: `up-btn ${cls}`, title }); b.append(...[conteudo].flat()); b.addEventListener('click', e => { e.stopPropagation(); b.blur(); som('clique'); fn(e) }); return b }
   const retrato = (k, cls = '') => el('span', { className: `up-foto ${cls}`, 'data-key': k }, ctx.pfp(k, 96, N(k)))
   const giro = s => ((([...s].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 7) - 3) * .9).toFixed(1)
-  let rascunhos = ['', ''], chuteTxt = '', extrasTxt = null, verExtras = false
+  let rascunhos = ['', ''], chuteTxt = '', estado = {}
+
+  function logo(className) {
+    const props = { className }
+    if (souAdmin()) Object.assign(props, { type: 'button', onclick: espiar, ariaLabel: 'Mostrar ou ocultar segredo', ariaPressed: String(espiaAdmin) })
+    return el(souAdmin() ? 'button' : 'span', props, el('img', { src: 'jogos/umapalavra/capa.webp', alt: 'Uma Palavra' }))
+  }
+  function espiar() {
+    if (!souAdmin()) return false
+    espiaAdmin = !espiaAdmin
+    ctx.logInterno?.(espiaAdmin ? 'Consulta aberta' : 'Consulta fechada')
+    tela.querySelector('.prep-segredo')?.remove()
+    if (espiaAdmin) tela.append(segredo())
+    tela.querySelectorAll('[aria-label="Mostrar ou ocultar segredo"]').forEach(b => b.ariaPressed = String(espiaAdmin))
+    return true
+  }
+  function ocultarSegredo() {
+    if (!espiaAdmin) return
+    espiaAdmin = false
+    tela.querySelector('.prep-segredo')?.remove()
+    tela.querySelectorAll('[aria-label="Mostrar ou ocultar segredo"]').forEach(b => b.ariaPressed = 'false')
+  }
+  function segredo() {
+    if (!espiaAdmin || !souAdmin()) return ''
+    const painel = el('div', { className: 'prep-segredo' }, el('small', { textContent: 'Só você vê · Admin' }))
+    V.espia.carta.forEach((p, i) => painel.append(el(V.espia.num === i + 1 ? 'b' : 'span', { textContent: (i + 1) + ' · ' + p })))
+    return painel
+  }
 
   function render() {
     tela.classList.toggle('up--on', !!V)
     ctx.onAtivo?.(!!V)
     if (!V) { tela.replaceChildren(); return }
-    const ativo = document.activeElement?.matches?.('.up-in') ? document.activeElement : null
-    const qual = ativo ? `.up-in[data-campo="${ativo.dataset.campo}"]` : ''
+    const ativo = document.activeElement?.matches?.('.up-in, .prep textarea') ? document.activeElement : null
+    const qual = ativo?.matches('textarea') ? '.prep textarea' : ativo ? `.up-in[data-campo="${ativo.dataset.campo}"]` : ''
     const sel = ativo && [ativo.selectionStart, ativo.selectionEnd]
+    const scroll = tela.querySelector('.prep-conteudo')?.scrollTop
+    const aba = tela.querySelector('.prep nav [aria-pressed=true]')?.textContent
     const topo = el('header', { className: 'up-topo' },
-      el('span', { className: 'up-logo', onclick: () => { if (!souAdmin()) return; espiaAdmin = !espiaAdmin; ctx.logInterno?.(`trapaça do admin ${espiaAdmin ? 'aberta' : 'fechada'}`); render() } }, el('b', { textContent: 'Uma Palavra' })),
+      logo('up-logo'),
       V.fase !== 'convite' ? trilha() : '',
       el('span', { className: 'up-grow' }),
       souHost() ? botao(icon('x'), encerrar, 'up-btn--ic', 'Encerrar a mesa para todo mundo')
@@ -380,12 +411,14 @@ export function criaUmaPalavra(ctx) {
     if (V.fase === 'convite') corpo = convite()
     else if (V.fase === 'fim') corpo = fim_()
     else corpo = mesa()
-    tela.replaceChildren(topo, corpo, bilhete())
+    tela.replaceChildren(topo, corpo, segredo())
     ctx.hydrate(tela)
+    const conteudo = tela.querySelector('.prep-conteudo')
+    if (conteudo && scroll && aba === estado.aba) conteudo.scrollTop = scroll
     const inp = qual && tela.querySelector(qual)
     if (inp && ativo) { inp.focus(); try { inp.setSelectionRange(...sel) } catch {} }
   }
-  // as 13 cartas da partida: acertadas, perdidas, a da vez e as que faltam
+  // as cartas da partida: acertadas, perdidas, a da vez e as que faltam
   function trilha() {
     const marcas = V.feitas.map(f => f.res === 'acertou' ? 'ok' : 'perdeu')
     if (V.cur && V.fase !== 'fim') marcas.push('agora')
@@ -397,36 +430,27 @@ export function criaUmaPalavra(ctx) {
   /* ---- página inicial ---- */
   function convite() {
     const host = souHost()
-    const n = Object.entries(V.conv).filter(([k, v]) => v === 'sim' && ctx.presentes().includes(k)).length
     const quadro = (num, cena, rotulo) => el('div', { className: 'up-passo', style: `--d:${num * 160}ms` }, el('div', { className: `up-cena up-cena--${num}` }, ...cena), el('span', { className: 'up-passo__rot', textContent: rotulo }))
     const mini = t => el('span', { className: 'up-mini-placa' }, t)
     const tutorial = el('div', { className: 'up-tutorial' },
       quadro(1, [el('span', { className: 'up-mini-carta' }, ...['Lua', 'Pipa', 'Sapo', 'Trem', 'Bolo'].map((p, i) => el('i', { className: i === 2 ? 'on' : '', textContent: `${i + 1} ${p}` })))], 'Escolha um número, sem ver'),
-      quadro(2, [mini('Lagoa'), mini('Pula'), mini('Verde')], 'Cada um escreve uma dica'),
+      quadro(2, [mini('Lagoa'), mini('Pula'), mini('Verde')], 'Escrevam dicas de uma palavra'),
       quadro(3, [el('span', { className: 'up-mini-placa x' }, 'Verde'), el('span', { className: 'up-mini-placa x' }, 'Verde'), mini('Pula')], 'Dicas iguais se anulam'))
-    let extras = ''
-    if (host && !verExtras) extras = botao(V.op.nExtras ? `Palavras da sala · ${V.op.nExtras}` : '+ Palavras da sala', () => { verExtras = true; render(); tela.querySelector('.up-extras__in')?.focus() }, 'up-btn--leve', 'Palavras da galera entram nas cartas')
-    else if (host) {
-      if (extrasTxt == null) extrasTxt = G.op.extras.join('\n')
-      const ta = el('textarea', { className: 'up-extras__in', rows: 3, placeholder: 'Palavras da galera, uma por linha (ou separadas por vírgula)', value: extrasTxt, spellcheck: false })
-      ta.addEventListener('input', () => { extrasTxt = ta.value })
-      ta.addEventListener('blur', () => { const x = leExtras(ta.value); if (!x.length) verExtras = false; if (JSON.stringify(x) !== JSON.stringify(G.op.extras)) { G.op.extras = x; difunde() } })
-      extras = el('label', { className: 'up-extras' }, ta, el('small', { textContent: 'Uma por carta, misturadas com o banco do jogo.' }))
-    } else if (V.op.nExtras) extras = el('small', { className: 'up-espera', textContent: `${V.op.nExtras} palavras da sala nas cartas` })
-    const pessoas = el('div', { className: 'up-pessoas' }, ...Object.entries(V.conv).map(([k, v]) => el('span', { className: `up-pessoa up-pessoa--${v}`, title: v === 'sim' ? 'vai jogar' : v === 'nao' ? 'só assiste' : 'decidindo' }, retrato(k), el('small', { textContent: k === me.key ? 'você' : ctx.nomeDe(k) }))))
-    const ir = host ? botao(n >= MIN_JOG ? `Embaralhar · ${n}` : `Precisa de ${MIN_JOG}`, comecar, 'up-btn--forte up-btn--grande') : el('small', { className: 'up-espera', textContent: `${V.hostNome} vai começar` })
-    if (host && n < MIN_JOG) ir.disabled = true
-    return el('div', { className: 'up-inicio' }, tutorial,
-      el('p', { className: 'up-regra' }, 'Todos contra o monte de ', el('b', { textContent: '13 cartas' }), '. Passar perde a carta; errar perde ', el('b', { textContent: 'ela e mais uma' }), '.', n === 3 ? ' Com 3, cada um dá 2 dicas.' : ''),
-      extras, pessoas,
-      el('div', { className: 'up-linha' }, host ? botao(V.conv[me.key] === 'sim' ? 'Eu jogo' : 'Eu só assisto', () => { G.conv[me.key] = G.conv[me.key] === 'sim' ? 'nao' : 'sim'; difunde() }, 'up-btn--leve') : '', ir))
-  }
-  function bilhete() {
-    if (V.fase !== 'convite' || souHost() || V.conv[me.key] !== '?') return ''
-    if (novo('conv:' + V.id)) som('papel')
-    return el('div', { className: 'up-bilhete' },
-      el('div', { className: 'up-linha' }, retrato(V.host), el('span', {}, el('b', { textContent: V.hostNome }), ' chamou você para o Uma Palavra')),
-      el('div', { className: 'up-linha' }, botao('Jogar', () => manda({ op: 'resp', sim: true }), 'up-btn--forte'), botao('Só assistir', () => manda({ op: 'resp', sim: false }), 'up-btn--leve')))
+    const opcoes = el('div', {},
+      escolhas(el, 'Tamanho do monte', [5, 9, 13].map(q => [q, q + ' cartas']), V.total,
+        host && (q => { G.op.total = q; difunde() }), 'Passar custa uma carta. Errar custa a carta atual e a próxima.'),
+      escolhas(el, 'Dicas por pessoa', [[0, 'Automático'], [1, 'Uma'], [2, 'Duas']], V.op.dicas,
+        host && (q => { G.op.dicas = q; difunde() }), V.op.dicas ? 'Dicas repetidas se anulam.' : 'Com 3 jogadores, cada pessoa dá duas dicas. Com mais, uma.'))
+    const temas = null
+    const extras = host ? G.op.extras.join('\n') : ''
+    return preparar({ ctx, V, estado, tutorial, opcoes, temas, extras, ler: leExtras, minimo: MIN_JOG,
+      salvar: host && (lista => {
+        G.op.extras = lista
+        clearTimeout(estado.timer)
+        const mesa = G
+        estado.timer = setTimeout(() => { if (G === mesa && G.fase === 'convite' && souHost()) difunde() }, 600)
+      }),
+      responder: sim => manda({ op: 'resp', sim }), iniciar: comecar, render })
   }
 
   /* ---- a carta ---- */
@@ -436,10 +460,9 @@ export function criaUmaPalavra(ctx) {
       // quem adivinha: a carta de costas; na hora de escolher, os cinco números
       const escolhendo = V.fase === 'escolhe' && souQuem
       return el('div', { className: 'up-carta up-carta--costas' + (novo(`ct:${V.id}:${V.feitas.length}`) ? ' chega' : '') },
-        el('span', { className: 'up-carta__logo', textContent: 'Uma Palavra' }),
+        logo('up-carta__logo'),
         el('div', { className: 'up-carta__nums' }, ...[1, 2, 3, 4, 5].map(n => {
           const b = el(escolhendo ? 'button' : 'span', { type: 'button', className: 'up-num' + (c.num === n ? ' on' : ''), style: `--cor:${CORES[n - 1]}`, textContent: n })
-          if (espiaAdmin && souAdmin()) b.append(el('small', { className: 'up-espia', textContent: V.espia.carta[n - 1] }))
           if (escolhendo) b.addEventListener('click', () => { som('poe'); manda({ op: 'escolhe', num: n }) })
           return b
         })))
@@ -516,7 +539,7 @@ export function criaUmaPalavra(ctx) {
   }
   function fim_() {
     const ok = V.feitas.filter(f => f.res === 'acertou').length
-    const frase = V.cancelada ? 'Partida interrompida: gente de menos na mesa.' : NOTAS.find(([m]) => ok >= m)[1]
+    const frase = V.cancelada ? 'Partida interrompida: gente de menos na mesa.' : NOTAS.find(([m]) => ok * TOTAL >= m * V.total)[1]
     return el('div', { className: 'up-fim' },
       el('div', { className: 'up-fim__nota' }, el('b', { textContent: ok }), el('span', { textContent: `de ${V.total}` })),
       el('p', { className: 'up-fim__frase', textContent: frase }),
@@ -549,11 +572,11 @@ export function criaUmaPalavra(ctx) {
     carregaSons()
     if (V && !souHost()) return toast(`Já tem uma mesa aberta (de ${V.hostNome})`)
     if (G) return toast('A mesa já está aberta')
-    extrasTxt = null; verExtras = false
     abrir(chamados)
   }
   window.__up = () => ({ G, V, difunde })
   return {
+    espiar, ocultarSegredo, atualizarAdmin: render,
     got: (d, k) => { carregaSons(); got(d, k) }, iniciar, ativo: () => !!V,
     lider: () => !!V && souHost(),
     encerra: () => { if (G && G.host === me.key) encerrar() },

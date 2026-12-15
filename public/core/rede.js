@@ -44,14 +44,14 @@ export function lerHello(d, pessoas = []) {
   return {
     key: d.key,
     name: pessoas.find(x => x.id === d.key)?.nome || String(d.name || 'Visitante').slice(0, 24),
-    speaking: !!d.speaking, muted: !!d.muted, deaf: !!d.deaf, away: !!d.away,
+    soJogar: !!d.soJogar, speaking: !!d.speaking, muted: !!d.muted, deaf: !!d.deaf, away: !!d.away,
     seat: Number.isInteger(d.seat) ? d.seat : -1,
     typing: !!d.typing, hidden: !!d.hidden,
     mesa: typeof d.mesa === 'string' && d.mesa.length < 12 ? d.mesa : '',
     volta: !!d.volta, sai: !!d.sai, perfilAtualizado: !!d.perfilAtualizado,
   }
 }
-export const helloDe = me => ({ key: me.key, name: me.name, speaking: !!me.speaking, muted: !!me.muted, deaf: !!me.deaf, away: !!me.away, seat: me.seat ?? -1, typing: !!me.typing, hidden: !!me.hidden, mesa: me.mesa || '' })
+export const helloDe = me => ({ key: me.key, name: me.name, soJogar: !!me.soJogar, speaking: !!me.speaking, muted: !!me.muted, deaf: !!me.deaf, away: !!me.away, seat: me.seat ?? -1, typing: !!me.typing, hidden: !!me.hidden, mesa: me.mesa || '' })
 
 // o que está passando na tela (ex.: série da Netflix), já limpo
 const txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : ''

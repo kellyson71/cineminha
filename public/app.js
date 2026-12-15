@@ -154,7 +154,7 @@ function audioCtx() {
     mix.boardLim = new DynamicsCompressorNode(mix.ac, { threshold: -9, knee: 4, ratio: 10, attack: .002, release: .2 })
     mix.board.connect(mix.boardLim).connect(mix.master)
     mix.movieAn = mix.ac.createAnalyser(); mix.movieAn.fftSize = 2048; mix.movie.connect(mix.movieAn)
-    mix.movie.gain.value = prefs.vol; mix.voice.gain.value = me.deaf ? 0 : prefs.vvol; mix.sfx.gain.value = prefs.sfx
+    mix.movie.gain.value = prefs.vol; mix.voice.gain.value = me.deaf || me.soJogar ? 0 : prefs.vvol; mix.sfx.gain.value = prefs.sfx
     loadSfx()
     applyOutputDevice(prefs.output).catch(() => {})
   }
@@ -200,7 +200,7 @@ function applyAudioLevels() {
     mix.movie.gain.cancelScheduledValues(mix.ac.currentTime)
     if (me.deaf) mix.movie.gain.setValueAtTime(0, mix.ac.currentTime)
     else mix.movie.gain.setTargetAtTime(movieLevel(), mix.ac.currentTime, ducking ? .12 : .5)
-    mix.voice.gain.value = me.deaf ? 0 : prefs.vvol
+    mix.voice.gain.value = me.deaf || me.soJogar ? 0 : prefs.vvol
     mix.sfx.gain.value = me.deaf ? 0 : prefs.sfx
     mix.jogo.gain.value = somJogo()
     mix.board.gain.value = me.deaf ? 0 : prefs.board
@@ -210,7 +210,7 @@ function applyAudioLevels() {
 }
 function updateDucking() {
   const speaking = (me.speaking && !me.muted) || [...peers.values()].some(p => p.speaking && !p.muted && personGain(p.key, 'voice') > 0 && prefs.vvol > 0)
-  const want = !!prefs.duck && !me.deaf && speaking
+  const want = !!prefs.duck && !me.soJogar && !me.deaf && speaking
   if (want === ducking) return
   ducking = want; applyAudioLevels()
 }
@@ -238,7 +238,7 @@ function sfx(name, key) {
 
 /* ---------- Portão (entrada) ----------
    Tela da sessão: filme, data e cartões de quem pode entrar. Com convite (/nome-do-filme) não pede senha. */
-const me = { key: '', name: '', muted: true, speaking: false, admin: false, deaf: false, away: false, seat: -1, typing: false, hidden: false }
+const me = { soJogar: false, key: '', name: '', muted: true, speaking: false, admin: false, deaf: false, away: false, seat: -1, typing: false, hidden: false }
 let roomPw = ''
 // perfis: foto e cor que cada pessoa escolheu na conta
 const ORIG = Object.fromEntries(PEOPLE.map(p => [p.id, { foto: p.foto, cor: p.cor }]))
@@ -401,15 +401,21 @@ async function enter(pw, key, name) {
   document.body.classList.remove('locked')
   document.documentElement.classList.remove('auto')
   audioCtx()
+  me.soJogar = params.get('modo') === 'jogar' || (ESTADO ? !!ESTADO.soJogar : store.get('soJogar:' + key) === true)
   // sem sala no link (e sem ser um F5 dentro de uma sala): a pessoa escolhe em qual sala entrar
   if (!VOLTA && !ESTADO && !params.get('sala') && !invite?.sala) {
     const id = await escolheSala()
     canal = id
     const u = new URL(location.href); id ? u.searchParams.set('sala', id) : u.searchParams.delete('sala'); history.replaceState(null, '', u.pathname + u.search)
+  } else if (!ESTADO && params.get('modo') !== 'jogar') {
+    voltaFim()
+    await escolheModo()
   }
+  aplicaModo()
   start(pw)
-  if (ESTADO) { micOn(false, ESTADO.muted); if (ESTADO.deaf) setDeaf(true, true); if (ESTADO.rascunho) $('#chatInput').value = ESTADO.rascunho }
-  else micOn(true)
+  if (!me.soJogar) micOn(!ESTADO, ESTADO?.muted)
+  if (ESTADO?.deaf) setDeaf(true, true)
+  if (ESTADO?.rascunho) $('#chatInput').value = ESTADO.rascunho
   admRestore()
   if (!VOLTA) setTimeout(() => sfx('euEntrei'), 400)
   loadCanais()
@@ -420,6 +426,86 @@ async function enter(pw, key, name) {
    (ou cria uma nova, para jogar ou conversar sem atrapalhar ninguém). */
 // "🎮 Jogos" → ['🎮', 'Jogos']: o emoji do começo vira o ícone da sala
 const emojiDe = nome => { const m = String(nome || '').match(/^(\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*)\s*(.*)$/u); return m ? [m[1], m[2] || nome] : ['', nome] }
+// Voz é opcional. Jogos, chat e presença continuam na mesma sala de dados.
+function opcoesEntrada(entrar) {
+  const box = el('div', { className: 'escolhe__modos' })
+  for (const [solo, ic, titulo, desc] of [
+    [false, 'headphones', 'Com call', 'Ouça e fale pelo Cineminha'],
+    [true, 'gamepad-2', 'Só jogar', 'Jogos e chat, sem voz nem microfone'],
+  ]) {
+    const b = el('button', { type: 'button', ariaPressed: String(me.soJogar === solo) }, icon(ic),
+      el('span', {}, el('b', { textContent: titulo }), el('small', { textContent: desc })))
+    b.onclick = () => {
+      me.soJogar = solo
+      for (const item of box.children) item.ariaPressed = String(b === item)
+      entrar?.()
+    }
+    box.append(b)
+  }
+  return box
+}
+function escolheModo() {
+  return new Promise(ok => {
+    const tela = el('div', { className: 'escolhe', role: 'dialog', ariaLabel: 'Como entrar na sala' })
+    tela.append(el('div', { className: 'escolhe__box' },
+      el('img', { className: 'escolhe__logo', src: 'assets/icon.svg', alt: '' }),
+      el('h2', { textContent: 'Como você quer entrar?' }),
+      opcoesEntrada(() => { tela.remove(); ok() })))
+    document.body.append(tela)
+  })
+}
+function aplicaModo() {
+  const solo = me.soJogar
+  store.set('soJogar:' + me.key, solo)
+  document.body.classList.toggle('so-jogar', solo)
+  $('#entrarVoz').hidden = !solo
+  const sair = $('#btnSairCall')
+  sair.title = sair.querySelector('span').textContent = solo ? 'Sair da sala' : 'Sair da call'
+  setIcon(iconOf(sair), solo ? 'log-out' : 'phone-off')
+  $('.empty__box h2').textContent = solo ? 'Jogos' : 'O que vamos fazer?'
+  if (solo && !$('.galeria-acoes')) {
+    const acao = (ic, nome, fn) => el('button', { type: 'button', ariaLabel: nome, onclick: fn }, icon(ic), el('span', { textContent: nome }))
+    const chat = acao('message-square', 'Chat', () => setChat(!chatVisible()))
+    chat.id = 'galeriaChat'
+    chat.ariaExpanded = 'false'
+    $('.empty__box').append(el('div', { className: 'galeria-acoes' },
+      el('div', { className: 'galeria-rostos' }), chat,
+      acao('headphones', 'Entrar na call', alternarVoz), acao('log-out', 'Sair da sala', sairDaCall)),
+      gradeJogos(id => abreJogo(id)))
+    $('#chat .chat__head').append(el('button', { type: 'button', className: 'galeria-fechar', ariaLabel: 'Fechar chat', onclick: () => setChat(false) }, icon('x')))
+    atualizaGrade()
+  }
+  if ($('#alternarVoz')) $('#alternarVoz').textContent = solo ? 'Entrar na call com o microfone mudo' : 'Sair da call e continuar jogando'
+  if (solo) {
+    paraSussurro()
+    micOff()
+    $('#micModal').hidden = true
+    me.muted = true
+    me.speaking = false
+    sussurros.clear()
+    for (const id of [...voices.keys()]) dropVoice(id)
+    $('.somjogo')?.remove()
+  }
+  updateDucking()
+  applyAudioLevels()
+  renderMic()
+}
+function alternarVoz() {
+  me.soJogar = !me.soJogar
+  if (!me.soJogar && params.get('modo') === 'jogar') {
+    const u = new URL(location.href)
+    u.searchParams.delete('modo')
+    history.replaceState(null, '', u)
+  }
+  aplicaModo()
+  sendHello()
+  renderAll()
+  renderLateral()
+  closePops()
+  toast(me.soJogar ? 'Só jogar · Voz desconectada' : 'Na call · Microfone mudo')
+}
+$('#entrarVoz').addEventListener('click', alternarVoz)
+
 async function escolheSala() {
   const tela = el('div', { className: 'escolhe', role: 'dialog', ariaLabel: 'Escolha a sala' })
   document.body.append(tela)
@@ -440,13 +526,13 @@ async function escolheSala() {
           ? el('span', { className: 'escolhe__gente' },
             ...gente.slice(0, 4).map(p => el('small', { title: `${nome(p)} está na sala há quanto tempo` }, el('span', { textContent: nome(p) }), tempo(p.desde))),
             gente.length > 4 ? el('small', { textContent: `e mais ${gente.length - 4}` }) : '')
-          : el('small', { textContent: 'vazia' }),
-        gente.length && c.callIni ? el('span', { className: 'escolhe__call', title: 'Há quanto tempo a call dessa sala está rolando' }, el('span', { className: 'escolhe__aovivo' }), 'call há ', tempo(c.callIni)) : '',
+          : el('small', { textContent: 'Sala livre' }),
+        gente.length && c.callIni ? el('span', { className: 'escolhe__call', title: 'Tempo de sessão da sala' }, el('span', { className: 'escolhe__aovivo' }), 'há ', tempo(c.callIni)) : '',
         el('em', { textContent: 'Entrar' }))
       b.addEventListener('click', () => entra(c.id))
       return b
     }
-    const nova = el('form', { className: 'escolhe__nova' }, icon('plus'), el('input', { maxLength: 30, placeholder: 'Criar uma sala nova (ex.: Jogatina, Só nós dois)' }), el('button', { type: 'submit', className: 'btn btn--primary', textContent: 'Criar e entrar' }))
+    const nova = el('form', { className: 'escolhe__nova' }, icon('plus'), el('input', { maxLength: 30, placeholder: 'Nome da nova sala' }), el('button', { type: 'submit', className: 'btn btn--primary', textContent: 'Criar e entrar' }))
     nova.addEventListener('submit', async e => {
       e.preventDefault()
       const nome = nova.querySelector('input').value.trim()
@@ -458,9 +544,9 @@ async function escolheSala() {
     const grade = el('div', { className: 'escolhe__grade' }, ...Array.from({ length: 3 }, () => el('div', { className: 'escolhe__sala esq' })))
     tela.append(el('div', { className: 'escolhe__box' },
       el('img', { className: 'escolhe__logo', src: 'assets/icon.svg', alt: '' }),
-      el('h2', { textContent: `Oi, ${me.name}! Em qual sala você vai?` }),
-      el('p', { textContent: 'Cada sala é uma call separada: dá para ver um filme numa e jogar em outra.' }),
-      grade, nova))
+      el('h2', { textContent: `Boa sessão, ${me.name}!` }),
+      el('h3', { textContent: 'Como quer entrar?' }), opcoesEntrada(),
+      el('h3', { textContent: 'Escolha uma sala' }), grade, nova))
     let ocupado = false
     const atualiza = async () => {
       if (ocupado || document.hidden) return // rede lenta: não empilha pedidos; aba escondida não gasta (volta em até 6 s)
@@ -516,7 +602,7 @@ const VOLTA = (() => {
 })()
 // o que a pessoa estava fazendo antes de recarregar: microfone, som e o texto meio digitado no chat
 const ESTADO = VOLTA ? (() => { try { const e = JSON.parse(sessionStorage.getItem('cine.estado') || 'null'); return e && Date.now() - e.t < 120000 ? e : null } catch { return null } })() : null
-function guardaEstado() { try { sessionStorage.setItem('cine.estado', JSON.stringify({ t: Date.now(), muted: !!me.muted, deaf: !!me.deaf, rascunho: $('#chatInput')?.value || '' })) } catch {} }
+function guardaEstado() { try { sessionStorage.setItem('cine.estado', JSON.stringify({ t: Date.now(), soJogar: me.soJogar, muted: !!me.muted, deaf: !!me.deaf, rascunho: $('#chatInput')?.value || '' })) } catch {} }
 const voltaAte = VOLTA ? Date.now() + 20000 : 0
 const voltandoAgora = () => Date.now() < voltaAte // durante a volta, quem já estava na sala não é anunciado de novo
 const voltaTxt = m => m === 'versao' ? 'Atualizando…' : 'Reconectando…'
@@ -627,7 +713,7 @@ async function start(pw) {
     if (midia) actions.mid.send(midiaSnap(), { target: id })
     radio?.onPeerJoin(id)
     faixa?.onPeerJoin(id)
-    if (mic) room.addStream(mic.stream, { target: id, metadata: { voice: 1 } })
+    // A apresentação do participante informa se ele quer receber voz.
     if (sus) { setTimeout(cortaOutros, 300); if (prefs.susVer !== false) actions.sus.send({ on: true, para: sus.key }, { target: id }) }
     if (myShare) {
       room.addStream(myShare.stream, { target: id, metadata: { screen: 1 } })
@@ -660,9 +746,14 @@ async function start(pw) {
     const p = peers.get(peerId) || {}
     const isNew = !p.name
     const name = h.name
-    Object.assign(p, { key: h.key, name, speaking: h.speaking, muted: h.muted, deaf: h.deaf, away: h.away, seat: h.seat, typing: h.typing, hidden: h.hidden, mesa: h.mesa })
+    const mudouVoz = isNew || p.soJogar !== h.soJogar
+    Object.assign(p, { key: h.key, name, soJogar: h.soJogar, speaking: h.speaking, muted: h.muted, deaf: h.deaf, away: h.away, seat: h.seat, typing: h.typing, hidden: h.hidden, mesa: h.mesa })
     peers.set(peerId, p)
-    if (d.key === me.key) dropVoice(peerId)
+    if (d.key === me.key || h.soJogar) dropVoice(peerId)
+    if (mic && mudouVoz) {
+      if (!h.soJogar) enviaMicrofone(peerId)
+      else if (!isNew) room.removeStream(mic.stream, { target: peerId })
+    }
     if (sus) { cortaOutros(); if (h.key === sus.key) actions.sus.send({ on: true, para: sus.key }, { target: peerId }) }
     const voltou = sumindo.has(d.key)
     if (voltou) { clearTimeout(sumindo.get(d.key).timer); sumindo.delete(d.key); avisouVolta.delete(d.key) }
@@ -673,7 +764,7 @@ async function start(pw) {
   }
 
   room.onPeerStream = (stream, peerId, meta) => {
-    if (meta?.voice) return peers.get(peerId)?.key === me.key ? undefined : playVoice(stream, peerId)
+    if (meta?.voice) return me.soJogar || peers.get(peerId)?.soJogar || peers.get(peerId)?.key === me.key ? undefined : playVoice(stream, peerId)
     addTile(peerId, stream)
   }
   actions.share.onMessage = (d, { peerId }) => {
@@ -714,7 +805,7 @@ async function start(pw) {
   actions.adm.onMessage = (d, { peerId }) => onAdmin(d, peerId)
   actions.ctl.onMessage = (d, { peerId }) => gotCtl(d, peers.get(peerId)?.name || 'Alguém', peerId)
 
-  if (mic) { room.addStream(mic.stream, { metadata: { voice: 1 } }); setTimeout(tuneSenders, 2000) }
+  if (mic) setTimeout(tuneSenders, 2000)
   loadLayout()
   renderAll()
   // o chat é da sessão: primeiro descobre quando ela começou, depois carrega só o que veio desde então
@@ -1665,20 +1756,35 @@ function carregaJogo(id) {
   if (jogos[id]) return Promise.resolve(jogos[id])
   if (carregando[id]) return carregando[id]
   const J = JOGOS[id]
-  // telinha de carregamento na tela do cinema enquanto baixa
-  const aviso = el('div', { className: 'jogo-carregando' }, el('span', {}, el('i'), el('i'), el('i')), el('small', { textContent: `Carregando ${J.nome}…` }))
+  const capa = el('img', { src: J.capa, alt: J.nome })
+  const legenda = id === 'im' ? 'Abrindo o dossiê' : id === 'up' ? 'Embaralhando as cartas' : 'Preparando ' + J.nome
+  const aviso = el('div', { className: 'jogo-carregando carregando--' + id, role: 'status', ariaLabel: legenda },
+    el('div', { className: 'carregando__arte' }, capa),
+    id === 'im' ? el('b', { textContent: 'Confidencial' }) : '',
+    el('span', {}, ...[...legenda].map((c, i) => el('i', { textContent: c === ' ' ? ' ' : c, style: `--i:${i}` }))),
+    el('div', { className: 'carregando__trilho' }))
+  const inicio = performance.now()
   $('#screenInner').append(aviso)
   carregando[id] = (async () => {
     try {
       if (J.fontes) document.head.append(el('link', { rel: 'stylesheet', href: `${FONTES}${J.fontes}&display=swap` }))
       await Promise.all(J.css.map(h => document.querySelector(`link[href="${h}"], link[href^="${h}?"]`) ? null : new Promise(ok => { const l = el('link', { rel: 'stylesheet', href: cssVer ? `${h}?c=${cssVer}` : h }); l.onload = l.onerror = ok; document.head.append(l) })))
       const m = await import(J.mod)
+      await Promise.race([capa.decode().catch(() => {}), new Promise(ok => setTimeout(ok, 1200))])
       const j = m[J.cria](ctxJogo(id))
       jogos[id] = j
       if (id === 'faixa') faixa = j; else if (id === 'coup') coup = j; else if (id === 'dc') descarte = j; else if (id === 'pp') parPerfeito = j; else if (id === 'db') dobradinha = j; else if (id === 'du') douLheUma = j; else if (id === 'nt') naTesta = j; else if (id === 'qq') quadro = j; else if (id === 'ag') agentes = j; else if (id === 'im') impostor = j; else if (id === 'up') umaPalavra = j; else amigosDeBosta = j
       return j
     } catch (e) { console.error(e); toast(`Não consegui abrir ${J.nome}. Tente de novo.`) ; return null }
-    finally { aviso.remove(); delete carregando[id] }
+    finally {
+      delete carregando[id]
+      // A entrada é visual. As mensagens da mesa continuam chegando durante a transição.
+      const espera = jogos[id] && !matchMedia('(prefers-reduced-motion: reduce)').matches ? Math.max(0, (id === 'im' || id === 'up' ? 1200 : 650) - (performance.now() - inicio)) : 0
+      setTimeout(() => {
+        aviso.classList.add('pronto')
+        setTimeout(() => aviso.remove(), 250)
+      }, espera)
+    }
   })()
   return carregando[id]
 }
@@ -1702,7 +1808,8 @@ function setFoco(id) {
   for (const [k, J] of Object.entries(JOGOS)) $('#' + J.tela + 'Tela')?.classList.toggle('mesa-oculta', !!foco && k !== foco)
   // a classe do jogo no teatro (esconde a fileira etc.) vale só para a mesa em foco
   for (const [k, J] of Object.entries(JOGOS)) theater.classList.toggle(J.on, k === foco)
-  if (me.mesa !== foco) { me.mesa = foco; sendHello() }
+  $('#empty').inert = !!foco
+  if (me.mesa !== foco) { jogos[me.mesa]?.ocultarSegredo?.(); me.mesa = foco; sendHello() }
   desenhaMesas(); renderSeats()
 }
 // a mesa em que eu jogo vem antes da que só estou olhando
@@ -1722,6 +1829,7 @@ function mesaMudou(id, on) {
 }
 function iconeMesa(id) { return ({ coup: 'jogos/coup/cartas/duque.webp', dc: 'jogos/uno/logo.svg', pp: 'jogos/parperfeito/verso-vermelho.png', ab: 'jogos/amigosdebosta/verso-preto.png', db: 'jogos/dobro/capa.webp' })[id] }
 function desenhaMesas() {
+  atualizaGrade()
   let box = $('#mesas')
   const ids = ativos()
   if (ids.length < 2) { box?.remove(); return }
@@ -1778,50 +1886,68 @@ const ICONES_JOGO = {
   nt: '<svg viewBox="0 0 24 24"><path d="M5 4h14v12.5L15.5 20H5z" fill="#ffe066" transform="rotate(-6 12 12)"/><text x="12" y="15.6" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="11" fill="#22170e" transform="rotate(-6 12 12)">?</text></svg>',
   db: '<svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="9" height="13" rx="1.4" fill="#f5f7f6" transform="rotate(-10 8 12.5)"/><rect x="11" y="4" width="9" height="13" rx="1.4" fill="#f5f7f6" transform="rotate(8 15.5 10.5)"/><text x="15.6" y="13.6" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="7.4" fill="#c2362c" transform="rotate(8 15.5 10.5)">7</text><text x="8" y="15.4" text-anchor="middle" font-family="Georgia, serif" font-weight="900" font-size="7" fill="#1d4c9b" transform="rotate(-10 8 12.5)">4</text></svg>',
 }
-// Menu de jogos em grade: o que está rolando vai no topo, com quem está jogando
+// A sala e o catálogo ampliado compartilham as capas e a ordem das mesas.
 const LISTA_JOGOS = [
-  ['faixa', 'Faixa a Faixa', 'Música do dia', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--faixa', innerHTML: ICONES_JOGO.faixa })],
-  ['coup', 'Coup', '2 a 10', () => el('img', { className: 'jogosmenu__ic jogosmenu__ic--coup', src: 'jogos/coup/cartas/duque.webp', alt: '' })],
-  ['dc', 'Uno', '2 a 10', () => el('img', { className: 'jogosmenu__ic jogosmenu__ic--dc jogosmenu__arte', src: 'jogos/uno/logo.svg', alt: '' })],
-  ['pp', 'Red Flags', '3 ou mais', () => el('img', { className: 'jogosmenu__ic jogosmenu__ic--pp jogosmenu__arte', src: 'jogos/parperfeito/verso-vermelho.png', alt: '' })],
-  ['ab', 'Amigos de Merda', '3 ou mais', () => el('img', { className: 'jogosmenu__ic jogosmenu__ic--ab jogosmenu__arte', src: 'jogos/amigosdebosta/verso-preto.png', alt: '' })],
-  ['db', 'Dobro', '2 a 6', () => el('img', { className: 'jogosmenu__ic jogosmenu__ic--db jogosmenu__arte', src: 'jogos/dobro/miniatura.webp', alt: '' })],
-  ['du', 'Dou-lhe Uma', '2 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--du', innerHTML: ICONES_JOGO.du })],
-  ['nt', 'Na Testa', '2 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--nt', innerHTML: ICONES_JOGO.nt })],
-  ['up', 'Uma Palavra', '3 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--up', innerHTML: ICONES_JOGO.up })],
-  ['im', 'Impostor', '3 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--im', innerHTML: ICONES_JOGO.im })],
-  ['ag', 'Codnames', '4 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--ag', innerHTML: ICONES_JOGO.ag })],
-  ['qq', 'Quadro a Quadro', '1 ou mais', () => el('span', { className: 'jogosmenu__ic jogosmenu__ic--qq', innerHTML: ICONES_JOGO.qq })],
+  ['coup', '2–10'], ['dc', '2–10'], ['db', '2–6'], ['du', '2+'],
+  ['nt', '2+'], ['up', '3+'], ['im', '3+'], ['ag', '4+'],
+  ['pp', '3+'], ['ab', '3+'], ['qq', '1+'], ['faixa', 'Diário'],
 ]
-const DESC_JOGO = { up: 'Uma dica cada; repetidas se anulam', im: 'Todos sabem a palavra, menos o impostor', ag: 'Dicas em dois times: ache seus agentes', faixa: 'Adivinhe a música do dia', coup: 'Blefe e intriga na corte', dc: 'Combine cor ou número', pp: 'Monte o pretendente ideal', ab: 'Votem em quem merece', db: 'Suba o valor; empatou, dobra', du: 'Leilão de listas: quem cita mais?', nt: 'Descubra quem está na sua testa', qq: 'Adivinhe o filme pelo frame' }
+const DESC_JOGO = { up: 'Adivinhe pelas dicas do grupo', im: 'Descubra quem está blefando', ag: 'Ache os agentes do seu time', faixa: 'Adivinhe a música do dia', coup: 'Blefe e intriga na corte', dc: 'Combine cor ou número', pp: 'Monte o pretendente ideal', ab: 'Votem em quem merece', db: 'Empate e dobre o valor', du: 'Quem consegue citar mais?', nt: 'Descubra quem está na sua testa', qq: 'Adivinhe o filme pelo frame' }
+function gradeJogos(abrir) {
+  const grade = el('div', { className: 'jogosmenu__grade' })
+  for (const [id, limite] of LISTA_JOGOS) {
+    const jogo = JOGOS[id]
+    const b = el('button', { type: 'button', className: 'jogosmenu__card', onclick: () => abrir(id) },
+      el('img', { src: jogo.capa, alt: '', draggable: false }),
+      el('span', { className: 'jogosmenu__info' }, el('b', { textContent: jogo.nome }),
+        el('small', {}, id === 'faixa' ? '' : icon('user'), limite)),
+      el('em', { hidden: true }), el('span', { className: 'galeria-dica', textContent: DESC_JOGO[id] }))
+    b.dataset.jogo = id
+    grade.append(b)
+  }
+  atualizaGrade(grade)
+  return grade
+}
+function atualizaGrade(root = document) {
+  const rostos = root.querySelector('.galeria-rostos')
+  if (rostos) {
+    const grupo = [me, ...peers.values()].filter(p => p.key)
+    const assinatura = grupo.map(p => p.key + p.name).join('|')
+    if (rostos.dataset.grupo !== assinatura) {
+      rostos.dataset.grupo = assinatura
+      rostos.title = grupo.map(p => p.name).join(', ')
+      rostos.replaceChildren(...grupo.slice(0,5).map(p => pfpImg(p.key, 32, p.name)),
+        grupo.length > 5 ? el('b', { textContent: '+' + (grupo.length - 5) }) : '')
+    }
+  }
+  for (const b of root.querySelectorAll('.jogosmenu__card[data-jogo]')) {
+    const id = b.dataset.jogo
+    const quem = [me, ...peers.values()].filter(p => p.mesa === id)
+    const aberta = !!jogos[id]?.ativo?.() || quem.length > 0
+    const selo = b.querySelector('em')
+    selo.hidden = !aberta
+    const status = quem.length ? quem.length + ' jogando' : 'Mesa aberta'
+    if (selo.textContent !== status) selo.textContent = status
+    b.querySelector('.galeria-dica').textContent = aberta ? 'Entrar · ' + (quem.map(p => p.name).join(', ') || JOGOS[id].nome) : DESC_JOGO[id]
+  }
+}
 function menuJogos(btn) {
   const aberto = document.querySelector('.jogosmenu')
-  if (aberto) return aberto.remove()
-  const naMesa = id => [me, ...peers.values()].filter(p => p?.mesa === id)
-  const abre = id => { m.remove(); abreJogo(id) }
-  const rolando = LISTA_JOGOS.filter(([id]) => jogos[id]?.ativo?.() || naMesa(id).length)
-  const cartao = ([id, nome, sub, arte]) => {
-    const quem = naMesa(id)
-    const b = el('button', { type: 'button', className: 'jogosmenu__card' + (quem.length ? ' on' : ''), title: DESC_JOGO[id] || '' },
-      el('span', { className: 'jogosmenu__arte-box' }, arte()), el('b', { textContent: nome }), el('small', { textContent: quem.length ? `${quem.length} jogando` : sub }))
-    b.addEventListener('click', () => abre(id)); return b
-  }
-  const m = el('div', { className: 'jogosmenu jogosmenu--grade' },
-    ...(rolando.length ? [el('small', { className: 'jogosmenu__k', textContent: 'Rolando agora' }), ...rolando.map(([id, nome, , arte]) => {
-      const quem = naMesa(id)
-      const b = el('button', { type: 'button', className: 'jogosmenu__agora' }, arte(),
-        el('span', {}, el('b', { textContent: nome }), el('small', { textContent: quem.length ? quem.map(p => p.name).slice(0, 4).join(', ') + (quem.length > 4 ? ` e mais ${quem.length - 4}` : '') : 'mesa aberta' })),
-        el('div', { className: 'jogosmenu__rostos' }, ...quem.slice(0, 4).map(p => pfpImg(p.key, 24, p.name))), el('em', { textContent: 'Entrar' }))
-      b.addEventListener('click', () => abre(id)); return b
-    })] : []),
-    el('small', { className: 'jogosmenu__k', textContent: 'Jogar com a call' }),
-    el('div', { className: 'jogosmenu__grade' }, ...LISTA_JOGOS.map(cartao)))
-  // em tela cheia só o que está dentro do palco aparece
+  if (aberto) return aberto.close()
+  const m = el('dialog', { className: 'jogosmenu jogosmenu--grade', ariaLabel: 'Jogos da sala' },
+    el('header', {}, icon('gamepad-2'), el('h2', { textContent: 'Jogos da sala' }),
+      el('button', { type: 'button', ariaLabel: 'Fechar', onclick: () => m.close() }, icon('x'))),
+    el('div', { className: 'jogosmenu__lista' }, gradeJogos(id => { m.close(); abreJogo(id) })))
   ;(imersivo() ? theater : document.body).append(m)
-  const r = btn.getBoundingClientRect()
-  m.style.left = Math.max(8, Math.min(r.left + r.width / 2 - m.offsetWidth / 2, innerWidth - m.offsetWidth - 8)) + 'px'
-  m.style.top = (r.top - m.offsetHeight - 10) + 'px'
-  setTimeout(() => document.addEventListener('pointerdown', function fora(e) { if (!m.contains(e.target) && e.target !== btn && !btn.contains(e.target)) { m.remove(); document.removeEventListener('pointerdown', fora) } }), 0)
+  m.addEventListener('close', () => { m.remove(); btn.focus({ preventScroll: true }) })
+  m.addEventListener('click', e => {
+    if (e.target === m) {
+      const r = m.getBoundingClientRect()
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) m.close()
+    }
+  })
+  m.addEventListener('keydown', e => e.stopPropagation())
+  m.showModal()
 }
 $('#btnJogo').addEventListener('click', e => { closePops(); menuJogos(e.currentTarget) })
 // tela vazia: atalhos grandes para começar
@@ -2974,7 +3100,7 @@ function renderNet() {
   if (rostos.dataset.k !== k) { rostos.dataset.k = k; rostos.replaceChildren(...keys.slice(0, 5).map(x => pfpImg(x, 22))) }
   st.title = keys.map(x => person(x).nome).join(', ')
 }
-function renderAll() { renderSeats(); renderNet(); try { renderCallbar() } catch {}; renderLateral() }
+function renderAll() { atualizaGrade(); renderSeats(); renderNet(); try { renderCallbar() } catch {}; renderLateral() }
 
 /* ---------- Faixa da call: tempo de call, tempo online e conexão de cada um ---------- */
 const durTxt = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 1 ? 'agora' : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }
@@ -3016,7 +3142,7 @@ function sessTempo() {
   const ini = callIni || entrouEm
   const d = durTxt(Date.now() - ini)
   const keys = [...new Set([me.key, ...[...peers.values()].map(p => p.key), ...srvPres.keys()].filter(Boolean))]
-  const dica = `Tempo de sessão: ${d}\nComeçou às ${new Date(ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}\nNa call: ${keys.map(k => k === me.key ? 'você' : person(k).nome).join(', ')}`
+  const dica = `Tempo de sessão: ${d}\nComeçou às ${new Date(ini).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}\nNa sala: ${keys.map(k => k === me.key ? 'você' : person(k).nome).join(', ')}`
   for (const t of [$('#sessTempo'), $('#sessTempoBaixo')]) {
     if (!t) continue
     t.hidden = !room
@@ -3114,6 +3240,7 @@ async function admLogin(pw, quiet) {
   $('#admLogin').hidden = true; $('#admTools').hidden = false
   $('#bannerX').hidden = false
   $('#btnInvite').hidden = false
+  jogos[foco]?.atualizarAdmin?.()
   if (!quiet) toast('Você é admin')
 }
 function admRestore() { const t = store.get('adm'); if (t) admLogin(t, true) }
@@ -3715,7 +3842,10 @@ lateral.append(rail, painel)
 document.body.append(lateral, el('div', { className: 'lateral__fundo', onclick: () => fechaLateral() }))
 const abreLateral = () => { document.body.classList.add('lateral-aberta'); renderLateral() }
 const fechaLateral = () => document.body.classList.remove('lateral-aberta')
-rail.addEventListener('click', e => { if (!e.target.closest('[data-direto]')) abreLateral() })
+rail.addEventListener('click', e => {
+  if (e.target.closest('.rail-logo') && !e.shiftKey && jogos[foco]?.espiar?.()) return
+  if (!e.target.closest('[data-direto]')) abreLateral()
+})
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('lateral-aberta')) fechaLateral() })
 // o "Projetar" (com o menu de tela/arquivo/YouTube) mora na lateral fora da tela cheia; em tela cheia volta para a barra
 // Troca o conteúdo só se o HTML mudou (tempos que andam sozinhos não contam). Antes a lateral era
@@ -3753,8 +3883,8 @@ function criaInline(onde, ph, fn) {
   onde.after(f); inp.focus()
 }
 function estadoDe(key) {
-  if (key === me.key) return { muted: me.muted, deaf: me.deaf, speaking: me.speaking, proj: !!myShare }
-  for (const [id, p] of peers) if (p.key === key) return { muted: p.muted, deaf: p.deaf, speaking: p.speaking, proj: tiles.has(id) }
+  if (key === me.key) return { soJogar: me.soJogar, muted: me.muted, deaf: me.deaf, speaking: me.speaking, proj: !!myShare }
+  for (const [id, p] of peers) if (p.key === key) return { soJogar: p.soJogar, muted: p.muted, deaf: p.deaf, speaking: p.speaking, proj: tiles.has(id) }
   return {}
 }
 const iniciais = n => String(n || '?').split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase()
@@ -3794,8 +3924,8 @@ function renderLateral() {
     (() => { const b = bolinha(icon('ticket'), 'rail-convite', 'Convidar: copia o link · botão direito: personalizar', () => $('#btnInvite').click(), true); b.addEventListener('contextmenu', e => { e.preventDefault(); $('#btnInviteDetails').click() }); return b })(),
     bolinha(icon(myShare ? 'monitor-off' : 'projector'), 'rail-proj' + (myShare ? ' ativo' : ''), myShare ? 'Parar de projetar' : 'Projetar (tela, arquivo ou YouTube)', myShare ? () => stopShare() : null, !!myShare),
     el('span', { className: 'rail-grow' }),
-    mic, som,
-    bolinha(icon('phone-off'), 'rail-sair', 'Sair da call', sairDaCall, true),
+    me.soJogar ? bolinha(icon('gamepad-2'), 'rail-jogos', 'Só jogar · Abrir jogos', () => $('#btnJogo').click(), true) : mic, som,
+    bolinha(icon(me.soJogar ? 'log-out' : 'phone-off'), 'rail-sair', me.soJogar ? 'Sair da sala' : 'Sair da call', sairDaCall, true),
     bolinha(pfpImg(me.key, 36, me.name), 'rail-eu' + (me.speaking ? ' fala' : ''), `${me.name} · conta, configurações e sair`, e => menuPerfil(e.currentTarget), true)])
   if (!document.body.classList.contains('lateral-aberta')) { painel._sig = null; if (!projSlot.isConnected) painel.append(projSlot); return } // o menu de projetar precisa continuar na página
   // ---------- painel ----------
@@ -3813,7 +3943,7 @@ function renderLateral() {
         el('span', { className: 'lat-rosto' }, pfpImg(p.key, 24, p.name)), el('span', { className: 'lat-nome', textContent: p.name || person(p.key).nome }),
         st.proj ? el('em', { className: 'lat-tag', textContent: 'TELA' }) : '',
         tempoVivo(atual ? desdeSrv.get(p.key) || (p.key === me.key ? entrouEm : 0) : p.desde, 'lat-tempo'),
-        st.muted ? el('span', { className: 'lat-ic' }, icon('mic-off')) : '', st.deaf ? el('span', { className: 'lat-ic' }, icon('headphone-off')) : '')
+        st.soJogar ? el('span', { className: 'lat-ic', title: 'Só jogar' }, icon('gamepad-2')) : st.muted ? el('span', { className: 'lat-ic' }, icon('mic-off')) : '', st.deaf ? el('span', { className: 'lat-ic' }, icon('headphone-off')) : '')
       if (atual) li.dataset.key = p.key
       if (me.key === 'kellyson') pessoaArrastavel(li, p, atual ? roomId : c.r, c.id)
       return li
@@ -3844,8 +3974,8 @@ function renderLateral() {
   euRosto.addEventListener('click', e => menuPerfil(e.currentTarget))
   const eu = el('div', { className: 'lat-eu' },
     euRosto,
-    el('div', { className: 'lat-eu__txt' }, el('b', { textContent: me.name }), el('small', { textContent: `🔊 ${canalNome(canal)}` })),
-    ...[['btnMic', me.muted ? 'mic-off' : 'mic', me.muted ? 'Ligar microfone' : 'Mutar', me.muted], ['btnDeaf', me.deaf ? 'headphone-off' : 'headphones', me.deaf ? 'Ligar o som' : 'Cortar o som', me.deaf]].map(([alvo, ic, t, vermelho]) => {
+    el('div', { className: 'lat-eu__txt' }, el('b', { textContent: me.name }), el('small', { textContent: me.soJogar ? 'Só jogar · ' + canalNome(canal) : `🔊 ${canalNome(canal)}` })),
+    ...[['btnMic', me.muted ? 'mic-off' : 'mic', me.muted ? 'Ligar microfone' : 'Mutar', me.muted], ['btnDeaf', me.deaf ? 'headphone-off' : 'headphones', me.deaf ? 'Ligar o som' : 'Cortar o som', me.deaf]].filter(([alvo]) => !me.soJogar || alvo !== 'btnMic').map(([alvo, ic, t, vermelho]) => {
       const b = el('button', { type: 'button', className: 'lat-eu__b' + (vermelho ? ' off' : ''), title: t + ' · botão direito: voz e áudio', ariaLabel: t }, icon(ic))
       b.addEventListener('click', () => $('#' + alvo)?.click())
       b.addEventListener('contextmenu', e => { e.preventDefault(); openAudioMenu(b, e.clientX, e.clientY) })
@@ -4085,7 +4215,7 @@ function menuPerfil(ancora) {
   if (ja) { ja.remove(); return }
   const item = (ic, txt, fn, cls) => { const b = el('button', { type: 'button', className: cls || '' }, icon(ic), el('span', { textContent: txt })); b.addEventListener('click', () => { m.remove(); fn() }); return b }
   const m = el('div', { className: 'perfil-menu', role: 'menu' },
-    el('header', {}, pfpImg(me.key, 44, me.name), el('div', {}, el('b', { textContent: me.name }), el('small', { textContent: `🔊 ${canalNome(canal)}` }))),
+    el('header', {}, pfpImg(me.key, 44, me.name), el('div', {}, el('b', { textContent: me.name }), el('small', { textContent: me.soJogar ? 'Só jogar · ' + canalNome(canal) : `🔊 ${canalNome(canal)}` }))),
     item('user', 'Minha conta', () => { abreAjustes(); mostraAjuste('conta') }),
     item('settings', 'Configurações', () => abreAjustes()),
     el('i', { className: 'perfil-menu__sep' }),
@@ -4251,8 +4381,8 @@ async function onAdmin(d, peerId) {
 // Sair da call por vontade própria: mesma saída do "te tirou", com outro título
 function sairDaCall() {
   if (myShare && !confirm('Você está projetando. Sair da call encerra a projeção. Sair mesmo?')) return
-  $('#kickedTit').textContent = 'Você saiu da call'
-  leave('Ninguém mais te ouve. Quando quiser, é só voltar.')
+  $('#kickedTit').textContent = me.soJogar ? 'Você saiu da sala' : 'Você saiu da call'
+  leave(me.soJogar ? 'Quando quiser jogar de novo, é só voltar.' : 'Ninguém mais te ouve. Quando quiser, é só voltar.')
 }
 $('#btnSairCall').addEventListener('click', sairDaCall)
 function leave(msg) {
@@ -4516,6 +4646,7 @@ function renderMicTest(state, seconds = 3, progress = 0) {
 }
 renderMicTest('idle')
 async function testMicrophone() {
+  if (me.soJogar) return toast('Entre na call para testar o microfone')
   if (micTest) return stopMicTest(true)
   if (typeof MediaRecorder === 'undefined') return toast('Este navegador não oferece gravação de teste')
   const test = { wasMuted: me.muted }
@@ -4601,7 +4732,9 @@ function montaAjustes() {
   vozH?.remove()
   const g = {
     conta: grupo('conta', el('h2', { textContent: 'Minha conta' }), $('#btnConta'), $('#logout')),
-    voz: grupo('voz', el('h2', { textContent: 'Voz' }), st.querySelector(':scope > .seg'), $('#pttRow'), $('#micDevice').closest('.srow'),
+    voz: grupo('voz', el('h2', { textContent: 'Voz' }),
+      el('button', { type: 'button', id: 'alternarVoz', className: 'btn btn--ghost btn--block', onclick: alternarVoz, textContent: me.soJogar ? 'Entrar na call com o microfone mudo' : 'Sair da call e continuar jogando' }),
+      st.querySelector(':scope > .seg'), $('#pttRow'), $('#micDevice').closest('.srow'),
       (() => { const b = el('button', { type: 'button', className: 'btn btn--ghost btn--block' }, icon('sliders-horizontal'), el('span', { textContent: 'Entrada, saída e filtros de voz' })); b.addEventListener('click', e => { closePops(); openAudioMenu($('#btnMic'), innerWidth / 2 - 175, innerHeight / 2 - 250) }); return b })()),
     ajustes: grupo('ajustes', el('h2', { className: 'cfg-titulo' }), $('#setPrefs')),
     admin: grupo('admin', el('h2', { textContent: 'Admin' }), $('#admLogin'), $('#admTools')),
@@ -4684,9 +4817,17 @@ function renderSetPrefs() {
   box.replaceChildren(abas, el('div', { className: 'setp-painel', role: 'tabpanel' }, ...atual[1]()))
 }
 
-const chatVisible = () => !theater.classList.contains('no-chat')
+const naGaleria = () => me.soJogar && !imersivo() && !theater.classList.contains('curtain-open') && !$('#empty').hidden && !$('#empty').inert
+const chatVisible = () => naGaleria() ? theater.classList.contains('galeria-chat') : !theater.classList.contains('no-chat')
 // Chat escondido = modo teatro (a tela ocupa a largura); chat à mostra = layout normal. Não há mais botão de teatro.
 function setChat(show, quiet) {
+  if (!quiet && naGaleria()) {
+    theater.classList.toggle('galeria-chat', show)
+    $('#galeriaChat').ariaExpanded = String(show)
+    if (show) $('#chatInput').focus({ preventScroll: true })
+    else $('#galeriaChat').focus({ preventScroll: true })
+    return
+  }
   theater.classList.toggle('no-chat', !show)
   setTeatro(!show, true)
   setIcon(iconOf($('#btnChat')), show ? 'message-square' : 'message-square-off')
@@ -5632,7 +5773,13 @@ function dropVoice(id) {
   if (p) { p.src.disconnect(); p.g.disconnect(); p.an?.disconnect(); p.spatialGraph?.disconnect(); mix.peer.delete(id) }
 }
 let rnWasm = null, gtWasm = null
+function enviaMicrofone(id) {
+  const p = peers.get(id)
+  if (!mic || me.soJogar || !p?.key || p.soJogar || p.key === me.key) return
+  room?.addStream(mic.stream, { target: id, metadata: { voice: 1 } })
+}
 async function micOn(fromEntry, preserveMute = false) {
+  if (!me.key || me.soJogar || document.querySelector('.escolhe:not(.sai)')) return
   const generation = ++micGeneration
   if (mic) return setMuted(false)
   let raw
@@ -5642,6 +5789,7 @@ async function micOn(fromEntry, preserveMute = false) {
       echoCancellation: !!prefs.voiceSettings.echo, noiseSuppression: prefs.voiceSettings.engine === 'browser', autoGainControl: !!prefs.voiceSettings.agc, voiceIsolation: false, channelCount: 1,
     } })
   } catch {
+    if (generation !== micGeneration || me.soJogar) return
     me.muted = true
     if (fromEntry && !prefs.entryMuted) $('#micModal').hidden = false
     else { $('#micModal').hidden = true; toast('O navegador bloqueou o microfone. Libere no cadeado ao lado do endereço.') }
@@ -5726,7 +5874,7 @@ async function micOn(fromEntry, preserveMute = false) {
   if ('contentHint' in out) out.contentHint = 'speech'
   out.enabled = !(preserveMute || (fromEntry && !!prefs.entryMuted))
   mic = { stream: dest.stream, raw, ctx: ac, timer, settings, effectiveEngine, analyser: an, gate, processor, testStream: previewDest.stream }
-  room?.addStream(mic.stream, { metadata: { voice: 1 } })
+  for (const id of peers.keys()) enviaMicrofone(id)
   cortaOutros() // sussurrando: o microfone novo também só vai para quem ouve
   setTimeout(tuneSenders, 1500)
   $('#micModal').hidden = true
@@ -5804,6 +5952,7 @@ function avisaSala() {
   manda('sus', { on: false }, [...peers.keys()].filter(id => !alvo.includes(id)))
 }
 async function sussurrar(key, modo = 'fixo') {
+  if (me.soJogar || [...peers.values()].some(p => p.key === key && p.soJogar)) return toast('Sussurros só estão disponíveis na call')
   if (!key || key === me.key) return
   if (sus?.key === key) { if (modo === 'fixo') sus.modo = 'fixo'; return renderSussurro() }
   if (!peersDaKey(key).length) return toast(`${nomeDe(key)} não está conectado agora`)
@@ -5835,6 +5984,7 @@ function paraSussurro(trocando) {
 function sussurraPraMim(id) { return sussurros.get(id) === me.key }
 function susChegando() { try { return [...sussurros].some(([id, k]) => k === me.key && peers.get(id)?.speaking) } catch { return false } } // o mixer pode chamar antes de peers existir
 function gotSussurro(d, peerId) {
+  if (me.soJogar) return
   const antes = sussurros.get(peerId)
   if (d?.on && typeof d.para === 'string') sussurros.set(peerId, d.para.slice(0, 60))
   else sussurros.delete(peerId)
@@ -5942,7 +6092,7 @@ function seguraParaSussurrar(node, key) {
   av.addEventListener('click', e => { if (node._segurou) e.stopImmediatePropagation() }, true)
 }
 
-const toggleMute = () => { if (micTest) stopMicTest(false); if (me.deaf) setDeaf(false); return mic ? setMuted(!me.muted) : micOn() }
+const toggleMute = () => { if (me.soJogar) return toast('Entre na call para usar o microfone'); if (micTest) stopMicTest(false); if (me.deaf) setDeaf(false); return mic ? setMuted(!me.muted) : micOn() }
 
 /* ---------- Cortar o som (como no Discord: some as vozes e muta o mic) ---------- */
 let mutedBeforeDeaf = false

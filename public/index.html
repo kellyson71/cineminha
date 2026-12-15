@@ -217,11 +217,11 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
         <div id="empty" class="empty">
           <div class="empty__bg" aria-hidden="true"></div>
           <div class="empty__box">
-            <h2>Ninguém projetando</h2>
+            <h2>O que vamos fazer?</h2>
             <div class="empty__acoes">
-              <button type="button" class="empty__acao" id="emptyTela" title="Netflix, YouTube, um jogo…"><svg data-icon="monitor"></svg><b>Projetar uma aba</b></button>
-              <button type="button" class="empty__acao" id="emptyArquivo" title=".mp4 ou .mkv do seu PC"><svg data-icon="film"></svg><b>Projetar um arquivo</b></button>
-              <button type="button" class="empty__acao" id="emptyJogo" title="10 jogos para a call"><svg data-icon="gamepad-2"></svg><b>Abrir um jogo</b></button>
+              <button type="button" class="empty__acao" id="emptyTela" title="Netflix, YouTube, um jogo…"><svg data-icon="monitor"></svg><b>Projetar aba</b></button>
+              <button type="button" class="empty__acao" id="emptyArquivo" title=".mp4 ou .mkv do seu PC"><svg data-icon="film"></svg><b>Projetar arquivo</b></button>
+              <button type="button" class="empty__acao" id="emptyJogo" title="Escolher um jogo da sala"><svg data-icon="gamepad-2"></svg><b>Escolher jogo</b></button>
             </div>
 
           </div>
@@ -252,6 +252,7 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
       <button class="btn btn--ghost" id="btnPause" title="Pedir pausa para quem projeta (P)" hidden><svg data-icon="pause"></svg><span>Pausa aí</span></button>
       <button class="btn btn--icon btn--ghost" id="btnSubs" title="Legendas" aria-pressed="true" hidden><svg data-icon="captions"></svg></button>
       <button class="btn btn--somstop" id="btnSomStop" type="button" title="Parar o som para todos" hidden><svg data-icon="square"></svg><span>Parar som</span></button>
+      <button type="button" class="btn modo-jogar" id="entrarVoz" hidden title="Entrar na call com o microfone mudo"><svg data-icon="headphones"></svg>Entrar na call</button>
       <span class="toolbar__tempo" id="sessTempoBaixo" hidden><svg data-icon="clock"></svg><b>agora</b></span>
       <span class="toolbar__grow"></span>
       <div class="popwrap">
@@ -273,7 +274,7 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
           </div>
         </div>
       </div>
-      <button class="btn btn--icon btn--ghost" id="btnJogo" title="Jogos: Faixa a Faixa e Coup"><svg data-icon="gamepad-2"></svg></button>
+      <button class="btn btn--icon btn--ghost" id="btnJogo" title="Jogos da sala"><svg data-icon="gamepad-2"></svg></button>
       <div class="popwrap">
         <button class="btn btn--icon btn--ghost radiobtn" id="btnRadio" title="Rádio da sala: música de fundo para todos" aria-expanded="false"><svg data-icon="music"></svg><img class="radiobtn__capa" alt=""><span class="radiobtn__eq"><i></i><i></i><i></i></span></button>
         <div class="pop radio" id="radio" hidden></div>
