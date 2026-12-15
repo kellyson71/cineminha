@@ -389,3 +389,25 @@ button.im-ficha.clica:hover { transform: translateY(-1cqh) rotate(0deg) scale(1.
 .im .im-fim--imp .im-fim__t { color: #ff8a73; }
 
 @media (prefers-reduced-motion: reduce) { .im *, .im::after, .im .im-palco::before, .im .im-palco::after { animation: none !important; } }
+
+/* reinício rápido e contagem para a próxima rodada */
+.im .im-topo .im-btn--reinicia { font: 400 max(11px,1.8cqh) var(--im-maq); text-transform: uppercase; letter-spacing: .06em; background: #f1e5c8; color: #2b1d12; border: 0; box-shadow: 0 .4cqh 0 #a88f63; }
+.im .im-topo .im-btn--reinicia:hover svg { rotate: -200deg; }
+.im .im-topo .im-btn--reinicia svg { transition: rotate .45s cubic-bezier(.3,1.4,.5,1); }
+.im .im-auto { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1cqh 2cqh; width: min(60cqh, 90%); font: 400 max(12px,2.2cqh) var(--im-maq); color: #f1e2c4; }
+.im .im-auto b { font: 700 max(15px,3cqh) var(--im-tit); color: #ffd28a; }
+.im .im-auto i { grid-column: 1; grid-row: 2; height: .8cqh; border-radius: 9px; background: #ffffff1c; overflow: hidden; }
+.im .im-auto i::after { content: ''; display: block; height: 100%; background: linear-gradient(90deg, #c8322b, #ffb347); transform-origin: left; animation: im-conta var(--dur) linear forwards; }
+@keyframes im-conta { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+.im .im-auto .im-btn { grid-row: 1 / 3; grid-column: 2; }
+
+/* ideias de pergunta: tirinhas de papel coladas com fita */
+.im .im-ideias { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1.2cqh; max-width: 100%; }
+.im .im-ideias small { flex-basis: 100%; font: 400 max(11px,1.7cqh) var(--im-maq); text-transform: uppercase; letter-spacing: .18em; color: #ffcf7a; }
+.im .im-ideias > :is(span, button) { position: relative; padding: 1.1cqh 1.8cqh; background: #f6eed9; color: #24190f; border: 0; font: 400 max(13px,2.2cqh)/1.25 var(--im-maq); box-shadow: 0 .6cqh 1.2cqh #000a; rotate: -1.5deg; animation: im-tira .4s cubic-bezier(.3,1.5,.5,1) backwards; }
+.im .im-ideias > :nth-child(3) { rotate: 1.2deg; animation-delay: .08s } .im .im-ideias > :nth-child(4) { rotate: -.6deg; animation-delay: .16s }
+.im .im-ideias > :is(span, button)::before { content: ''; position: absolute; top: -.9cqh; left: 50%; width: 5cqh; height: 1.8cqh; translate: -50% 0; rotate: -4deg; background: #fff5c8aa; box-shadow: 0 .1cqh .3cqh #0003; }
+.im .im-ideias > button { cursor: pointer; transition: translate .15s; } .im .im-ideias > button:hover { translate: 0 -.4cqh; background: #fff; }
+.im .im-ideias .im-btn--ic { rotate: 0deg; background: #ffffff18; color: #f1e2c4; box-shadow: none; padding: 0; width: max(30px,5cqh); }
+.im .im-ideias .im-btn--ic::before { display: none; }
+@keyframes im-tira { from { opacity: 0; translate: 0 2cqh; scale: .85 } }

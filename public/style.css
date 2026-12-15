@@ -3647,3 +3647,53 @@ dialog.clube { width: min(860px,95vw); }
 }
 @media (prefers-reduced-motion: reduce) { .clube *, .clube-festa, .clube-festa * { animation: none !important; } }
 .clube-placar span { display: flex; align-items: baseline; gap: 5px; }
+
+/* ===== Sala de troféus: visão geral, vitrine e trilhas por jogo ===== */
+dialog.clube { width: min(940px,95vw); background: radial-gradient(ellipse at 100% 0, #4a2a3c, transparent 45%), radial-gradient(ellipse at 0 100%, #1d2c4a, transparent 50%), #13121a; }
+.clube-perfil { grid-template-columns: auto 1fr auto; }
+.clube-vitrine { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding-top: 14px; border-top: 1px solid #ffffff12; flex-wrap: wrap; }
+.clube-vitrine > small { margin-right: 4px; }
+.clube-vitrine span { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 99px; background: #ffffff0a; }
+.clube-vitrine .clube-medalha { width: 30px; height: 30px; box-shadow: inset 0 0 0 2px #0003, 0 2px 6px #0006; }
+.clube-vitrine .clube-medalha i { font-size: 14px; }
+.clube-vitrine .clube-medalha::before { display: none; }
+.clube-vitrine b { font-size: 12.5px; }
+.clube-chips button { display: inline-flex; align-items: center; gap: 6px; }
+.clube-chips em { font-style: normal; font-size: 10.5px; padding: 1px 6px; border-radius: 99px; background: #0003; opacity: .8; }
+.clube-titulo { font: 800 17px 'Bricolage Grotesque', Inter, sans-serif; margin: 18px 0 12px; }
+
+.clube-cats { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)) !important; gap: 10px !important; }
+.clube button.clube-cat { display: grid; justify-items: center; gap: 4px; padding: 16px 8px 12px; border-radius: 16px; background: #ffffff08; border: 1px solid #ffffff10; color: #fff; transition: transform .25s cubic-bezier(.3,1.6,.5,1), background .2s; }
+.clube button.clube-cat:hover { transform: translateY(-4px); background: #ffffff14; }
+.clube-cat__anel { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px;
+  background: radial-gradient(circle, #1a1820 58%, transparent 60%), conic-gradient(#ffd166 calc(var(--p) * 360deg), #ffffff1a 0); }
+.clube-cat__anel i { font-style: normal; font-size: 24px; }
+.clube-cat b { font-size: 13px; }
+.clube-cat small { color: #9f99ad; font-size: 11.5px; font-weight: 600; }
+.clube.anima .clube-cat { animation: clube-entra .45s backwards; }
+.clube.anima .clube-cat:nth-child(n+2) { animation-delay: .04s } .clube.anima .clube-cat:nth-child(n+4) { animation-delay: .1s } .clube.anima .clube-cat:nth-child(n+6) { animation-delay: .16s } .clube.anima .clube-cat:nth-child(n+8) { animation-delay: .22s }
+
+/* fitinha atrás da medalha */
+.clube-medalha::before { content: ''; position: absolute; z-index: -1; bottom: -30%; left: 50%; width: 62%; height: 55%; translate: -50% 0;
+  background: linear-gradient(90deg, var(--fita, #c0392b) 0 46%, transparent 46% 54%, var(--fita, #c0392b) 54%); clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 80%, 50% 100%, 25% 80%, 0 100%); }
+.clube-medalha { isolation: isolate; }
+.clube-medalha--prata { --fita: #3b6fd8; } .clube-medalha--ouro { --fita: #d63a3a; } .clube-medalha--platina { --fita: #8b5cf6; } .clube-medalha--bronze { --fita: #2f8f5b; }
+.clube-medalha.apagada::before { filter: grayscale(1) brightness(.6); }
+.clube-trofeu .clube-medalha { margin-bottom: 8px; }
+
+.clube-jogos { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)) !important; gap: 12px !important; }
+.clube .clube-jogo { padding: 0; overflow: hidden; gap: 0; }
+.clube-jogo img { width: 100%; aspect-ratio: 2.2; object-fit: cover; display: block; transition: transform .4s; }
+.clube-jogo:hover img { transform: scale(1.06); }
+.clube-jogo.nunca img { filter: grayscale(.85) brightness(.55); }
+.clube-jogo > div { padding: 10px 12px 12px; display: grid; gap: 2px; }
+.clube-jogo b { font-size: 15px; }
+.clube-jogo__medalhas { display: flex; gap: 6px; margin-top: 8px; }
+.clube-jogo__medalhas .clube-medalha { width: 28px; height: 28px; box-shadow: inset 0 0 0 2px #0003, 0 2px 5px #0006; }
+.clube-jogo__medalhas .clube-medalha i { font-size: 13px; }
+.clube-jogo__medalhas .clube-medalha::before { display: none; }
+@media (max-width: 620px) {
+  .clube-cats { grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
+  .clube-jogos { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
+  .clube-vitrine span:nth-child(n+3) { display: none; }
+}

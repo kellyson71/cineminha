@@ -1,4 +1,5 @@
 import { carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
+import { JOGOS } from './jogos.js'
 
 export function criarClube({ me, el, loja, toast, chamar, rosto }) {
   let c = carteira(), chave, fila = Promise.resolve(), janela, aba = 'Loja', filtro = '', sincronizado = false, palco, festa = []
@@ -83,28 +84,56 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
   }
   function perfil() {
     const nv = nivel(c), ganhou = trofeus.filter(t => c.ganhos[t.id]).length
+    const ultimos = trofeus.filter(t => c.ganhos[t.id]).sort((x, y) => c.ganhos[y.id] - c.ganhos[x.id]).slice(0, 3)
     return el('div', { className:'clube-perfil', style:'--p:' + (nv.de / nv.ate) },
       el('div', { className:'clube-anel' }, rosto(), el('b', { textContent: nv.n })),
       el('div', {}, t('small', 'Nível ' + nv.n), t('strong', nv.titulo),
         el('div', { className:'clube-barra' }, el('i')), t('span', nv.de + ' / ' + nv.ate + ' XP até o próximo nível')),
       el('div', { className:'clube-placar' },
         ...[[c.stats.partidas || 0, 'partidas'], [c.stats.vitorias || 0, 'vitórias'], [ganhou + '/' + trofeus.length, 'troféus'], [c.stats.sequencia || 0, 'melhor sequência']]
-          .map(([v, r]) => el('span', {}, t('b', String(v)), t('small', r)))))
+          .map(([v, r]) => el('span', {}, t('b', String(v)), t('small', r)))),
+      ultimos.length ? el('div', { className:'clube-vitrine' }, t('small', 'Últimas conquistas'),
+        ...ultimos.map(tr => el('span', { title: tr.desc }, medalha(tr, true), t('b', tr.nome)))) : '')
+  }
+  const prog = lista => lista.filter(tr => c.ganhos[tr.id]).length
+  function visaoGeral() {
+    const cats = categorias.map(k => {
+      const lista = trofeus.filter(tr => tr.cat === k.id), feitos = prog(lista)
+      return el('button', { type:'button', className:'clube-cat', style:'--p:' + (feitos / lista.length), onclick: () => { filtro = k.id; render(); janela.scrollTop = 0 } },
+        el('span', { className:'clube-cat__anel' }, el('i', { textContent: k.icone })), t('b', k.nome), t('small', feitos + ' de ' + lista.length))
+    })
+    // As mais perto de sair: troféus ainda não ganhos, visíveis, ordenados pelo progresso.
+    const perto = trofeus.filter(tr => !c.ganhos[tr.id] && !tr.secreto && (c.stats[tr.stat] || 0) > 0)
+      .sort((x, y) => (c.stats[y.stat] || 0) / y.meta - (c.stats[x.stat] || 0) / x.meta).slice(0, 4)
+    return [el('section', { className:'clube-cats' }, ...cats),
+      perto.length ? el('div', { className:'clube-grupo' }, el('h3', {}, '🎯 Quase lá'), el('section', { className:'clube-trofeus' }, ...perto.map(trofeu))) : '']
+  }
+  function trilhaJogos() {
+    return el('section', { className:'clube-jogos' }, ...Object.entries(JOGOS).map(([id, j]) => {
+      const lista = trofeus.filter(tr => tr.jogo === id), n = c.stats['n_' + id] || 0, v = c.stats['v_' + id] || 0
+      return el('article', { className:'clube-jogo' + (n ? '' : ' nunca') },
+        el('img', { src: j.capa, alt: '', loading:'lazy' }),
+        el('div', {}, t('b', j.nome), t('small', n ? n + (n === 1 ? ' partida' : ' partidas') + ' · ' + v + (v === 1 ? ' vitória' : ' vitórias') : 'Ainda não jogou'),
+          el('div', { className:'clube-jogo__medalhas' }, ...lista.map(tr => { const m = medalha(tr, c.ganhos[tr.id]); m.title = tr.nome + ' · ' + tr.desc; return m }))))
+    }))
   }
   function salaTrofeus() {
-    const chips = [['', 'Todas', '✦'], ...categorias.map(k => [k.id, k.nome, k.icone])].map(([id, nome, ic]) => {
-      const b = btn(ic + ' ' + nome, () => { filtro = id; render() })
+    const chips = [['', 'Visão geral', '✦'], ...categorias.map(k => [k.id, k.nome, k.icone])].map(([id, nome, ic]) => {
+      const lista = id ? trofeus.filter(tr => tr.cat === id) : trofeus
+      const b = el('button', { type:'button', onclick: () => { filtro = id; render() } }, ic + ' ' + nome, el('em', { textContent: prog(lista) + '/' + lista.length }))
       b.setAttribute('aria-pressed', String(filtro === id))
       return b
     })
-    const grupos = categorias.filter(k => !filtro || k.id === filtro).map(k => {
+    const k = categorias.find(x => x.id === filtro)
+    let corpo
+    if (!k) corpo = visaoGeral()
+    else if (k.id === 'jogos') corpo = [el('h3', { className:'clube-titulo' }, k.icone + ' ' + k.nome), trilhaJogos()]
+    else {
       const lista = trofeus.filter(tr => tr.cat === k.id)
-      const feitos = lista.filter(tr => c.ganhos[tr.id]).length
-      return el('div', { className:'clube-grupo' },
-        el('h3', {}, k.icone + ' ' + k.nome, t('small', feitos + ' de ' + lista.length)),
-        el('section', { className:'clube-trofeus' }, ...lista.map((tr, i) => { const a = trofeu(tr); a.style.setProperty('--k', i); return a })))
-    })
-    return [perfil(), el('nav', { className:'clube-chips' }, ...chips), ...grupos]
+      corpo = [el('div', { className:'clube-grupo' }, el('h3', {}, k.icone + ' ' + k.nome, t('small', prog(lista) + ' de ' + lista.length)),
+        el('section', { className:'clube-trofeus' }, ...lista.map((tr, i) => { const a = trofeu(tr); a.style.setProperty('--k', i); return a })))]
+    }
+    return [perfil(), el('nav', { className:'clube-chips' }, ...chips), ...corpo]
   }
   // Uma conquista por vez, no meio da tela, com raios e confete.
   function comemorar(novos, antes) {

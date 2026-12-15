@@ -12,12 +12,12 @@ test('somente participantes recebem, uma vez por partida e por rodada do Imposto
   assert.equal(resultado('im', v, 'assistindo'), undefined)
   const p = resultado('im', v, 'eu')
   assert.ok(atualizar(c, p))
-  assert.equal(c.saldo,75)
+  assert.equal(c.saldo,80)
   assert.equal(atualizar(c, p),false)
-  assert.equal(c.saldo,75)
+  assert.equal(c.saldo,80)
   v.rodada++
   assert.ok(atualizar(c, resultado('im', v, 'eu')))
-  assert.equal(c.saldo,85)
+  assert.equal(c.saldo,90)
   v.r.res = 'pulada'
   assert.equal(resultado('im', v, 'eu'), undefined)
   assert.equal(resultado('up', {...v, fase:'fim', cancelada:true}, 'eu'), undefined)
@@ -93,5 +93,18 @@ test('conta, persistência e autorização de mesa restrita a uma ação', async
   const fim = {...conta,pedido:{tipo:'fim',jogo:'im',id:'abc-1'}}
   const r = await Promise.all([post(fim),post(fim)])
   assert.equal(r.filter(x=>x.aplicado).length,1)
-  assert.equal((await post(conta)).clube.saldo,35)
+  assert.equal((await post(conta)).clube.saldo,40)
+})
+
+test('conquistas gerais: turma, mesa cheia, por jogo e contagem de troféus', () => {
+  const c = carteira()
+  const com = ['a','b','c','d','e','f','g']
+  assert.ok(atualizar(c, { tipo:'fim', jogo:'coup', id:'m1', marcas:{ venceu:true, com } }))
+  assert.equal(c.stats.amigos, 7)
+  assert.equal(c.stats.mesa, 8)
+  for (const id of ['amigos3','mesa5','mesa8','n_coup1']) assert.ok(c.ganhos[id], id)
+  assert.equal(c.stats.trofeus, Object.keys(c.ganhos).length)
+  assert.ok(atualizar(c, { tipo:'fim', jogo:'coup', id:'m2', marcas:{ com:['a', 'x'.repeat(99), 3] } }))
+  assert.equal(c.stats.amigos, 7)
+  assert.equal(c.stats.derrotas, 1)
 })

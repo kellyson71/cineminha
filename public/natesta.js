@@ -371,6 +371,7 @@ export function criaNaTesta(ctx) {
     tela.classList.toggle('nt--on', !!V)
     ctx.onAtivo?.(!!V)
     if (!V) { tela.replaceChildren(); return }
+    tela.style.setProperty('--t', (-performance.now() / 1000).toFixed(2) + 's')
     const ativo = document.activeElement?.matches?.('.nt-chute__in, .nt-escreve__in, .nt-perg__in, .nt-nota__in') ? document.activeElement : null
     const qualIn = ativo?.classList.contains('nt-nota__nova') ? `.nt-nota__nova[data-de="${ativo.dataset.de}"]` : ativo?.classList.contains('nt-nota__in') ? '.nt-nota__in:not(.nt-nota__nova)' : ativo?.classList.contains('nt-escreve__in') ? '.nt-escreve__in' : ativo?.classList.contains('nt-perg__in') ? '.nt-perg__in' : '.nt-chute__in'
     const sel = ativo && [ativo.selectionStart, ativo.selectionEnd]

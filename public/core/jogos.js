@@ -13,7 +13,7 @@ export const JOGOS = {
   ag: { capa: 'jogos/capas/ag.webp', nome: 'Codnames', mod: './agentes.js', cria: 'criaAgentes', tela: 'ag', on: 'ag-on', css: ['agentes.css'], fontes: 'family=Alfa+Slab+One&family=Barlow+Condensed:wght@500;600;700;800' },
   im: { capa: 'jogos/impostor/capa.webp', nome: 'Impostor', mod: './impostor.js', cria: 'criaImpostor', tela: 'im', on: 'im-on', css: ['impostor.css', 'preparar.css'], fontes: 'family=Special+Elite&family=Oswald:wght@500;600;700' },
   up: { capa: 'jogos/umapalavra/capa.webp', nome: 'Uma Palavra', mod: './umapalavra.js', cria: 'criaUmaPalavra', tela: 'up', on: 'up-on', css: ['umapalavra.css', 'preparar.css'], fontes: 'family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&family=Nunito:wght@500;700;800' },
-  nt: { capa: 'jogos/capas/nt.webp', nome: 'Na Testa', mod: './natesta.js', cria: 'criaNaTesta', tela: 'nt', on: 'nt-on', css: ['natesta.css'], fontes: 'family=Gochi+Hand&family=Outfit:wght@400;600;700' },
+  nt: { capa: 'jogos/capas/nt.webp', nome: 'Na Testa', mod: './natesta.js', cria: 'criaNaTesta', tela: 'nt', on: 'nt-on', css: ['natesta.css'], fontes: 'family=Gochi+Hand&family=Lilita+One&family=Outfit:wght@400;600;700;800' },
 }
 
 // mensagem da ação "jogo" → [id do jogo, conteúdo]. O Faixa a Faixa manda sem envelope.
