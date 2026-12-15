@@ -1,3 +1,4 @@
+import {compor} from './sprites.js'
 import {objetos, figura, vestir} from './poltronas.js'
 import { consumo } from './consumo.js'
 import { capas, arteDe } from './desafios.js'
@@ -5,7 +6,7 @@ import { avisos, trilhas } from './avisos.js'
 import { RARIDADES, carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
 import { JOGOS } from './jogos.js'
 
-export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, boneco, amigos, equipou, resultadoLocal }) {
+export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, boneco, mao, amigos, equipou, resultadoLocal }) {
   let c = carteira(), chave, fila = Promise.resolve(), janela, aba = 'Conquistas', filtro = '', sincronizado = false
   const t = (tag, textContent) => el(tag, { textContent })
   const btn = (textContent, onclick, disabled = false) => el('button', { type:'button', textContent, onclick, disabled })
@@ -25,6 +26,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, bon
     document.querySelectorAll('.jogos-progresso span').forEach(s=>{ s.textContent=progresso(s.closest('[data-jogo]').dataset.jogo) })
     const g = ativo('Galeria'), m = ativo('Moldura')
     document.body.style.setProperty('--clube-fundo', g ? 'linear-gradient(#09091955,#090919dd),'+fundo(g) : '#0e0e12')
+    document.body.classList.toggle('com-cenario',!!g)
     document.body.style.setProperty('--clube-aro', m ? aro(m) : 'none')
     document.body.classList.toggle('clube-aro', !!m)
     document.querySelectorAll('.clube-saldo').forEach(b => b.textContent = '🍿 ' + c.saldo)
@@ -90,6 +92,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, bon
       const base=boneco?.()
       const modelo=el('div',{className:'cine-modelo'},base?el('img',{src:base,alt:''}):rosto())
       vestir(modelo,[...Object.entries(c.usando).filter(([tipo])=>tipo!==i.tipo && tipo!=='Entrada').map(([,id])=>id),i.id],true)
+      if(base && i.tipo==='Lanche')compor(modelo,base,i.id==='milho'?'pipoca':'copo',mao())
       if(['Entrada','Vitória','Derrota','Saída','Reação'].includes(i.tipo))arte.append(figura(i.id))
       arte.append(modelo)
       return arte
@@ -138,7 +141,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, bon
       const detalhe=!sincronizado?'Conectando à loja…':possui?'Na sua coleção':falta>0?'Desbloqueie conquistas para ganhar pipocas.':'Após a compra você terá '+(-falta)+' pipocas.'
       painel.style.setProperty('--tinta',i.a)
       painel.replaceChildren(amostra(i,true),el('div',{className:'vitrine-info'},
-        t('small',objetos.includes(i.id)?i.tipo:i.tipo==='Galeria'?'Fundo animado da galeria':'Moldura animada de perfil'),
+        t('small',objetos.includes(i.id)?i.tipo:i.tipo==='Galeria'?'Cenário da sala e da galeria':'Moldura animada de perfil'),
         t('h3',i.nome),
         t('p',i.efeito),
         acao,t('small',detalhe)))

@@ -14,7 +14,7 @@ export default {
   midiaFaixa: 'https://pub-2e6cf610416c45199c97d80798c5626e.r2.dev/faixa/', // músicas do Faixa a Faixa no bucket R2 (scripts/midia-r2.py); vazio = do próprio site
 
   // Pessoas fixas. "boneco" é a arte que aparece na fileira; sem ele, aparece a foto.
-  // "poses" (opcional): pasta com base, palmas1, palmas2, celular, colo, dormindo e pipoca (.webp, mesmo tamanho).
+  // "poses" (opcional): pasta com base, palmas1, palmas2 e dormindo. Para novos perfis basta boneco e, opcionalmente, mao do Estúdio.
   // "cartas" (opcional): poses na cadeira de bar para os jogos de carta (poucas, muitas, uma, dormindo, pensando, joga).
   pessoas: [
     { id: 'otavio', nome: 'Otávio', foto: 'assets/pfp1.png', boneco: 'assets/avatar1.png', cor: '#86aef0', poses: 'assets/poses/otavio/', cartas: 'assets/poses/otavio/cartas/' },

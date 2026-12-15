@@ -1,3 +1,4 @@
+import {basePadrao,encaixe,escolherObjeto,compor} from './core/sprites.js'
 import { objetos, figura, vestir, gesto, instalarGesto, madrugada } from './core/poltronas.js'
 import { cotas } from './core/rede.js'
 import { painelCotas } from './core/painel-cotas.js'
@@ -131,7 +132,8 @@ function savePrefs() {
   store.set('prefs', prefs)
   if (me.key) store.set('prefs:' + me.key, prefs)
   clearTimeout(prefsTimer)
-  if (me.key) prefsTimer = setTimeout(() => api('prefs', { method: 'PUT', body: { k: me.key, prefs } }), 1500)
+  const k=me.key
+  if (k) prefsTimer = setTimeout(() => { if(me.key===k)api('prefs', { method: 'PUT', body: { k, prefs } }) }, 1500)
 }
 async function loadPrefs() {
   const r = await api('prefs?k=' + encodeURIComponent(me.key))
@@ -266,7 +268,8 @@ const [slug = '', ini = ''] = location.pathname.split('/').filter(Boolean).map(d
 let invite = null, inviteMissing = false, linkUsed = false, fromLink = false
 let conta = null
 const clube = criarClube({ me, el,
-  boneco:()=>person(me.key).boneco,
+  boneco:()=>basePadrao(person(me.key)),
+  mao:meuEncaixe,
   amigos:()=>PEOPLE.some(p=>p.id===me.key)?PEOPLE.filter(p=>p.id!==me.key && !p.ausente):[],
   equipou:ids=>{me.aderecos=ids;sendHello();renderSeats()},
   resultadoLocal:marcas=>{if(!marcas.semVencedor)gesto(seatNodes.get(me.key),marcas.venceu?'ganhou':'perdeu')},
@@ -960,6 +963,7 @@ async function start(pw) {
     Object.assign(p, { key: h.key, name, soJogar: h.soJogar, speaking: h.speaking, muted: h.muted, deaf: h.deaf, away: h.away, seat: h.seat, typing: h.typing, hidden: h.hidden, mesa: h.mesa })
     peers.set(peerId, p)
     if(srvPres.has(h.key))pessoasNaSala()
+    p.mao=encaixe(h.key,d.mao)
     p.aderecos=objetos.filter(id=>Array.isArray(d.aderecos) && d.aderecos.slice(0,objetos.length).includes(id))
     p.nuvem=typeof d.nuvem==='string'?d.nuvem:null
     if(!p.nuvem){
@@ -1178,7 +1182,7 @@ async function pingLoop(id) {
     await sleep(5000)
   }
 }
-const helloMsg = () => ({...helloDe(me),speaking:!sus && me.speaking,aderecos:me.aderecos,nuvem:nuvem?.id,entrada:me.since,dispositivo:navegador()})
+const helloMsg = () => ({...helloDe(me),mao:meuEncaixe(),speaking:!sus && me.speaking,aderecos:me.aderecos,nuvem:nuvem?.id,entrada:me.since,dispositivo:navegador()})
 let pedidoCall=null
 function atualizarDispositivos(){
   const outro=[...peers].find(([,p])=>p.key===me.key && !p.soJogar && !p.saindo)
@@ -2858,6 +2862,7 @@ function applyTileVols() {
 function iluminar(){
   document.body.classList.toggle('madrugada',prefs.noite!==false && madrugada(new Date()))
   document.body.classList.toggle('plateia-quieta',prefs.movimento===false)
+  document.body.classList.toggle('cenario-ativo',prefs.cenario!==false)
 }
 setInterval(iluminar,30000)
 iluminar()
@@ -3215,12 +3220,31 @@ setInterval(() => checkStreams().catch(() => {}), 2000)
 
 /* ---------- Fileiras (só quem está online; lugares vêm da arrumação da sala) ---------- */
 const seatsEl = $('#seats')
-const POSES = ['base', 'palmas1', 'palmas2', 'celular', 'colo', 'dormindo', 'pipoca']
+const POSES = ['base', 'palmas1', 'palmas2', 'dormindo']
+function meuEncaixe(){
+  return encaixe(me.key,prefs.boneco?.key===me.key?prefs.boneco:person(me.key).mao)
+}
+async function abrirAtelier(){
+  closePops()
+  const eu=me.key
+  const modelos=PEOPLE.filter(p=>p.boneco && !p.ausente)
+  if(!me.key.startsWith('g:') && CFG.convidado?.boneco)modelos.push({...CFG.convidado,id:'convidado',nome:'Convidado'})
+  if(!modelos.some(p=>p.id===eu))modelos.push({...person(eu),id:eu,nome:me.name})
+  try{
+    const {atelier}=await import('./core/atelier.js')
+    await atelier({el,eu,pessoas:modelos,config:meuEncaixe(),salvar:d=>{
+      if(eu!==me.key)return
+      prefs.boneco={key:eu,...d}
+      savePrefs();sendHello();renderSeats()
+      toast('Boneco atualizado')
+    }})
+  }catch{toast('Não consegui abrir o estúdio. Tente de novo.')}
+}
 const seatNodes = new Map()
 function seatNode(key) {
   if (seatNodes.has(key)) return seatNodes.get(key)
   const p = person(key)
-  const art = p.boneco ? el('img', { src: p.boneco, alt: '' }) : pfpImg(key, 64)
+  const art = p.boneco ? el('img', { src: basePadrao(p), alt: '' }) : pfpImg(key, 64)
   const name = el('span', { className: 'seat__name' }, el('span', { className: 'seat__nm', textContent: p.nome }), icon('mic-off'), icon('headphone-off'))
   name.children[1].classList.add('seat__muted')
   name.children[2].classList.add('seat__deaf')
@@ -3230,7 +3254,6 @@ function seatNode(key) {
   if (p.poses && p.boneco) {
     node._poses = p.poses
     node.classList.add('has-poses')
-    POSES.forEach(n => { new Image().src = p.poses + n + '.webp' }) // pré-carrega para trocar sem piscar
   }
   const adm = el('div', { className: 'pvol__adm' })
   const volBox = el('div', { className: 'person-audio' })
@@ -3248,6 +3271,7 @@ function seatNode(key) {
     applyPeerVols();savePrefs()
     toast(nomeDe(key)+' · '+pct(prefs.pvol[key]),950)
   },{passive:false})
+  const editarBoneco=el('button',{type:'button',className:'btn btn--ghost pvol__account',onclick:abrirAtelier},icon('pencil'),'Editar boneco')
   const account = el('button', { type: 'button', className: 'btn btn--ghost pvol__account' }, icon('users'), el('span', { textContent: 'Minha conta' }))
   account.addEventListener('click', () => { closePops(); openAccount() })
   const susBtn = el('button', { type: 'button', className: 'btn btn--ghost pvol__sus' }, icon('ear'), el('span'))
@@ -3260,7 +3284,7 @@ function seatNode(key) {
     gesto(node,'toque')
     toast('Você cutucou '+nomeDe(key))
   }}, icon('bell'), 'Cutucar')
-  const pop = el('div', { className: 'pvol', hidden: true }, account, susBtn, cutucar, volBox, moveBox, adm)
+  const pop = el('div', { className: 'pvol', hidden: true }, account, editarBoneco, susBtn, cutucar, volBox, moveBox, adm)
   node.append(pop)
   node.querySelector('.seat__avatar').addEventListener('click', () => {
     if (!node.classList.contains('online')) return
@@ -3268,7 +3292,7 @@ function seatNode(key) {
     const open = pop.hidden
     closePops()
     if (!open) return
-    account.hidden = !mine; volBox.hidden = mine; moveBox.hidden = !mine
+    editarBoneco.hidden= !mine; account.hidden = !mine; volBox.hidden = mine; moveBox.hidden = !mine
     cutucar.hidden=mine || node.classList.contains('ghost')
     susBtn.hidden = cutucar.hidden || me.soJogar || estadoDe(key).soJogar
     susBtn.lastChild.textContent = sus?.key === key ? 'Parar de sussurrar' : 'Sussurrar'
@@ -3343,6 +3367,10 @@ function renderSeats() {
     const roupa=here.find(x=>x.aderecos)?.aderecos || []
     const chegando=!was && here.length && !here[0].ghost
     if(here.length || !was)vestir(node.querySelector('.seat__avatar'),roupa,chegando)
+    if(chegando && node._poses && !node._pronto){
+      node._pronto=true
+      for(const n of POSES.slice(1))new Image().src=node._poses+n+'.webp'
+    }
     if(chegando && roupa.includes('direcao') && intervaloToque('entrada:'+key,15000))toque(key)
     node.classList.toggle('digitando',here.some(x=>x.typing))
     node.classList.toggle('assistindo',!!tiles.size && !here.some(x=>tiles.has(x.id)))
@@ -3371,7 +3399,8 @@ function renderSeats() {
     else if (!volta) node.querySelector('.seat__volta')?.remove()
     const nm = here[0]?.name || person(key).nome
     node.querySelector('.seat__nm').textContent = nm
-    node._st = { away: node.classList.contains('away'), typing: here.some(x => x.typing), hidden: here.length > 0 && here.every(x => x.hidden),
+    node._mao=key===me.key?meuEncaixe():here.find(x=>x.mao)?.mao || encaixe(key,person(key).mao)
+    node._st = { jogando:here.some(x=>x.mesa),roupa, away: node.classList.contains('away'), typing: here.some(x => x.typing), hidden: here.length > 0 && here.every(x => x.hidden),
       // alguém está projetando e a pessoa só assiste: o boneco come pipoca
       assistindo: here.length > 0 && tiles.size > 0 && !here.some(x => tiles.has(x.id)) && !node.classList.contains('speaking') }
     // mesas paralelas: o selo do jogo em que a pessoa está (só quando há mais de uma mesa)
@@ -3424,23 +3453,23 @@ function renderSeats() {
 const tempPose = new Map() // key -> { name, until }
 function setPose(key, name, ms) {
   const node = seatNodes.get(key)
-  if (!node?._poses) return
+  if (!node || !person(key).boneco) return
   tempPose.set(key, { name, until: Date.now() + ms })
   clearInterval(node._poseTimer)
   node._poseTimer = setInterval(() => { applyPose(node); if (!tempPose.has(key)) clearInterval(node._poseTimer) }, 110)
   applyPose(node)
 }
 function applyPose(node) {
-  if (!node._poses) return
   const key = node.dataset.key, st = node._st || {}
-  let t = tempPose.get(key)
-  if (t && t.until < Date.now()) { tempPose.delete(key); t = null }
-  const name = st.away ? 'dormindo'
-    : t ? (t.name === 'palmas' ? (Math.floor(Date.now() / 220) % 2 ? 'palmas2' : 'palmas1') : t.name)
-    : st.typing ? 'celular' : st.hidden ? 'colo' : st.assistindo ? 'pipoca' : 'base'
-  const img = node.querySelector('.seat__avatar img')
-  const src = node._poses + name + '.webp'
-  if (img && img.getAttribute('src') !== src) img.setAttribute('src', src)
+  if(!node._mao || !person(key).boneco)return
+  let t=tempPose.get(key)
+  if(t && t.until<Date.now()){tempPose.delete(key);t=null}
+  const pose=st.away?'dormindo':t?.name==='palmas'?(Math.floor(Date.now()/220)%2?'palmas2':'palmas1'):'base'
+  const av=node.querySelector('.seat__avatar'),img=av.querySelector('img')
+  const src=node._poses?node._poses+pose+'.webp':person(key).boneco
+  if(img && img.getAttribute('src')!==src)img.setAttribute('src',src)
+  const item=node.classList.contains('online')?escolherObjeto(node._mao,st,st.roupa,t?.name):''
+  compor(av,src,item,node._mao)
 }
 
 /* ---------- Voz pelo lugar: quem senta à sua esquerda soa mais à esquerda ---------- */
@@ -4696,6 +4725,7 @@ function menuPerfil(ancora) {
   const item = (ic, txt, fn, cls) => { const b = el('button', { type: 'button', className: cls || '' }, icon(ic), el('span', { textContent: txt })); b.addEventListener('click', () => { m.remove(); fn() }); return b }
   const m = el('div', { className: 'perfil-menu', role: 'menu' },
     el('header', {}, pfpImg(me.key, 44, me.name), el('div', {}, el('b', { textContent: me.name }), el('small', { textContent: me.soJogar ? 'Só jogar · ' + canalNome(canal) : `🔊 ${canalNome(canal)}` }))),
+    item('pencil','Estúdio de bonecos',abrirAtelier),
     item('trophy', 'Conquistas e loja', clube.abrir),
     item('user', 'Minha conta', () => { abreAjustes(); mostraAjuste('conta') }),
     item('settings', 'Configurações', () => abreAjustes()),
@@ -5337,7 +5367,9 @@ function renderSetPrefs() {
   const box = $('#setPrefs')
   const ABAS = [
     ['Sala',()=>[
+      el('button',{className:'btn btn--ghost btn--block',type:'button',textContent:'Estúdio de bonecos',onclick:abrirAtelier}),
       el('p',{className:'cine-atalhos',textContent:'M microfone · D som · R reações · C chat · F tela cheia · T teatro · G palco · ? atalhos. Segure um retrato para sussurrar. Shift + roda na poltrona ajusta o volume.'}),
+      setToggle('Cenário da loja','Usar o fundo equipado na sala de espera',()=>prefs.cenario!==false,v=>{prefs.cenario=v;iluminar()}),
       setToggle('Sessão da madrugada','Luz baixa das 00h30 às 6h, no seu horário local',()=>prefs.noite!==false,v=>{prefs.noite=v;iluminar()}),
       setToggle('Receber cutucadas','Toque e aviso pessoal na sala',()=>prefs.cutucadas!==false,v=>prefs.cutucadas=v),
       setToggle('Avisar quando falo no mudo','O medidor do microfone identifica atividade localmente',()=>prefs.avisoMudo!==false,v=>prefs.avisoMudo=v),
