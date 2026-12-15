@@ -3751,3 +3751,14 @@ body.so-jogar #theater:is(:fullscreen,.palco):has(#empty:not([hidden],[inert])) 
  @keyframes medalha-raios {0%{opacity:0;scale:.35}22%{opacity:1;scale:1.25}100%{opacity:0;scale:1.6;rotate:70deg}}
 }
 @media(prefers-reduced-motion:reduce){.premio:is(.orbita,.prisma,.fim){animation:none}}
+
+.vitrine-grade.vitrine-vazia {grid-column:1/-1;grid-row:2;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:30px 12px 26px;background:radial-gradient(ellipse at top,#2b2344,transparent 72%),#161720;border-radius:16px}
+.vitrine:has(.vitrine-vazia) {grid-template-rows:auto auto}
+.vitrine-cartazes {display:flex;justify-content:center;padding:8px 0 17px}
+.vitrine-cartazes i {width:62px;height:78px;border:2px solid #ffffff55;border-radius:9px;box-shadow:0 5px 15px #0006;transform:rotate(-13deg)}
+.vitrine-cartazes i:nth-child(2) {margin:0 -13px;z-index:1;transform:translateY(-8px)}
+.vitrine-cartazes i:last-child {transform:rotate(13deg)}
+.vitrine-vazia h4 {font:750 19px/1.2 Inter,system-ui;margin:0;letter-spacing:-.03em}
+.clube .vitrine-vazia p {margin:0 0 10px;font-size:13px}
+.clube .vitrine-vazia button {background:#ffcf77;color:#261622;padding:11px 20px}
+.clube .vitrine-vazia button:hover {background:#ffe1a8}

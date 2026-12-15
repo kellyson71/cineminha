@@ -96,7 +96,14 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
       el('div',{className:'vitrine-topo'},t('h3',acervo?'Minha coleção':'Loja de pipocas'),filtros),
       grade,painel)
     if (!lista.length) {
-      grade.append(t('p','Nenhum item na coleção com esse filtro.'),btn('Explorar loja',()=>{aba='Loja';render()}))
+      const mensagem=categoria==='Moldura'?'Você ainda não tem molduras.':categoria==='Galeria'?'Você ainda não tem fundos.':'Sua coleção ainda está vazia.'
+      grade.classList.add('vitrine-vazia')
+      grade.append(
+        el('div',{className:'vitrine-cartazes',ariaHidden:'true'},
+          ...['azul','saturno','templo'].map(id=>el('i',{style:'background:'+fundo({id})}))),
+        t('h4',mensagem),
+        t('p','Troque pipocas por molduras e fundos animados na loja.'),
+        btn('Explorar loja',()=>{aba='Loja';selecionado=null;render()}))
       painel.hidden=true
       return layout
     }
@@ -220,7 +227,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
     fechar.ariaLabel='Fechar'
     janela.replaceChildren(
       el('header',{},el('nav',{},...tabs),t('strong','🍿 '+c.saldo),config,fechar),
-      teste?.painel(),
+      ...(teste ? [teste.painel()] : []),
       ...(opcoes?[sons()]:[]),
       ...(aba==='Conquistas'?salaTrofeus():[vitrine()]))
     const lateral=janela.querySelector('.clube-grupos')
