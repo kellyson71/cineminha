@@ -12,6 +12,10 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const port = +process.env.PORT || 8790
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
+  if (url.pathname === '/teste-conquistas') {
+    res.writeHead(200, {'content-type':'text/html; charset=utf-8','cache-control':'no-store'})
+    return res.end(await readFile(join(root,'tools/teste-conquistas.html')))
+  }
   if (url.pathname.startsWith('/api/')) {
     const name = url.pathname.slice(5).replace(/[^\w-]/g, '')
     try { return (await import(join(root, 'api', name + '.js'))).default(req, res) }
@@ -31,4 +35,4 @@ http.createServer(async (req, res) => {
     }
     res.statusCode = 404; res.end('404')
   }
-}).listen(port, () => console.log(`http://localhost:${port}`))
+}).listen(port, process.env.DEV_HOST, () => console.log(`http://localhost:${port}`))

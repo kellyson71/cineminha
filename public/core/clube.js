@@ -3,7 +3,7 @@ import { avisos, trilhas } from './avisos.js'
 import { RARIDADES, carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
 import { JOGOS } from './jogos.js'
 
-export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
+export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
   let c = carteira(), chave, fila = Promise.resolve(), janela, aba = 'Conquistas', filtro = '', sincronizado = false
   const t = (tag, textContent) => el(tag, { textContent })
   const btn = (textContent, onclick, disabled = false) => el('button', { type:'button', textContent, onclick, disabled })
@@ -95,7 +95,8 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
         el('small',{},rotulo, t('em',RARIDADES[tr.raridade])),
         t('b',oculto?'Conquista secreta':tr.nome.replace(': '+rotulo,'')),
         t('span',oculto?'Jogue para revelar essa conquista.':tr.desc),
-        el('footer',{},t('small',estado),data||oculto?'':el('progress',{max:tr.meta,value:n,ariaLabel:tr.nome}),t('strong','+'+tr.premio+' XP'))))
+        el('footer',{},t('small',estado),data||oculto?'':el('progress',{max:tr.meta,value:n,ariaLabel:tr.nome}),t('strong','+'+tr.premio+' XP')),
+        teste?.controle(tr,!!data)))
   }
   const grupos = [
     ['','Todas',18],['cinema','Filmes e séries',13],['geral','Clube e amigos',12],
@@ -171,6 +172,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
     fechar.ariaLabel='Fechar'
     janela.replaceChildren(
       el('header',{},el('nav',{},...tabs),t('strong','🍿 '+c.saldo),config,fechar),
+      teste?.painel(),
       ...(opcoes?[sons()]:[]),
       ...(aba==='Conquistas'?salaTrofeus():[
         t('p',sincronizado?'Ganhe 5 pipocas por partida e mais 5 por vitória. Cada conquista rende o mesmo valor em XP e pipocas.':'Aguardando conexão com a conta…'),
