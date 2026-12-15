@@ -194,6 +194,7 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
             <button type="button" class="btn btn--ghost btn--block" id="admSala"><svg data-icon="armchair"></svg>Arrumar a sala</button>
             <button type="button" class="btn btn--ghost btn--block" id="admInvite"><svg data-icon="ticket"></svg>Criar convite</button>
             <button type="button" class="btn btn--ghost btn--block" id="admFim"><svg data-icon="clapperboard"></svg>Finalizar sessão</button>
+            <button type="button" class="btn btn--ghost btn--block" id="admCotas"><svg data-icon="activity"></svg>Consumo da turma</button>
             <button type="button" class="btn btn--ghost btn--block" id="admDiag"><svg data-icon="activity"></svg>Diagnóstico da conexão</button>
             <button type="button" class="btn btn--ghost btn--block" id="admClear"><svg data-icon="trash-2"></svg>Limpar o chat de todos</button>
             
@@ -358,6 +359,7 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
   </aside>
 </main>
 
+<button type="button" id="avisoCotas" role="status" hidden></button>
 <script type="module" src="app.js"></script>
 <script type="module" src="live-janela.js"></script>
 <script type="module" src="tema-sala.js"></script>

@@ -1,3 +1,5 @@
+import { cotas } from './core/rede.js'
+import { painelCotas } from './core/painel-cotas.js'
 import { conversa } from './core/conversa.js'
 import { previaVoz } from './core/previa-voz.js'
 import { perfisVideo, tetoVideo, nivelIndividual, metricas, detectarFala, capturarArquivo } from './core/call.js'
@@ -391,7 +393,11 @@ $('#gateForm').addEventListener('submit', async e => {
     const r = await api('convite', { method: 'POST', body: { op: 'ocupar', s: slug, key, pw } })
     if (r?.ocupado) return gateErr(`${name} já entrou por este convite. Se é você em outro aparelho, peça um link pessoal.`)
   }
-  if (!await login(pw, key, name)) return gateErr('Não foi possível entrar. Tente novamente.')
+  if (!await login(pw, key, name)) {
+    if(cotas().redis<100 || !crypto.subtle || invite)return gateErr('Não foi possível entrar. Tente novamente.')
+    conta=null
+    return enter(pw,guestKey(name),name)
+  }
   enter(pw, key, name)
 })
 async function enter(pw, key, name) {
@@ -433,6 +439,7 @@ async function enter(pw, key, name) {
   clube.iniciar()
   aplicaModo()
   start(pw)
+  avisoCotas()
   if (!me.soJogar) micOn(!ESTADO, ESTADO?.muted)
   if (ESTADO?.deaf) setDeaf(true, true)
   if (ESTADO?.rascunho) $('#chatInput').value = ESTADO.rascunho
@@ -844,12 +851,13 @@ function rotaMidia(id,tipo,viaServidor){
   else room?.addStream(s,{target:id,metadata:{screen:1}})
 }
 async function iniciarNuvem(ativa){
-  if(me.soJogar || !conta?.token || params.get('rede')==='direta')return
+  if(me.soJogar || !conta?.token || cotas().livekit>=100 || params.get('rede')==='direta')return
   const tentativa=++tentativaNuvem
   const resposta=await api('conta',{method:'POST',body:{op:'midia',canal,t:conta.token}})
+  if(resposta?.esgotado)toast('Cota do LiveKit atingida. Usando a conexão direta.',8000)
   if(!resposta?.acesso || room!==ativa || tentativa!==tentativaNuvem)return
   let atual
-  function direta(){
+  function direta(cota=false){
     if(!atual || atual!==nuvem || room!==ativa)return
     fecharNuvem()
     pessoasNaSala()
@@ -858,7 +866,7 @@ async function iniciarNuvem(ativa){
       rotaMidia(id,'voz',false);rotaMidia(id,'tela',false)
     }
     sendHello()
-    toast('LiveKit desconectou. Retomando a conexão direta.')
+    if(!cota)toast('LiveKit desconectou. Retomando a conexão direta.')
   }
   try {
     const {conectarNuvem}=await import('./core/nuvem.js')
@@ -867,7 +875,8 @@ async function iniciarNuvem(ativa){
       presencaLK=lista
       pessoasNaSala()
     })
-    if(room!==ativa || tentativa!==tentativaNuvem){atual.fechar();return}
+    if(room!==ativa || tentativa!==tentativaNuvem || cotas().livekit>=100 || cotas().redis>=100){atual.fechar();return}
+    atual.direta=direta
     nuvem=atual
     presencaLK=nuvem.pessoas(); pessoasNaSala()
     $('#perfilKrisp').disabled=!resposta.krisp
@@ -1103,7 +1112,7 @@ try { const por = sessionStorage.getItem('cine.reconectado'); if (por) { session
 
 let beats = 0
 async function heartbeat() {
-  if (!room || !me.key || !roomPw) return
+  if (!room || !me.key || !roomPw || cotas().redis>=100) return
   const ativa = room
   // A barra lateral tem seu próprio intervalo para consultar outros canais.
   if (++beats % 2 === 0 && $('#canalPop').hidden && !document.body.classList.contains('com-lateral') && !document.hidden) loadCanais()
@@ -1115,9 +1124,9 @@ async function heartbeat() {
   const proj = myShare ? { t: myShare.titulo || '', k: myShare.kind, ...(md ? { m: { ti: md.titulo, pl: md.plat, s: md.s, e: md.e, ep: md.epNome, n: md.nota, en: md.epNota, p: md.poster, i: md.imdb, tp: md.tipo, a: md.ano } } : {}) } : null
   // em que mesa estou jogando (para o diário saber quanto tempo a call ficou em cada jogo); jogo sem lista de jogadores vale pela mesa em foco
   const jogando = ativos().filter(id => jogos[id]?.jogadores ? joga(id) : id === foco)
-  const r = await api('sala', { method: 'POST', body: { op: 'aqui', r: roomId, pw: roomPw, key: me.key, name: me.name, nuvem:!!nuvem?.online, slug, filme: invite?.filme || CFG.subtitulo || '', est, ev, proj, jogos: jogando, registra: !/^teste/i.test(canal || '') } })
+  const r = await api('sala', { method: 'POST', body: { op: 'aqui', r: roomId, pw: roomPw, key: me.key, name: me.name, nuvem:!!nuvem?.online, medicao:nuvem?.medicao(), slug, filme: invite?.filme || CFG.subtitulo || '', est, ev, proj, jogos: jogando, registra: !/^teste/i.test(canal || '') } })
   if (ativa !== room) return
-  if (!Array.isArray(r?.pres)) { evBuf.unshift(...ev.slice(-20)); return }
+  if (!Array.isArray(r?.pres)) { evBuf.unshift(...ev.slice(-20)); evBuf.length=Math.min(evBuf.length,30); return }
   if (!r.pres.some(x => x.key !== me.key)) voltaFim() // ninguém mais na sala: não há o que esperar
   if (r.callIni) callIni = r.callIni
   desdeSrv.clear(); r.pres.forEach(x => desdeSrv.set(x.key, x.desde))
@@ -1141,7 +1150,7 @@ async function pollChat() {
 }
 addEventListener('pagehide', () => {
   if (room && me.key) guardaEstado() // se for F5, a volta restaura daqui
-  if (room && roomId && me.key) navigator.sendBeacon('/api/sala', new Blob([JSON.stringify({ op: 'saiu', r: roomId, key: me.key })], { type: 'application/json' }))
+  if (room && roomId && me.key) navigator.sendBeacon('/api/sala', new Blob([JSON.stringify({ op: 'saiu', r: roomId, key: me.key, medicao:nuvem?.medicao() })], { type: 'application/json' }))
 })
 async function pingLoop(id) {
   while (peers.has(id)) {
@@ -3579,6 +3588,7 @@ async function admLogin(pw, quiet) {
   if (me.key !== 'kellyson') return
   if (!await validTok(pw)) { if (!quiet) toast('Senha de admin errada'); return }
   admTok = pw; me.admin = true
+  avisoCotas()
   store.set('adm', pw)
   $('#admLogin').hidden = true; $('#admTools').hidden = false
   $('#bannerX').hidden = false
@@ -3588,6 +3598,26 @@ async function admLogin(pw, quiet) {
 }
 function admRestore() { const t = store.get('adm'); if (t) admLogin(t, true) }
 $('#admGo').addEventListener('click', () => admLogin($('#admPw').value))
+const abrirConsumo=painelCotas({el,api,token:()=>admTok,toast})
+$('#admCotas').onclick=()=>{closePops();abrirConsumo()}
+function avisoCotas(){
+  const {redis,livekit}=cotas()
+  if(livekit>=100 || redis>=100){
+    nuvem?.direta(true)
+    if(redis>=100){
+      presencaRedis=[];pessoasNaSala()
+      if(chatCh)abreChat('')
+    }
+  }
+  const aviso=$('#avisoCotas')
+  const critico=Math.max(redis,livekit)>=100
+  aviso.hidden=!critico && !(me.admin && Math.max(redis,livekit)>=80)
+  const nomes=[redis>=80?'Redis '+redis+'%':'',livekit>=80?'LiveKit '+livekit+'%':''].filter(Boolean)
+  aviso.textContent=redis>=100?'Limite do Redis · Modo direto, sem salvar na nuvem':livekit>=100?'Limite do LiveKit · Voz e tela em conexão direta':nomes.join(' · ')+' ou mais · Ver consumo'
+  aviso.onclick=()=>me.admin?abrirConsumo():toast('A sala continua pela conexão direta entre participantes.',5000)
+  $('#admCotas').classList.toggle('alerta',Math.max(redis,livekit)>=80)
+}
+addEventListener('cine-cotas',avisoCotas)
 $('#admDiag').addEventListener('click', () => { closePops(); abrirDiag() })
 $('#admPw').addEventListener('keydown', e => { if (e.key === 'Enter') admLogin($('#admPw').value) })
 const idsOf = key => [...peers].filter(([, p]) => p.key === key).map(([id]) => id)
@@ -4134,6 +4164,7 @@ function chatChegou(m) {
   renderLateral()
 }
 async function abreChat(ch, grande) {
+  if(ch && cotas().redis>=100)return toast('Sem Redis, use a conversa da sala.')
   if (grande) chatGrande(true)
   if (ch === chatCh && messages.length) { if(!chatVisible())setChat(true); renderLateral(); fechaLateral(); return }
   if (ch && !textoR.has(ch)) textoR.set(ch, 'x' + (await sha('texto:' + roomPw + ':' + ch)).slice(0, 40))

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { redis, json, readBody, medir } from './_redis.js'
+import { redis, json, readBody, medir, informarMidia } from './_redis.js'
 import cfg from '../public/config.js'
 
 // Arrumação da sala (fileiras e poltronas reservadas), por sala. Só o admin muda.
@@ -57,6 +57,11 @@ async function handler(req, res) {
       // Presença pelo servidor: funciona mesmo quando a conexão direta (P2P) não fecha
       const b = await readBody(req)
       const now = Date.now()
+      if (b.op === 'saiu' || b.op==='aqui' || b.op==='consumo-final') informarMidia(b.medicao)
+      if(b.op==='consumo-final'){
+        if(!b.medicao)return json(res,400,{error:'medição'})
+        return json(res,200,{ok:true})
+      }
       if (b.op === 'saiu') {
         if (okRoom(b.r) && typeof b.key === 'string') await redis('HDEL', `pres:${b.r}`, b.key.slice(0, 40))
         return json(res, 200, { ok: true })

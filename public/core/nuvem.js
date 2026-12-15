@@ -6,6 +6,34 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=(
   const fontes=Track.Source
   const recebidos=new Map()
   const publicados=new Map()
+  const faixas=new Set(), mapa=new WeakMap()
+  let bytes=0, segundos=0, ultimo=performance.now(), mes=new Date().getUTCMonth()
+  function tempo(){
+    const agora=performance.now()
+    if(mes!==new Date().getUTCMonth()){
+      mes=new Date().getUTCMonth();bytes=0;segundos=0
+    } else if(online)segundos+=(agora-ultimo)/1000
+    ultimo=agora
+  }
+  async function ler(track){
+    try{
+      const stats=await track.getRTCStatsReport()
+      if(!stats)return
+      let anteriores=mapa.get(track)
+      if(!anteriores){anteriores=new Map();mapa.set(track,anteriores)}
+      for(const r of stats.values()){
+        if(r.type!=='inbound-rtp' || !Number.isFinite(r.bytesReceived))continue
+        const soma=r.bytesReceived+(r.headerBytesReceived||0)
+        const antes=anteriores.get(r.id)||0
+        if(soma>antes){bytes+=soma-antes;anteriores.set(r.id,soma)}
+      }
+    }catch{}
+  }
+  function medicao(){
+    tempo()
+    const {id,inicio,assinatura}=acesso
+    return {id,inicio,assinatura,bytes,segundos:Math.floor(segundos)}
+  }
   let fechada=false
   function atualizar(id){
     const dados=recebidos.get(id)
@@ -16,11 +44,13 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=(
     aoReceber(id,voz,video,som)
   }
   sala.on(RoomEvent.TrackSubscribed,(track,pub,p)=>{
+    faixas.add(track)
     if(!recebidos.has(p.identity))recebidos.set(p.identity,new Map())
     recebidos.get(p.identity).set(pub.source,track.mediaStreamTrack)
     atualizar(p.identity)
   })
   sala.on(RoomEvent.TrackUnsubscribed,(track,pub,p)=>{
+    faixas.delete(track);ler(track)
     const m=recebidos.get(p.identity)
     if(m?.get(pub.source)!==track.mediaStreamTrack)return
     m.delete(pub.source)
@@ -42,11 +72,13 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=(
   const mudou=()=>{if(!fechada)presenca(pessoas())}
   sala.on(RoomEvent.ParticipantConnected,mudou)
   sala.on(RoomEvent.ParticipantDisconnected,mudou)
-  sala.on(RoomEvent.Reconnecting,()=>{online=false;mudou()})
-  sala.on(RoomEvent.Reconnected,()=>{online=true;mudou()})
+  sala.on(RoomEvent.Reconnecting,()=>{tempo();online=false;mudou()})
+  sala.on(RoomEvent.Reconnected,()=>{tempo();online=true;mudou()})
   sala.on(RoomEvent.Disconnected,()=>{if(!fechada)aoCair()})
   try { await sala.connect(acesso.url,acesso.jwt) }
   catch(e){fechada=true;await sala.disconnect();throw e}
+  ultimo=performance.now()
+  const timer=setInterval(()=>{tempo();for(const track of faixas)ler(track)},5000)
   async function limpar(item){
     item.copia.enabled=false
     try {await sala.localParticipant.unpublishTrack(item.local,true)}catch{}
@@ -84,7 +116,7 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=(
     }
   }
   return {
-    id:acesso.id,atualizar,pessoas,get online(){return online},
+    id:acesso.id,atualizar,pessoas,medicao,get online(){return online},
     voz(mic,krisp){
       publicar('voz',mic?.stream.getAudioTracks()[0],{source:fontes.Microphone,dtx:true,red:true},krisp,mic?.ctx)
     },
@@ -98,6 +130,9 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=(
       publicar('som',stream?.getAudioTracks()[0],{source:fontes.ScreenShareAudio,dtx:false,forceStereo:true})
     },
     fechar(){
+      if(fechada)return
+      clearInterval(timer)
+      if(acesso.assinatura)navigator.sendBeacon?.('/api/sala',new Blob([JSON.stringify({op:'consumo-final',medicao:medicao()})],{type:'application/json'}))
       fechada=true
       for(const chave of publicados.keys())tirar(chave)
       recebidos.clear()

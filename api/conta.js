@@ -1,3 +1,4 @@
+import {lerCotas,ajustar,recibo,limites} from './_cotas.js'
 import { entradaLiveKit } from './_livekit.js'
 import { carteira, atualizar } from '../public/core/pipocas.js'
 import { createHash, randomBytes } from 'node:crypto'
@@ -55,6 +56,19 @@ async function handler(req, res) {
     }
     if (req.method !== 'POST') return json(res, 405, { error: 'método' })
     const b = await readBody(req, 180_000)
+    if (b.op==='cotas'){
+      if(typeof b.tok!=='string' || createHash('sha256').update('admin:'+b.tok).digest('hex')!==cfg.adminHash)
+        return json(res,403,{error:'admin'})
+      if(b.base && !await ajustar(redis,b.base))return json(res,400,{error:'base'})
+      const painel=await lerCotas(redis)
+      const info=await redis('INFO').catch(()=>null)
+      if(info){
+        const usado=Number(info.match(/^total_data_size:(\d+)/m)?.[1])
+        const limite=Number(info.match(/^max_data_size:(\d+)/m)?.[1])
+        if(Number.isFinite(usado)&&limite>0)painel.espaco={usado,limite}
+      }
+      return json(res,200,painel)
+    }
     if (b.op === 'login') {
       if (!okRoomPw(b.pw) || !okKey(b.key)) return json(res, 400, { error: 'login' })
       const nome = fixa(b.key)?.nome || String(b.nome || b.key.slice(2)).slice(0, 24)
@@ -80,7 +94,15 @@ async function handler(req, res) {
     if (!c) return json(res, 403, { error: 'conta' })
     if (b.op === 'midia') {
       if (b.canal && !await redis('HEXISTS','canais',b.canal)) return json(res,404,{error:'canal'})
-      return json(res,200,{acesso:entradaLiveKit(b.canal,process.env,c),krisp:process.env.LIVEKIT_KRISP==='1'})
+      const acesso=entradaLiveKit(b.canal,process.env,c)
+      if(acesso){
+        const {dados}=await lerCotas(redis)
+        if(dados.segundos.usado>=limites.segundos || dados.bytes.usado>=limites.bytes)
+          return json(res,200,{esgotado:true})
+        acesso.inicio=Date.now()
+        acesso.assinatura=recibo(acesso.id,acesso.inicio)
+      }
+      return json(res,200,{acesso,krisp:process.env.LIVEKIT_KRISP==='1'})
     }
     if (b.op === 'pipocas') {
       const chave = 'pipocas:' + c.key

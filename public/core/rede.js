@@ -14,17 +14,36 @@ export const roomIdDe = async (pw, canal) => (await sha('sala:' + pw + (canal ? 
 export const guestKey = name => 'g:' + name.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24)
 
 // API do site (caminho relativo: no app desktop o protocolo cine:// encaminha para o servidor)
-import { contabilizar } from './consumo.js'
+import { contabilizar,mes } from './consumo.js'
+let periodo=mes(), redis=0, livekit=0
+export function cotas(){
+  if(periodo!==mes()){periodo=mes();redis=livekit=0}
+  return {redis,livekit}
+}
+function lerAvisos(r){
+  const h=r.headers.get('X-Cine-Cotas')
+  if(!h || !/^([0-9]+),([0-9]+)$/.test(h))return
+  const [a,b]=h.split(',').map(Number)
+  cotas()
+  if(a===redis && b===livekit)return
+  redis=a;livekit=b
+  globalThis.dispatchEvent?.(new CustomEvent('cine-cotas',{detail:cotas()}))
+}
 export async function api(path, { method = 'GET', body } = {}) {
   try {
+    if(cotas().redis>=100 && !['cotas','login','sair','turn'].includes(body?.op)){
+      if(body?.op==='canais')return {canais:[{id:'',nome:'Principal',pres:[]}],agora:Date.now()}
+      return null
+    }
     const r = await fetch('api/' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+    lerAvisos(r)
     contabilizar(path,body,r)
     return r.ok ? await r.json() : null
   } catch { return null }
 }
 // como api(), mas diz o status: para distinguir "token inválido" (404) de "servidor fora do ar agora"
 export async function apiStatus(path) {
-  try { const r = await fetch('api/' + path, { credentials: 'same-origin' }); contabilizar(path,null,r); return { status: r.status, data: r.ok ? await r.json() : null } } catch { return { status: 0, data: null } }
+  try { const r = await fetch('api/' + path, { credentials: 'same-origin' }); lerAvisos(r); contabilizar(path,null,r); return { status: r.status, data: r.ok ? await r.json() : null } } catch { return { status: 0, data: null } }
 }
 
 // credencial da ponte (TURN): busca cedo, guarda 20 h (vale 24 h)

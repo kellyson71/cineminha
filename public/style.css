@@ -3856,3 +3856,37 @@ body:not(.so-jogar) .empty__acao small {color:#e9dedd;font-size:12px;opacity:.85
 .conversa-recentes {margin:6px 12px;color:#ffd297;cursor:pointer}
 .chat-falhou {color:#ffac9b;font-size:12px}
 .clube .clube-dados section {display:block}
+
+/* Consumo da turma */
+dialog.cotas {width:min(780px,95vw);max-height:91dvh;padding:0;margin:auto;background:#10121a;color:#f5f5f8;border:1px solid #303545;border-radius:20px;overflow:auto;box-shadow:0 28px 120px #000b}
+.cotas::backdrop {background:#05060bd9;backdrop-filter:blur(8px)}
+.cotas header,.cota-linha>div,.cota-topo {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cotas header {background:#181c28;padding:20px 24px;border-bottom:1px solid #ffffff12;flex-wrap:wrap}
+.cotas header div {margin-right:auto}
+.cotas header small {color:#ffce88;font-size:10px;font-weight:800;letter-spacing:.14em}
+.cotas h2,.cotas h3 {margin:4px 0;letter-spacing:-.04em}
+.cotas button,.cotas input {color:inherit;background:#292f40;border:1px solid #ffffff12;padding:10px 13px;border-radius:10px;font:inherit;font-size:13px}
+.cotas button,.cotas summary {cursor:pointer;font-weight:650}
+.cotas button:hover {background:#393e52}
+.cotas>p,.cotas-miolo {margin:15px clamp(12px,3vw,24px)}
+.cotas p,.cotas label,.cotas summary {font-size:13px;line-height:1.55;color:#b8bfd3}
+.cotas>p {color:#ffce88}
+.cotas-grade,.cotas form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}
+.cotas-grade section {background:#191e2c;padding:18px;border-radius:14px;border:1px solid #ffffff10;--barra:#55ddaf}
+.cotas-grade section+section {--barra:#9d9aff}
+.cotas a,.cotas summary {color:#d5dfff}
+.cotas a {font-size:12px}
+.cota-linha {border-top:1px solid #ffffff12;margin-top:15px;padding-top:15px;font-size:14px;font-variant-numeric:tabular-nums}
+.cota-linha.medio {--barra:#ffc96f}
+.cota-linha.alto {--barra:#ff858e}
+.cota-linha b {color:var(--barra)}
+.cota-linha p {margin:6px 0;color:#e1e4ed}
+.cota-linha small,.cota-linha span {display:block;margin-top:6px;color:#b8bfd3;font-size:12px}
+.cota-linha small {color:#9daac4;font-size:11px}
+.cota-linha progress {width:100%;appearance:none;border:none;height:7px;border-radius:6px;overflow:hidden;background:#363e53;accent-color:var(--barra)}
+.cota-linha progress::-webkit-progress-bar {background:#363e53}
+.cota-linha progress::-webkit-progress-value {background:var(--barra)}
+.cotas input {display:block;width:100%;margin-top:5px;box-sizing:border-box}
+#avisoCotas {position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:5000;max-width:90vw;border-radius:14px;color:#ffdfac;background:#372417;border:1px solid #ffb45880;box-shadow:0 10px 30px #0006;padding:10px 16px;font-size:13px;cursor:pointer}
+#admCotas.alerta {color:#ffcb73}
+@media(max-width:620px){.cotas-grade,.cotas form {grid-template-columns:1fr}.cotas header {padding:12px}.cotas header div {width:100%}}
