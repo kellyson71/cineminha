@@ -58,7 +58,7 @@ export function criaImpostor(ctx) {
   function abrir(chamados) {
     const op = ls.get('im.op') || {}
     G = { id: novoId(), host: me.key, hostNome: me.name, fase: 'convite',
-      op: { todos: op.todos === true, modo: MODOS[op.modo] ? op.modo : 'categoria', imps: [1, 2, 3].includes(op.imps) ? op.imps : 0, cats: (op.cats || []).filter(c => CATEGORIAS[c]), extras: Array.isArray(op.extras) ? op.extras : [] },
+      op: { anon: !!op.anon, chance: op.chance ?? 0, todos: op.todos === true, modo: MODOS[op.modo] ? op.modo : 'categoria', imps: [1, 2, 3].includes(op.imps) ? op.imps : 0, cats: (op.cats || []).filter(c => CATEGORIAS[c]), extras: Array.isArray(op.extras) ? op.extras : [] },
       conv: Object.fromEntries(ctx.presentes().map(k => [k, k === me.key || chamados?.includes(k) ? 'sim' : '?'])),
       js: [], r: null, rodada: 0, usadas: [], ev: [], evN: 0, seq: 0, t: Date.now() }
     sysMsg(`${me.name} abriu uma mesa de Impostor`)
@@ -102,9 +102,15 @@ export function criaImpostor(ctx) {
   }
   function novaRodada() {
     if (G.js.length < MIN_JOG) return toast(`Precisa de pelo menos ${MIN_JOG} pessoas.`)
-    const w = sorteiaPalavra(), ks = G.js.map(j => j.key)
+    const plano = G.plano || {}, ks = G.js.map(j => j.key)
+    G.plano = {}
+    const w = plano.palavra ? { p: plano.palavra, cat: 'Da sala', falsa: outraDoTema('Da sala', plano.palavra) } : sorteiaPalavra()
+    const escolhido = ks.includes(plano.alvo)
+    const sem = plano.alvo === 'nenhum' || (!escolhido && rnd(100) < G.op.chance)
+    const ordem = embaralha(ks.filter(k => k !== plano.alvo))
+    if (escolhido) ordem.unshift(plano.alvo)
     G.rodada++
-    G.r = { palavra: w.p, cat: w.cat, falsa: w.falsa, modo: G.op.modo, imps: embaralha(ks.slice()).slice(0, qtdImps(ks.length)), pegos: [],
+    G.r = { palavra: w.p, cat: w.cat, falsa: w.falsa, modo: G.op.modo, imps: sem ? [] : ordem.slice(0, qtdImps(ks.length)), pegos: [],
       vistos: {}, perg: null, nPerg: 0, pedidos: {}, votos: {}, votacao: 0, ultVoto: null, chute: null, res: null, ganhos: {}, votosFim: null }
     G.fase = 'espia'
     ev({ t: 'inicio', rodada: G.rodada })
@@ -135,8 +141,42 @@ export function criaImpostor(ctx) {
     ev({ t: 'perg', ...r.perg })
     difunde()
   }
+  // A fila e a autoria ficam na mesa do anfitrião. A vista recebe só a pergunta atual.
+  function caixa() {
+    G.r.caixa = { fila: [], etapa: 'pergunta', textos: {}, abertas: [], historico: [] }
+    G.r.nPerg = 0
+    difunde()
+  }
+  function avancaCaixa() {
+    const r = G.r, c = r.caixa
+    if (c.etapa === 'pergunta') {
+      c.fila = embaralha(Object.values(c.textos))
+      if (!c.fila.length) return abreVotacao()
+    } else if (c.etapa === 'resposta') {
+      c.abertas = embaralha(Object.values(c.textos))
+      c.textos = {}
+      c.etapa = 'leitura'
+      c.historico.push({ pergunta: c.fila[r.nPerg - 1], respostas: c.abertas })
+      return difunde()
+    }
+    if (r.nPerg >= c.fila.length) return abreVotacao()
+    r.nPerg++
+    c.textos = {}; c.abertas = []; c.etapa = 'resposta'
+    difunde()
+  }
+  function bilhete(key, d) {
+    const r = G.r, c = r?.caixa
+    if (!c || G.fase !== 'perguntas' || G.rodada !== d.rodada || r.nPerg !== d.turno || c.etapa !== d.etapa) return
+    if (d.op === 'avancaCaixa') return key === G.host && avancaCaixa()
+    const texto = String(d.txt || '').trim().replace(/\s+/g, ' ').slice(0, 140)
+    if (c.etapa === 'leitura' || !ativos().includes(key) || c.textos[key] || !texto) return
+    c.textos[key] = texto
+    if (ativos().every(k => c.textos[k])) return avancaCaixa()
+    difunde()
+  }
   function comecaPerguntas() {
     G.fase = 'perguntas'
+    if (G.op.anon) return caixa()
     const a = ativos(), de = sorteio(a)
     G.r.perg = pergunta(de, a)
     G.r.nPerg = 1
@@ -170,13 +210,13 @@ export function criaImpostor(ctx) {
   }
   function abreVotacao() {
     if (G.fase !== 'perguntas') return
-    G.fase = 'votacao'; G.r.votos = {}; G.r.pedidos = {}; G.r.votacao++
+    G.r.prazo = null; G.fase = 'votacao'; G.r.votos = {}; G.r.pedidos = {}; G.r.votacao++
     ev({ t: 'votacao' })
     difunde()
   }
   function vota(key, alvo) {
     if (G.fase !== 'votacao' || !ativos().includes(key)) return
-    if (alvo !== 'pular' && (!ativos().includes(alvo) || alvo === key)) return
+    if (alvo !== 'pular' && alvo !== 'nenhum' && (!ativos().includes(alvo) || alvo === key)) return
     G.r.votos[key] = alvo
     ev({ t: 'votou', key })
     const pres = presentes()
@@ -192,7 +232,15 @@ export function criaImpostor(ctx) {
     const acusado = max && topo.length === 1 && max > pular ? topo[0] : null
     G.r.ultVoto = { cont, pular, acusado, votos: { ...G.r.votos } }
     G.r.votos = {}
-    if (!acusado) { G.fase = 'perguntas'; ev({ t: 'apurou', acusado: null }); return difunde() }
+    if (!acusado) {
+      G.fase = 'perguntas'
+      ev({ t: 'apurou', acusado: null })
+      const c = G.r.caixa
+      if (c && c.etapa !== 'leitura' && ativos().every(k => c.textos[k])) return avancaCaixa()
+      return difunde()
+    }
+    if (acusado === 'nenhum') return fimRodada(G.r.imps.length ? 'imp' : 'limpa')
+    if (!G.r.imps.length) return fimRodada('injustica', acusado)
     if (!G.r.imps.includes(acusado)) return fimRodada('imp', acusado)
     G.r.pegos.push(acusado)
     G.r.chute = { key: acusado, txt: '', certo: false }
@@ -215,6 +263,7 @@ export function criaImpostor(ctx) {
     if (!soltos().length) return fimRodada('grupo')
     G.fase = 'perguntas'
     const a = ativos(), p = G.r.perg
+    if (G.op.anon) return caixa()
     if (G.op.todos) {
       G.r.perg = pergunta(a[(a.indexOf(p?.de) + 1) % a.length], a)
       G.r.nPerg++
@@ -224,7 +273,7 @@ export function criaImpostor(ctx) {
   }
   function fimRodada(res, quem) {
     const r = G.r, g = {}
-    if (res === 'grupo') for (const j of G.js) if (!r.imps.includes(j.key)) g[j.key] = PTS.inocente
+    if (res === 'grupo' || res === 'limpa') for (const j of G.js) if (!r.imps.includes(j.key)) g[j.key] = PTS.inocente
     if (res === 'imp') for (const k of r.imps) if (jog(k)) g[k] = PTS.impostor
     if (res === 'roubou') { for (const k of r.imps) if (jog(k) && !r.pegos.includes(k)) g[k] = PTS.impostor; g[quem] = PTS.roubo }
     for (const [k, p] of Object.entries(g)) { const j = jog(k); if (j) j.pontos += p }
@@ -254,6 +303,10 @@ export function criaImpostor(ctx) {
     if (G.fase === 'chute' && r.chute?.key === key) return segueOuFecha()
     if (r.imps.includes(key) && !r.pegos.includes(key) && !soltos().length) return fimRodada('fugiu', key)
     if (G.fase === 'espia') { const pres = presentes(); if (G.js.every(x => r.vistos[x.key] || !pres.has(x.key))) return comecaPerguntas(); return difunde() }
+    if (r.caixa && G.fase === 'perguntas' && r.caixa.etapa !== 'leitura') {
+      delete r.caixa.textos[key]
+      if (ativos().every(k => r.caixa.textos[k])) return avancaCaixa()
+    }
     const a = ativos(), p = r.perg
     if (p?.respostas) {
       p.respostas = p.respostas.filter(k => k !== key)
@@ -267,10 +320,30 @@ export function criaImpostor(ctx) {
     if (G.fase === 'votacao') { const pres = presentes(); if (a.filter(k => pres.has(k)).every(k => r.votos[k])) return apura() }
     difunde()
   }
+  function comando(d) {
+    const r = G.r
+    if (d.rodada !== G.rodada || (d.acao === 'revelar' && d.turno !== r?.nPerg)) return
+    const plano = G.plano ||= {}
+    if (d.acao === 'alvo' && (['', 'nenhum'].includes(d.valor) || G.conv[d.valor] === 'sim' || jog(d.valor))) plano.alvo = d.valor
+    else if (d.acao === 'palavra') plano.palavra = String(d.valor || '').trim().slice(0, 40)
+    else if (d.acao === 'pular' && r && G.fase !== 'resultado') return fimRodada('pulada')
+    else if (G.fase !== 'perguntas') return
+    else if (d.acao === 'tempo' && [0,30,60,120].includes(d.valor)) r.prazo = d.valor ? Date.now() + 1000 * d.valor : null
+    else if (d.acao === 'evento') r.evento = sorteio(['Responda com uma palavra só', 'Dê uma pista sem usar a letra A', 'Responda como se fosse uma criança', 'Descreva o oposto da sua resposta'].filter(x => x !== r.evento))
+    else if (d.acao === 'normal') r.evento = ''
+    else if (d.acao === 'revelar' && r.caixa?.etapa === 'resposta') return avancaCaixa()
+    else return
+    difunde()
+  }
   function hostRecebe(d, key) {
     if (!G || !key || d.id !== G.id) return
     const host = key === G.host
     switch (d.op) {
+      case 'admin':
+        if (key !== ADMIN) return
+        if (host) { if (me.admin && key === me.key) comando(d); return }
+        return ctx.validarAdmin?.(d).then(ok => { if (ok && G?.id === d.id && G.host === me.key) comando(d) })
+      case 'bilhete': case 'avancaCaixa': bilhete(key, d); break
       case 'resp': if (G.fase === 'convite') { G.conv[key] = d.sim ? 'sim' : 'nao'; difunde() } break
       case 'sai': if (!host) remove(key); break
       case 'viu': viu(key); break
@@ -299,16 +372,20 @@ export function criaImpostor(ctx) {
     const aberto = fim || (r && !souJ)
     return {
       id: G.id, seq: G.seq, host: G.host, hostNome: G.hostNome, fase: f, conv: G.conv, rodada: G.rodada,
-      op: { todos: !!G.op.todos, modo: G.op.modo, imps: G.op.imps, cats: G.op.cats, nExtras: G.op.extras.length },
+      op: { anon: !!G.op.anon, chance: G.op.chance || 0, todos: !!G.op.todos, modo: G.op.modo, imps: G.op.imps, cats: G.op.cats, nExtras: G.op.extras.length },
       js: G.js.map(j => ({ key: j.key, nome: j.nome, pontos: j.pontos })),
-      minha, nImps: r?.imps.length || 0,
+      minha, nImps: r && !fim ? qtdImps(G.js.length) : r?.imps.length || 0,
       // a trapaça do admin vai só para ele, à parte (a tela só mostra se ele clicar no logo)
-      espia: k === ADMIN && r && !fim ? { palavra: r.palavra, cat: r.cat, falsa: r.modo === 'parecida' ? r.falsa : null, imps: r.imps } : null,
+      espia: k === ADMIN ? { plano: G.plano || {}, palavra: r?.palavra, cat: r?.cat, falsa: r?.modo === 'parecida' ? r.falsa : null, imps: r?.imps || [],
+        respostas: r?.caixa?.etapa === 'resposta' ? Object.values(r.caixa.textos) : [] } : null,
       r: r && {
+        prazo: r.prazo, evento: r.evento,
+        caixa: r.caixa && { etapa: r.caixa.etapa, total: r.caixa.fila.length, pergunta: r.caixa.fila[r.nPerg - 1],
+          enviou: !!r.caixa.textos[k], n: Object.keys(r.caixa.textos).length, abertas: r.caixa.abertas, historico: r.caixa.historico },
         modo: r.modo, pegos: r.pegos, vistos: Object.keys(r.vistos), perg: r.perg, nPerg: r.nPerg, pedidos: Object.keys(r.pedidos),
         votaram: Object.keys(r.votos), meuVoto: r.votos[k] || null, votacao: r.votacao, ultVoto: r.ultVoto, chute: r.chute,
         res: r.res, quem: r.quem, ganhos: r.ganhos,
-        palavra: aberto ? r.palavra : null, falsa: aberto && r.modo === 'parecida' ? r.falsa : null, cat: aberto ? r.cat : null,
+        palavra: aberto ? r.palavra : null, falsa: aberto && r.imps.length && r.modo === 'parecida' ? r.falsa : null, cat: aberto ? r.cat : null,
         imps: aberto ? r.imps : null,
       },
       ev: G.ev,
@@ -353,6 +430,7 @@ export function criaImpostor(ctx) {
     }
     assumeSePreciso()
     if (!G || G.host !== me.key) return
+    if (G.fase === 'perguntas' && G.r.prazo && Date.now() >= G.r.prazo) return abreVotacao()
     const pres = presentes(), agora = Date.now()
     const quem = G.fase === 'convite' ? Object.keys(G.conv).filter(k => k !== me.key) : G.js.map(j => j.key).filter(k => k !== me.key)
     for (const k of quem) { if (pres.has(k)) ausDesde.delete(k); else if (!ausDesde.has(k)) ausDesde.set(k, agora) }
@@ -375,7 +453,7 @@ export function criaImpostor(ctx) {
   }
   function got(d, deKey) {
     if (!d) return
-    if (d.op) { if (G && G.host === me.key) hostRecebe(d.op, deKey); return }
+    if (d.op) { if (G && G.host === me.key && (d.op.op !== 'admin' || deKey !== me.key)) hostRecebe(d.op, deKey); return }
     if (d.fim) { if (V?.id === d.fim) aplica(null); return }
     if (d.bk) { if (d.bk.host === deKey) backup = d.bk; return }
     if (d.v) {
@@ -391,6 +469,10 @@ export function criaImpostor(ctx) {
     if (!v || antes?.id !== v.id) estado = {}
     if (!v?.espia || antes?.id !== v.id || antes.rodada !== v.rodada) espiaAdmin = false
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
+    if (v?.rodada !== antes?.rodada) delete estado.palavra
+    if (v?.rodada !== antes?.rodada || v?.r?.nPerg !== antes?.r?.nPerg) delete estado.bilhete
+    if (v?.fase !== antes?.fase) { espiaAdmin = false; rascunho = '' }
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []
     if (v) ultEv = Math.max(ultEv, ...v.ev.map(e => e.n))
@@ -451,11 +533,37 @@ export function criaImpostor(ctx) {
   }
   function segredo() {
     if (!espiaAdmin || !souAdmin()) return ''
-    const painel = el('div', { className: 'prep-segredo' }, el('small', { textContent: 'Só você vê · Admin' }))
-    const { imps, palavra, falsa, cat } = V.espia
-    painel.append(el('b', { textContent: (imps.length > 1 ? 'Impostores · ' : 'Impostor · ') + imps.map(N).join(' e ') }),
-      el('span', { textContent: palavra + (cat ? ' · ' + cat : '') }))
-    if (falsa) painel.append(el('span', { textContent: 'Palavra falsa · ' + falsa }))
+    const { imps, palavra, falsa, cat, plano, respostas } = V.espia
+    const painel = el('div', { className: 'prep-segredo im-admin' },
+      el('div', { className: 'im-linha' }, el('small', { textContent: 'Admin · privado' }), botao('Fechar', espiar)))
+    async function agir(acao, valor = '') {
+      const d = { id: V.id, op: 'admin', rodada: V.rodada, turno: V.r?.nPerg, acao, valor }
+      if (!souHost()) {
+        d.prova = await ctx.provarAdmin(d)
+        if (!d.prova || d.id !== V?.id) return toast('Não foi possível validar o admin.')
+      }
+      manda(d)
+    }
+    if (palavra) painel.append(el('b', { textContent: imps.length ? 'Impostor · ' + imps.map(N).join(' e ') : 'Sem impostor' }),
+      el('span', { textContent: palavra + ' · ' + cat + (falsa && imps.length ? ' / Falsa · ' + falsa : '') }))
+    painel.append(el('small', { textContent: 'Próxima rodada' }))
+    const alvos = V.js.length ? V.js.map(j => j.key) : Object.keys(V.conv).filter(k => V.conv[k] === 'sim')
+    const seletor = el('select', { ariaLabel: 'Próximo impostor' },
+      ...[['', 'Sorteio normal'], ['nenhum', 'Sem impostor'], ...alvos.map(k => [k, N(k)])].map(([value, textContent]) => el('option', { value, textContent })))
+    seletor.value = plano.alvo || ''
+    seletor.onchange = () => agir('alvo', seletor.value)
+    const inp = el('input', { className: 'im-personalizar', maxLength: 40, placeholder: 'Palavra secreta', value: estado.palavra ?? plano.palavra ?? '' })
+    inp.oninput = () => { estado.palavra = inp.value }
+    painel.append(seletor, el('div', { className: 'im-linha' }, inp, botao('Salvar', () => { delete estado.palavra; agir('palavra', inp.value) })))
+    if (plano.palavra) painel.append(el('small', { textContent: 'Agendada · ' + plano.palavra }))
+    if (V.fase === 'perguntas') {
+      painel.append(el('small', { textContent: 'Tempo até a votação' }),
+        el('div', { className: 'im-linha' }, ...[30,60,120,0].map(t => botao(t ? t + ' s' : 'Desligar', () => agir('tempo', t)))),
+        botao('Evento surpresa', () => agir('evento')))
+      if (V.r.evento) painel.append(botao('Encerrar evento', () => agir('normal')))
+      if (V.r.caixa?.etapa === 'resposta') painel.append(botao('Revelar respostas à sala', () => agir('revelar')), ...respostas.map(textContent => el('span', { textContent })))
+    }
+    if (V.r && V.fase !== 'resultado') painel.append(botao('Pular rodada', () => agir('pular'), 'im-btn--red'))
     return painel
   }
 
@@ -463,15 +571,18 @@ export function criaImpostor(ctx) {
     tela.classList.toggle('im--on', !!V)
     ctx.onAtivo?.(!!V)
     if (!V) { tela.replaceChildren(); return }
-    const ativo = document.activeElement?.matches?.('.im-chute__in, .prep textarea') ? document.activeElement : null
-    const qual = ativo?.matches('textarea') ? '.prep textarea' : '.im-chute__in'
+    const ativo = document.activeElement?.matches?.('.im-chute__in, .im-personalizar, .prep textarea') ? document.activeElement : null
+    const qual = ativo?.matches('.im-personalizar') ? '.im-personalizar' : ativo?.matches('textarea') ? '.prep textarea' : '.im-chute__in'
     const sel = ativo && [ativo.selectionStart, ativo.selectionEnd]
+    const lateral = tela.querySelector('.im-lista')?.scrollLeft
+    const historico = tela.querySelector('.im-historico')?.open
+    const posicoes = ['.im-admin','.im-lista','.im-palco'].map(sel => [sel, tela.querySelector(sel)?.scrollTop])
     const scroll = tela.querySelector('.prep-conteudo')?.scrollTop
     const aba = tela.querySelector('.prep nav [aria-pressed=true]')?.textContent
     const topo = el('header', { className: 'im-topo' },
       logo('im-logo'),
       V.rodada && V.fase !== 'convite' ? el('span', { className: 'im-chip', textContent: `Rodada ${V.rodada}` }) : '',
-      V.nImps > 1 && V.fase !== 'convite' ? el('span', { className: 'im-chip im-chip--red', textContent: `${V.nImps} impostores` }) : '',
+      V.nImps > 1 && V.fase !== 'convite' ? el('span', { className: 'im-chip im-chip--red', textContent: (V.fase === 'resultado' ? '' : 'Até ') + V.nImps + ' impostores' }) : '',
       el('span', { className: 'im-grow' }),
       souHost() ? botao(icon('x'), encerrar, 'im-btn--ic', 'Encerrar a mesa para todo mundo')
         : botao(icon('x'), () => { dispensado = V.id; aplica(null) }, 'im-btn--ic', 'Sair da mesa (só para você)'))
@@ -479,10 +590,15 @@ export function criaImpostor(ctx) {
     if (V.fase === 'convite') corpo = convite()
     else if (V.fase === 'resultado') corpo = resultado()
     else corpo = mesa()
+    // As animações contínuas usam o relógio da página, assim o redesenho não as reinicia.
+    tela.style.setProperty('--t', (-performance.now() / 1000).toFixed(2) + 's')
     tela.replaceChildren(el('i', { className: 'im-luz' }), topo, corpo, segredo())
     ctx.hydrate(tela)
     const conteudo = tela.querySelector('.prep-conteudo')
     if (conteudo && scroll && aba === estado.aba) conteudo.scrollTop = scroll
+    if (lateral && tela.querySelector('.im-lista')) tela.querySelector('.im-lista').scrollLeft = lateral
+    if (historico && tela.querySelector('.im-historico')) tela.querySelector('.im-historico').open = true
+    for (const [sel, y] of posicoes) if (y && tela.querySelector(sel)) tela.querySelector(sel).scrollTop = y
     const inp = tela.querySelector(qual)
     if (inp && ativo) { inp.focus(); try { inp.setSelectionRange(...sel) } catch {} }
   }
@@ -495,13 +611,15 @@ export function criaImpostor(ctx) {
     const env = (txt, cls = '') => el('span', { className: `im-mini-env ${cls}` }, el('i', { textContent: txt }))
     const tutorial = el('div', { className: 'im-tutorial' },
       quadro(1, [env('Pizza', 'a'), env('Pizza', 'b'), env('???', 'c imp')], 'Só os inocentes recebem a palavra'),
-      quadro(2, [el('span', { className: 'im-mini-rosto a' }), el('span', { className: 'im-mini-seta', innerHTML: SETA }), el('span', { className: 'im-mini-rosto b' }), el('span', { className: 'im-mini-balao', textContent: 'Tem queijo?' })], V.op.todos ? 'Um pergunta. Todos os outros respondem e marcam “Respondi”.' : 'Perguntem uns aos outros'),
+      quadro(2, [el('span', { className: 'im-mini-rosto a' }), el('span', { className: 'im-mini-seta', innerHTML: SETA }), el('span', { className: 'im-mini-rosto b' }), el('span', { className: 'im-mini-balao', textContent: 'Tem queijo?' })], V.op.anon ? 'Cada um escreve uma pergunta. A mesa sorteia a ordem e todos respondem por escrito.' : V.op.todos ? 'Um pergunta. Todos os outros respondem e marcam “Respondi”.' : 'Perguntem uns aos outros'),
       quadro(3, [el('span', { className: 'im-mini-ficha' }, el('span', { className: 'im-mini-rosto c' })), el('span', { className: 'im-mini-carimbo', textContent: 'Impostor' })], 'Votem. Se for pego, o impostor ainda pode acertar a palavra.'))
     const limite = Math.max(1, Math.floor((n - 1) / 2))
     const efetivo = Math.min(V.op.imps || (n >= 7 ? 2 : 1), limite)
     const opcoes = el('div', {},
-      escolhas(el, 'Quem responde?', [[false, 'Uma pessoa'], [true, 'Todos respondem']], V.op.todos,
-        host && (todos => { G.op.todos = todos; difunde() }), V.op.todos ? 'Um pergunta e os demais respondem. A vez gira pela mesa.' : 'Quem responde escolhe a próxima pessoa a interrogar.'),
+      escolhas(el, 'Interrogatório', [['dupla', 'Uma pessoa'], ['todos', 'Todos respondem'], ['anon', 'Anônimo']], V.op.anon ? 'anon' : V.op.todos ? 'todos' : 'dupla',
+        host && (m => { G.op.anon = m === 'anon'; G.op.todos = m === 'todos'; difunde() }), V.op.anon ? 'Todos escrevem uma pergunta. A ordem é sorteada e as respostas aparecem juntas, sem nomes.' : V.op.todos ? 'Um pergunta e os demais respondem. A vez gira pela mesa.' : 'Quem responde escolhe a próxima pessoa a interrogar.'),
+      escolhas(el, 'Chance de não haver impostor', [0, 10, 20, 30, 50, 100].map(n => [n, n + '%']), V.op.chance,
+        host && (n => { G.op.chance = n; difunde() }), 'Se ninguém estiver blefando, escolham “Sem impostor” na votação para ganhar.'),
       escolhas(el, 'O que o impostor recebe?', Object.entries(MODOS).map(([k, [t]]) => [k, t]), V.op.modo,
         host && (m => { G.op.modo = m; difunde() }), MODOS[V.op.modo][1] + '.'),
       escolhas(el, 'Impostores', [[0, 'Automático'], [1, '1'], [2, '2'], [3, '3']], V.op.imps,
@@ -563,6 +681,41 @@ export function criaImpostor(ctx) {
     if (extra.clica) f.addEventListener('click', () => { som('poe', 0, .7); extra.clica() })
     return f
   }
+  function painelAnonimo(ativo) {
+    const r = V.r, c = r.caixa, pergunta = c.etapa === 'pergunta', lendo = c.etapa === 'leitura'
+    const enviar = (op, txt) => manda({ op, txt, turno: r.nPerg, rodada: V.rodada, etapa: c.etapa })
+    const painel = el('div', { className: 'im-painel im-anon' },
+      el('h2', { textContent: pergunta ? 'Qual é a sua pergunta?' : c.pergunta }),
+      el('p', { className: 'im-painel__dica', textContent: lendo ? 'Respostas em ordem aleatória' : (pergunta ? 'A ordem será sorteada. ' : 'Todos respondem, inclusive quem perguntou. ') + c.n + ' de ' + (V.js.length - r.pegos.length) + ' enviaram' }))
+    if (lendo) painel.append(el('div', { className: 'im-bilhetes' }, ...c.abertas.map(textContent => el('span', { textContent }))))
+    else if (ativo && !c.enviou) {
+      const inp = el('input', { className: 'im-chute__in', placeholder: pergunta ? 'Escreva uma pergunta…' : 'Sua resposta anônima…', maxLength: 140, value: estado.bilhete || '', autocomplete: 'off' })
+      inp.oninput = () => { estado.bilhete = inp.value }
+      const form = el('form', { className: 'im-linha' }, inp, botao('Enviar', () => form.requestSubmit(), 'im-btn--forte'))
+      form.onsubmit = e => { e.preventDefault(); if (inp.value.trim()) enviar('bilhete', inp.value) }
+      painel.append(form)
+    } else if (c.enviou) painel.append(el('b', { textContent: 'Enviado ✓' }))
+    const ultima = lendo && r.nPerg === c.total
+    painel.append(el('div', { className: 'im-linha' },
+      souHost() && (lendo || c.n) ? botao(lendo ? ultima ? 'Abrir votação' : 'Próxima pergunta' : pergunta ? 'Sortear agora' : 'Revelar agora', () => enviar('avancaCaixa'), lendo ? 'im-btn--forte' : '') : '',
+      ativo ? botao((r.pedidos.includes(me.key) ? 'Cancelar pedido' : 'Pedir votação') + ' · ' + r.pedidos.length, () => manda({ op: 'pede' })) : '',
+      souHost() && !ultima ? botao('Votar agora', () => manda({ op: 'votar' })) : ''))
+    return painel
+  }
+  function tabuleiro(fichas, painel) {
+    const r = V.r
+    const titulo = { espia: 'Abra seu envelope', perguntas: r.caixa ? (r.nPerg ? 'Anônimo · ' + r.nPerg + ' de ' + r.caixa.total : 'Perguntas anônimas') : 'Interrogatório · ' + r.nPerg, votacao: 'Hora de votar', chute: 'Última chance' }[V.fase]
+    return el('div', { className: 'im-mesa' },
+      el('aside', { className: 'im-lista' }, el('h3', { textContent: 'Suspeitos · ' + fichas.length }), ...fichas),
+      el('section', { className: 'im-palco' },
+        el('div', { className: 'im-caso' }, el('strong', { textContent: titulo }),
+          r.prazo && V.fase === 'perguntas' ? el('b', { className: 'im-tempo', textContent: Math.max(0, Math.ceil((r.prazo - Date.now()) / 1000)) + ' s' }) : ''),
+        r.evento && V.fase === 'perguntas' ? el('b', { className: 'im-evento', textContent: 'Surpresa · ' + r.evento }) : '',
+        painel,
+        V.fase === 'votacao' && r.caixa?.historico.length ? el('details', { className: 'im-historico' }, el('summary', { textContent: 'Rever respostas' }),
+          ...r.caixa.historico.map(h => el('p', {}, el('b', { textContent: h.pergunta }), el('br'), h.respostas.join(' • ')))) : ''),
+      el('div', { className: 'im-arquivo' }, envelope()))
+  }
   function mesa() {
     const r = V.r, f = V.fase, eu = V.js.find(j => j.key === me.key)
     const ativo = eu && !r.pegos.includes(me.key)
@@ -572,13 +725,14 @@ export function criaImpostor(ctx) {
       const viuJa = r.vistos.includes(me.key)
       fichas = V.js.map(j => ficha(j, { selo: el('span', { className: 'im-selo' + (r.vistos.includes(j.key) ? ' ok' : ''), textContent: r.vistos.includes(j.key) ? 'leu' : 'lendo…' }) }))
       painel = el('div', { className: 'im-painel' + (novo(`esp:${V.id}:${V.rodada}`) ? ' entra' : '') },
-        el('p', { className: 'im-painel__t' }, el('b', { textContent: 'Envelopes na mesa.' }), ' Segure o seu para ler a palavra. Não deixe ninguém ver!'),
+        el('p', { className: 'im-painel__t', textContent: 'Segure o envelope para ler sua pista em segredo.' }),
         el('div', { className: 'im-linha' },
           eu ? botao(viuJa ? 'Pronto ✓' : 'Já li', () => manda({ op: 'viu' }), viuJa ? 'im-btn--leve' : 'im-btn--forte', '') : '',
           el('span', { className: 'im-espera', textContent: `${r.vistos.length} de ${V.js.length} leram` }),
           souHost() ? botao('Começar assim', () => manda({ op: 'pulaEspia' }), 'im-btn--leve') : ''))
       if (eu && viuJa) painel.querySelector('.im-btn')?.setAttribute('disabled', '')
     } else if (f === 'perguntas') {
+      if (r.caixa) return tabuleiro(V.js.map(j => ficha(j)), painelAnonimo(ativo))
       const grupo = !!p?.respostas, escolho = !grupo && p?.para === me.key
       const acaoGrupo = op => manda({ op, rodada: V.rodada, turno: r.nPerg })
       const respondi = p?.respostas?.includes(me.key)
@@ -598,7 +752,7 @@ export function criaImpostor(ctx) {
         el('span', { className: 'im-faixa__seta', innerHTML: SETA }),
         grupo ? el('span', { className: 'im-faixa__txt' }, el('b', { textContent: 'Todos' }),
           el('small', { textContent: `${p.respostas.length} de ${nAt - 1} responderam` })) :
-        el('span', { className: 'im-faixa__txt' }, el('b', { textContent: N(p.para) }), el('small', { textContent: p.para === me.key ? 'responda em voz alta' : 'responde' })), grupo ? '' : retrato(p.para, 'im-foto--faixa')) : ''
+        el('span', { className: 'im-faixa__txt' }, el('b', { textContent: N(p.para) }), el('small', { textContent: p.para === me.key ? 'responda em voz alta' : 'responde' })), grupo ? el('span', { className: 'im-grupo' }, ...V.js.filter(j => j.key !== p.de && !r.pegos.includes(j.key)).slice(0, 3).map(j => retrato(j.key, ''))) : retrato(p.para, 'im-foto--faixa')) : ''
       const dica = grupo && ativo && p.de !== me.key ? (respondi ? 'Aguarde as outras respostas.' : 'Responda em voz alta e toque em “Respondi”.')
         : p?.de === me.key ? 'Faça uma pergunta sobre a palavra, sem entregar demais.'
         : escolho ? 'Responda em voz alta. Depois toque na ficha de quem você vai interrogar.'
@@ -611,8 +765,7 @@ export function criaImpostor(ctx) {
           grupo ? (p.de === me.key || souHost() ? botao('Próxima pergunta', () => acaoGrupo('avancaGrupo'), 'im-btn--leve') : '') :
           escolho || souHost() ? botao([icon('refresh-cw'), 'Sortear'], () => manda({ op: 'sorteia' }), 'im-btn--leve', 'Sorteia quem será interrogado agora') : '',
           ativo ? botao(pedi ? `Pedi votação · ${r.pedidos.length}/${precisa}` : `Pedir votação · ${r.pedidos.length}/${precisa}`, () => manda({ op: 'pede' }), pedi ? 'im-btn--forte im-btn--red' : 'im-btn--leve', 'A votação abre quando mais da metade pedir') : '',
-          souHost() ? botao('Votar agora', () => manda({ op: 'votar' }), 'im-btn--leve') : '',
-          el('small', { className: 'im-espera', textContent: `${r.nPerg} pergunta${r.nPerg === 1 ? '' : 's'}` })))
+          souHost() ? botao('Votar agora', () => manda({ op: 'votar' }), 'im-btn--leve') : ''))
     } else if (f === 'votacao') {
       const meu = r.meuVoto
       fichas = V.js.map(j => ficha(j, {
@@ -622,9 +775,10 @@ export function criaImpostor(ctx) {
       }))
       const nAt = V.js.filter(j => !r.pegos.includes(j.key)).length
       painel = el('div', { className: 'im-painel im-painel--voto' + (novo(`vot:${V.id}:${V.rodada}:${r.votacao}`) ? ' entra' : '') },
-        el('p', { className: 'im-painel__t' }, el('b', { textContent: 'Votação secreta.' }), ativo ? (meu ? ` Você votou em ${meu === 'pular' ? 'ninguém' : N(meu)}. Dá para trocar até todos votarem.` : ' Toque na ficha de quem você acha que é o impostor.') : ' A sala está votando.'),
+        el('p', { className: 'im-painel__t' }, el('b', { textContent: 'Votação secreta.' }), ativo ? (meu ? ` Você votou em ${meu === 'pular' ? 'pular' : meu === 'nenhum' ? 'sem impostor' : N(meu)}. Dá para trocar até todos votarem.` : ' Toque na ficha de quem você acha que é o impostor.') : ' A sala está votando.'),
         el('div', { className: 'im-linha' },
-          ativo ? botao('Ninguém (pular)', () => manda({ op: 'vota', alvo: 'pular' }), 'im-btn--leve' + (meu === 'pular' ? ' im-sel' : ''), 'Se pular ganhar ou der empate, ninguém é acusado') : '',
+          ativo ? botao('Sem impostor', () => manda({ op: 'vota', alvo: 'nenhum' }), 'im-btn--leve' + (meu === 'nenhum' ? ' im-sel' : '')) : '',
+          ativo ? botao('Pular voto', () => manda({ op: 'vota', alvo: 'pular' }), 'im-btn--leve' + (meu === 'pular' ? ' im-sel' : ''), 'Se pular ganhar ou der empate, ninguém é acusado') : '',
           el('span', { className: 'im-espera', textContent: `${r.votaram.length} de ${nAt} votaram` }),
           souHost() && r.votaram.length ? botao('Apurar agora', () => manda({ op: 'apura' }), 'im-btn--leve') : ''))
     } else if (f === 'chute') {
@@ -641,16 +795,14 @@ export function criaImpostor(ctx) {
       } else painel = el('div', { className: 'im-painel im-painel--chute' },
         el('p', { className: 'im-painel__t' }, retrato(c.key, 'im-foto--mini'), el('span', {}, el('b', { textContent: N(c.key) }), ' foi pego! Agora tenta adivinhar a palavra…')))
     }
-    return el('div', { className: 'im-mesa' },
-      el('div', { className: 'im-fichas' }, ...fichas),
-      el('div', { className: 'im-base' }, envelope(), painel))
+    return tabuleiro(fichas, painel)
   }
 
   /* ---- fim da rodada: revelação e placar ---- */
   function resultado() {
     const r = V.r
-    const titulo = { grupo: 'A sala pegou o impostor!', imp: V.nImps > 1 ? 'Os impostores venceram!' : 'O impostor venceu!', roubou: `${N(r.quem)} roubou a vitória!`, fugiu: 'O impostor fugiu da sala', cancelada: 'Rodada cancelada' }[r.res] || 'Fim da rodada'
-    const sub = r.res === 'imp' && r.ultVoto?.acusado ? `${r.ultVoto.acusado === me.key ? 'Você era' : `${N(r.ultVoto.acusado)} era`} inocente.`
+    const titulo = { pulada: 'Rodada pulada', limpa: 'Todos inocentes! A sala acertou.', injustica: 'Era uma rodada sem impostor!', grupo: 'A sala pegou o impostor!', imp: V.nImps > 1 ? 'Os impostores venceram!' : 'O impostor venceu!', roubou: `${N(r.quem)} roubou a vitória!`, fugiu: 'O impostor fugiu da sala', cancelada: 'Rodada cancelada' }[r.res] || 'Fim da rodada'
+    const sub = r.ultVoto?.acusado === 'nenhum' ? 'A sala votou em “Sem impostor”.' : r.res === 'imp' && r.ultVoto?.acusado ? `${r.ultVoto.acusado === me.key ? 'Você era' : `${N(r.ultVoto.acusado)} era`} inocente.`
       : r.res === 'roubou' ? `Pego, mas acertou: “${r.chute?.txt}”.`
       : r.res === 'grupo' && r.chute?.feito ? (r.chute.txt ? `O chute “${r.chute.txt}” não era a palavra.` : 'Pego e sem chute.') : r.res === 'cancelada' ? 'Gente de menos na mesa.' : ''
     const venceu = r.res === 'grupo' ? 'grupo' : ['imp', 'roubou'].includes(r.res) ? 'imp' : ''
@@ -685,6 +837,8 @@ export function criaImpostor(ctx) {
   }
   ;(function loop() {
     if (V) {
+      const tempo = tela.querySelector('.im-tempo')
+      if (tempo) tempo.textContent = Math.max(0, Math.ceil((V.r.prazo - Date.now()) / 1000)) + ' s'
       const pres = new Set(ctx.presentes())
       for (const s of tela.querySelectorAll('[data-key]')) { s.classList.toggle('caiu', !pres.has(s.dataset.key)); s.classList.toggle('fala', s.classList.contains('im-ficha') && !!ctx.falando(s.dataset.key)) }
     }

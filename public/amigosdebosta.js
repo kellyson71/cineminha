@@ -363,6 +363,7 @@ export function criaAmigosDeBosta(ctx) {
   function aplica(v) {
     const antes = V
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n), 0)
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (v) v.recebido = Date.now()
     // guarda a carta que apareceu e, no convite, manda a lista de vistas para quem abriu a mesa

@@ -1,3 +1,4 @@
+import { criarClube } from './core/clube.js'
 import { joinRoom, selfId } from './vendor/trystero.js'
 import { FONTES, JOGOS, jogoDaMsg } from './core/jogos.js'
 import { defaultLayout as coreDefaultLayout, cleanLayout as coreCleanLayout, canSitIn, seatPlan as coreSeatPlan } from './core/plateia.js'
@@ -94,9 +95,10 @@ function person(key, name) {
 }
 function pfpImg(key, size, name) {
   const p = person(key, name)
-  const txt = () => el('span', { className: 'pfp pfp--txt', textContent: (p.nome || '?')[0].toUpperCase(), style: `background:${p.cor};width:${size}px;height:${size}px;font-size:${Math.round(size * .45)}px` })
+  const pessoal = key === me.key ? ' clube-eu' : ''
+  const txt = () => el('span', { className: 'pfp pfp--txt' + pessoal, textContent: (p.nome || '?')[0].toUpperCase(), style: `background:${p.cor};width:${size}px;height:${size}px;font-size:${Math.round(size * .45)}px` })
   if (!p.foto) return txt()
-  const img = el('img', { className: 'pfp', alt: '', width: size, height: size, src: p.foto })
+  const img = el('img', { className: 'pfp' + pessoal, alt: '', width: size, height: size, src: p.foto })
   img.onerror = () => img.replaceWith(txt())
   return img
 }
@@ -250,6 +252,8 @@ applyPerfis((await api('conta?perfis=1'))?.perfis)
 const [slug = '', ini = ''] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent)
 let invite = null, inviteMissing = false, linkUsed = false, fromLink = false
 let conta = null
+const clube = criarClube({ me, el, loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name),
+  chamar:pedido=>api('conta',{ method:'POST',body:{ op:'pipocas', t:conta?.token, pedido } }) })
 {
   // login salvo: o token do localStorage ou, se o navegador apagou, o cookie (o servidor lê sozinho).
   // Só esquece o login quando o servidor diz que ele não vale mais (404); erro de rede não desloga ninguém.
@@ -411,6 +415,7 @@ async function enter(pw, key, name) {
     voltaFim()
     await escolheModo()
   }
+  clube.iniciar()
   aplicaModo()
   start(pw)
   if (!me.soJogar) micOn(!ESTADO, ESTADO?.muted)
@@ -470,6 +475,7 @@ function aplicaModo() {
     chat.ariaExpanded = 'false'
     $('.empty__box').append(el('div', { className: 'galeria-acoes' },
       el('div', { className: 'galeria-rostos' }), chat,
+      el('button', { type:'button', className:'clube-saldo', ariaLabel:'Clube da Pipoca', title:'Loja e troféus', textContent:'🍿 ' + clube.saldo(), onclick:clube.abrir }),
       acao('headphones', 'Entrar na call', alternarVoz), acao('log-out', 'Sair da sala', sairDaCall)),
       gradeJogos(id => abreJogo(id)))
     $('#chat .chat__head').append(el('button', { type: 'button', className: 'galeria-fechar', ariaLabel: 'Fechar chat', onclick: () => setChat(false) }, icon('x')))
@@ -1718,6 +1724,9 @@ function ctxJogo(id) {
   const tela = el('div', { className: J.tela, id: J.tela + 'Tela' }); $('#screenInner').append(tela)
   return {
     $, el, icon, toast, sysMsg, me, tela,
+    premiar: v => clube.premiar(id, v),
+    provarAdmin: async d => me.admin && (await api('conta', { method: 'POST', body: { op: 'autorizarMesa', d, t: conta?.token, senha: admTok } }))?.prova,
+    validarAdmin: async d => (await api('conta', { method: 'POST', body: { op: 'validarMesa', d } }))?.ok,
     // registro interno (diário da sala, só no diagnóstico do admin): nada aparece para quem joga
     logInterno: t => evento('jogo', `${J.nome}: ${t}`),
     send: (d, target) => actions?.jogo.send(d, target ? { target } : undefined),
@@ -1758,8 +1767,10 @@ function carregaJogo(id) {
   const J = JOGOS[id]
   const capa = el('img', { src: J.capa, alt: J.nome })
   const legenda = id === 'im' ? 'Abrindo o dossiê' : id === 'up' ? 'Embaralhando as cartas' : 'Preparando ' + J.nome
-  const aviso = el('div', { className: 'jogo-carregando carregando--' + id, role: 'status', ariaLabel: legenda },
-    el('div', { className: 'carregando__arte' }, capa),
+  const aviso = el('div', { className: 'jogo-carregando carregando--' + id, role: 'status', ariaLabel: legenda, style: '--brilho:' + ({ im: '#ff4d3a', up: '#ffd34d' }[id] || '#ffe3a3') },
+    el('i', { className: 'carregando__feixe' }),
+    id === 'up' ? el('div', { className: 'carregando__baralho' }, el('i'), el('i'), el('i')) : '',
+    el('div', { className: 'carregando__arte' }, capa, el('i', { className: 'carregando__brilho' })),
     id === 'im' ? el('b', { textContent: 'Confidencial' }) : '',
     el('span', {}, ...[...legenda].map((c, i) => el('i', { textContent: c === ' ' ? ' ' : c, style: `--i:${i}` }))),
     el('div', { className: 'carregando__trilho' }))
@@ -1895,15 +1906,32 @@ const LISTA_JOGOS = [
 const DESC_JOGO = { up: 'Adivinhe pelas dicas do grupo', im: 'Descubra quem está blefando', ag: 'Ache os agentes do seu time', faixa: 'Adivinhe a música do dia', coup: 'Blefe e intriga na corte', dc: 'Combine cor ou número', pp: 'Monte o pretendente ideal', ab: 'Votem em quem merece', db: 'Empate e dobre o valor', du: 'Quem consegue citar mais?', nt: 'Descubra quem está na sua testa', qq: 'Adivinhe o filme pelo frame' }
 function gradeJogos(abrir) {
   const grade = el('div', { className: 'jogosmenu__grade' })
-  for (const [id, limite] of LISTA_JOGOS) {
+  const brilho = { coup: '#c48bff', dc: '#ff5a4a', db: '#ffc93c', du: '#58d68d', nt: '#b26bff', up: '#45d6c8', im: '#ff4d3a', ag: '#5aa7ff', pp: '#ff7d9c', ab: '#9be15d', qq: '#ffb347', faixa: '#ff4fd8' }
+  LISTA_JOGOS.forEach(([id, limite], n) => {
     const jogo = JOGOS[id]
-    const b = el('button', { type: 'button', className: 'jogosmenu__card', onclick: () => abrir(id) },
+    const b = el('button', { type: 'button', className: 'jogosmenu__card', style: `--n:${n};--brilho:${brilho[id] || '#fff'}`, onclick: () => abrir(id) },
       el('img', { src: jogo.capa, alt: '', draggable: false }),
       el('span', { className: 'jogosmenu__info' }, el('b', { textContent: jogo.nome }),
         el('small', {}, id === 'faixa' ? '' : icon('user'), limite)),
-      el('em', { hidden: true }), el('span', { className: 'galeria-dica', textContent: DESC_JOGO[id] }))
+      el('em', { hidden: true }), el('span', { className: 'galeria-dica', textContent: DESC_JOGO[id] }), el('i', { className: 'jogosmenu__reflexo' }))
     b.dataset.jogo = id
     grade.append(b)
+  })
+  // A capa inclina na direção do ponteiro e o reflexo acompanha.
+  if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+    grade.addEventListener('pointermove', e => {
+      const b = e.target.closest('.jogosmenu__card')
+      if (!b) return
+      const r = b.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+      b.style.setProperty('--rx', ((.5 - y) * 10).toFixed(2) + 'deg')
+      b.style.setProperty('--ry', ((x - .5) * 12).toFixed(2) + 'deg')
+      b.style.setProperty('--mx', (x * 100).toFixed(1) + '%')
+      b.style.setProperty('--my', (y * 100).toFixed(1) + '%')
+    })
+    grade.addEventListener('pointerout', e => {
+      const b = e.target.closest('.jogosmenu__card')
+      if (b && !b.contains(e.relatedTarget)) for (const v of ['--rx', '--ry']) b.style.removeProperty(v)
+    })
   }
   atualizaGrade(grade)
   return grade
@@ -4216,6 +4244,7 @@ function menuPerfil(ancora) {
   const item = (ic, txt, fn, cls) => { const b = el('button', { type: 'button', className: cls || '' }, icon(ic), el('span', { textContent: txt })); b.addEventListener('click', () => { m.remove(); fn() }); return b }
   const m = el('div', { className: 'perfil-menu', role: 'menu' },
     el('header', {}, pfpImg(me.key, 44, me.name), el('div', {}, el('b', { textContent: me.name }), el('small', { textContent: me.soJogar ? 'Só jogar · ' + canalNome(canal) : `🔊 ${canalNome(canal)}` }))),
+    item('trophy', 'Loja e troféus', clube.abrir),
     item('user', 'Minha conta', () => { abreAjustes(); mostraAjuste('conta') }),
     item('settings', 'Configurações', () => abreAjustes()),
     el('i', { className: 'perfil-menu__sep' }),

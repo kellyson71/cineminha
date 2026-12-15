@@ -328,6 +328,7 @@ export function criaNaTesta(ctx) {
     const antes = V
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
     if (!v || antes?.id !== v.id) espiaAdmin = false
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []
     if (v) ultEv = Math.max(ultEv, ...v.ev.map(e => e.n))

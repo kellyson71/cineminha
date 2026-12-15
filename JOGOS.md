@@ -14,7 +14,7 @@ Tudo o que um jogo novo precisa seguir. Os jogos atuais são a referência viva:
 | Dou-lhe Uma | `public/doulheuma.js`, `doulheuma.css`, `jogos/doulheuma/` | `du` | leilão de listas (quem cita mais), sem relógio; tarja de TV de leilão rural |
 | Na Testa | `public/natesta.js`, `natesta.css`, `jogos/natesta/` | `nt` | quem sou eu? (post-it na testa, perguntas de sim/não); mural de cortiça |
 | Codnames | `public/agentes.js`, `agentes.css`, `jogos/codnames/` (+ `jogos/agentes/palavras.js`) | `ag` | dicas em dois times; cartas em comandas que viram (agente, cliente, X9), dica com seletor de número, clique para sugerir e duplo para abrir; baralho próprio Da Casa e 5 pacotes em caixas 3D; skins Escritório (padrão) e Bar, só para quem escolhe; admin: um clique no logo mostra o mapa; efeitos originais restaurados em `jogos/codnames/sons/`, pelo mixer |
-| Impostor | `public/impostor.js`, `impostor.css`, `jogos/impostor/` | `im` | palavra secreta, menos para o impostor (só o tema, nada, ou palavra parecida sem saber); perguntas em voz para um ou para todos (cada um marca Respondi, a vez gira após a última confirmação ou por avanço do anfitrião ou de quem perguntou), votação secreta quando a maioria pede, impostor pego chuta a palavra; 1 a 3 impostores, sempre em minoria (automático usa 2 a partir de 7), consulta do admin pela logo; placar entre rodadas; palavras da sala; sala de interrogatório com fichas de suspeito e envelope de segurar para espiar |
+| Impostor | `public/impostor.js`, `impostor.css`, `jogos/impostor/` | `im` | Duplas, Todos respondem ou Anônimo. Chance configurável de ninguém ser impostor. Voto em “Sem impostor” separado da abstenção. Painel do administrador pela logo e placar entre rodadas. |
 | Uma Palavra | `public/umapalavra.js`, `umapalavra.css`, `jogos/umapalavra/` | `up` | cooperativo de dicas únicas, monte de 5, 9 ou 13 cartas de 5 palavras (banco próprio + palavras da sala); adivinhador escolhe 1–5 às cegas; repetidas (sem acento/plural) e a própria palavra se anulam sozinhas, revisão em que qualquer um risca; passar perde a carta, errar perde ela e mais uma, "Valeu" aceita o chute; 1 ou 2 dicas por pessoa (automático dá 2 com 3 jogadores), admin consulta a carta pela logo quando adivinha; mesa azul com lousinhas de giz |
 
 Comece copiando a estrutura do **Red Flags** (o mais simples e completo) ou do modelo em
@@ -215,3 +215,14 @@ O host guarda `repondoAte`, recusa novas jogadas/compras durante a reposição e
 
 Verificação local: `python3 tools/uno/teste-monte.py`, `teste-roleta.py` e `teste-partida.py` na mesma
 pasta, com o servidor na porta 8790 e API interceptada. Capturas da reposição em `/tmp/cineminha-uno-monte/`.
+
+
+## Impostor e Clube da Pipoca
+
+No modo Anônimo cada pessoa escreve uma pergunta e a mesa embaralha a fila. Todos respondem à mesma pergunta, inclusive o autor. O anfitrião pode adiantar uma etapa. A vista pública recebe só contagens e os textos embaralhados após a revelação. O anonimato vale na interface. O anfitrião e a cópia de recuperação do sucessor têm o estado completo. O admin pode ver as respostas antecipadamente e revelá-las à sala.
+
+O admin abre a logo durante a partida para configurar a próxima distribuição, pular sem pontuar, mudar o tempo até a votação ou ativar um desafio. Para comandos em mesa remota, a conta autoriza uma única ação por 20 segundos e o anfitrião valida o comprovante. A senha não circula entre jogadores nesse fluxo.
+
+Cada jogo chama `ctx.premiar(v)` na vista final. `public/core/pipocas.js` interpreta os resultados e define o catálogo e as recompensas. `public/core/clube.js` mostra o saldo, a coleção e os troféus. A conta guarda os dados no Redis com atualização condicional e deduplicação dos últimos 500 resultados. Como as partidas são P2P, os resultados são informados pelo cliente. As pipocas servem apenas para cosméticos.
+
+A conta começa com 20 pipocas. Partidas completas rendem 5 e vitórias rendem mais 5. No Impostor cada rodada concluída conta separadamente. Em Uma Palavra, acertar mais da metade das cartas conta como vitória. Execute `node --test tests/*.mjs` para conferir o cálculo e o fluxo de conta com armazenamento simulado.

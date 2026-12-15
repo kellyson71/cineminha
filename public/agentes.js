@@ -390,6 +390,7 @@ export function criaAgentes(ctx) {
     }
     if (v?.etapa === 'dica' && (antes?.etapa !== 'dica' || antes?.vez !== v.vez)) { txtDica = ''; numDica = null }
     if (v?.fase === 'jogo' && (nova || antes?.fase !== 'jogo')) entrada = Date.now()
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (v) v.recebido = Date.now()
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []

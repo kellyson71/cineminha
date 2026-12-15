@@ -3395,7 +3395,7 @@ body.so-jogar #theater:not(:fullscreen,.palco,.curtain-open):has(#empty:not([hid
   & .stage > .screen { width: 100%; margin: 0; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
   & #screenInner { height: 100dvh; aspect-ratio: auto; background: transparent; border-radius: 0; }
   & :is(.row,.toolbar,.curtain,.empty__bg,.empty__acoes,.barra-player) { display: none !important; }
-  & #empty { display: block; padding: 0; background: #0e0e12; overflow-y: auto; scrollbar-width: thin; }
+  & #empty { display: block; padding: 0; background: var(--clube-fundo,#0e0e12); overflow-y: auto; scrollbar-width: thin; }
   & .empty__box { width: 100%; max-width: min(160dvh,1600px); margin: 0 auto; box-sizing: border-box; padding: clamp(20px,3.6dvh,48px) clamp(22px,3vw,60px); }
   & #chat:not(.chat--grande) { display: none; }
   &.galeria-chat #chat:not(.chat--grande) { display: flex; flex-direction: column; position: fixed; z-index: 50; top: 12px; right: 12px; height: calc(100dvh - 24px); width: min(370px,calc(100vw - 24px)); background: #16161c; box-shadow: 0 0 0 100vmax #0006,0 8px 60px #000b; }
@@ -3442,10 +3442,48 @@ dialog.jogosmenu { width: min(1180px,95vw,144dvh); }
   .jogosmenu__grade, .so-jogar .empty__box > .jogosmenu__grade { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .galeria-acoes { gap: 6px; }
   .galeria-acoes button { padding: 0 10px; height: 36px; }
-  .galeria-acoes button:not(:nth-child(3)) span, .galeria-rostos { display: none; }
+  .galeria-acoes button:not(:nth-child(4)) span, .galeria-rostos { display: none; }
   .jogosmenu__info small { bottom: 5px; right: 5px; font-size: 10px; padding: 4px 6px; }
   .jogosmenu__lista { padding: 12px; }
   .jogosmenu header { padding: 10px 14px; }
   dialog.jogosmenu { width: 96vw; }
 }
 @media (hover: none) { .galeria-dica { display: none; } }
+
+/* Clube da Pipoca */
+.clube-aro .clube-eu:not(.pfp--txt) { background:var(--clube-aro); padding:2px; border-radius:50% }
+.clube-aro .clube-eu.pfp--txt { border:2px solid #ffce72 }
+.galeria-acoes .clube-saldo { color:#ffda88; background:#ffc25314 }
+dialog.clube { width:min(760px,95vw); max-height:90dvh; padding:clamp(16px,3vw,30px); margin:auto; background:radial-gradient(ellipse at top right,#402535,transparent 48%),#15151d; color:#f9f6f2; border:1px solid #ffffff20; border-radius:22px; font:500 14px/1.4 Inter,system-ui,sans-serif; overflow:auto; overscroll-behavior:contain }
+.clube::backdrop { background:#050408ce; backdrop-filter:blur(8px) }
+.clube header,.clube nav { display:flex; align-items:center; gap:10px }
+.clube h2 { font-size:clamp(19px,3vw,28px); letter-spacing:-.04em; margin:0 auto 0 0 }
+.clube header strong { white-space:nowrap; color:#ffda88; font-size:18px }
+.clube p,.clube article span { color:#c3bfce; margin:10px 0 18px }
+.clube button { cursor:pointer; border:0; color:#fff; background:#ffffff10; border-radius:10px; padding:10px 14px; font:650 13px Inter,system-ui,sans-serif }
+.clube button:hover { background:#ffffff24 }
+.clube [aria-pressed=true],.clube article button:enabled { background:#ffcf77; color:#261622 }
+.clube button:disabled { opacity:.58; cursor:default }
+.clube section { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.clube article { display:flex; flex-direction:column; gap:5px; background:#ffffff08; padding:13px; border:1px solid #ffffff12; border-radius:15px }
+.clube article small { font-size:12px; color:#c3bfce }
+.clube article b { font-size:16px; margin-bottom:5px }
+.clube-arte { height:94px; display:grid; place-items:center; background:#101015; border-radius:10px; margin-bottom:7px }
+.clube-arte>i { display:grid; place-items:center; border-radius:50%; background:var(--cor); padding:5px }
+.clube-arte .pfp { padding:0!important; border-radius:50% }
+.clube-mini { background:var(--cor); width:100%; height:100%; display:grid; gap:5px; grid-template-columns:repeat(3,1fr); padding:15px; border-radius:10px }
+.clube-mini i { border-radius:4px; background:#fff3 }
+.clube-trofeu strong { font-size:30px; line-height:1.4 }
+.clube-trofeu.ganho { background:#ffcc6312; border-color:#ffcc6366 }
+.clube progress { width:100%; margin-top:auto; accent-color:#ffcf77 }
+@media(max-width:620px) {
+  .clube section { grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px }
+  .clube article { padding:9px }
+  .clube button { padding:9px 7px; font-size:12px }
+  .clube header,.clube nav { gap:6px }
+  .clube header strong { font-size:14px }
+  .galeria-acoes button span { display:none }
+}
+@media(max-width:599px) {
+  .theater.im-on:not(:fullscreen,.palco) #screenInner:has(> .im--on:not(.mesa-oculta)) { height:clamp(475px,calc(100dvh - 232px),760px) }
+}

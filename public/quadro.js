@@ -389,6 +389,7 @@ export function criaQuadro(ctx) {
     if (v?.fase === 'convite' && v.host !== me.key && mandouVistos !== v.id) { mandouVistos = v.id; setTimeout(() => manda({ op: 'vistos', l: meusVistos() }), 50) }
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
     if (v && (antes?.i !== v.i || antes?.passo !== v.passo || antes?.est !== v.est)) verFrame = -1
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v; recebidoEm = Date.now()
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []
     if (v) ultEv = Math.max(ultEv, ...v.ev.map(e => e.n))

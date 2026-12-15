@@ -275,6 +275,7 @@ export function criaParPerfeito(ctx) {
   function aplica(v) {
     const antes = V
     if (v && (!antes || antes.id !== v.id)) { ultEv = Math.max(0, ...v.ev.map(e => e.n)); selQ = []; selD = null; fills = {} }
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (antes?.rodada !== v?.rodada || antes?.fase !== v?.fase) { selQ = []; selD = null; fills = {} }
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []

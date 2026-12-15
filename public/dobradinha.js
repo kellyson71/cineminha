@@ -452,6 +452,7 @@ export function criaDobradinha(ctx) {
       sel = []; escolhe = false
     }
     if (me.key === ADMIN && antes?.fila && v?.fila && antes.id === v.id && v.fila.length < antes.fila.length) ctx.logInterno?.(`fila do admin usada (restam ${v.fila.length}: ${v.fila.join(' ') || 'nada'})`)
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (v) v.recebido = Date.now()
     if (antes?.vez !== v?.vez || antes?.etapa !== v?.etapa || antes?.valor !== v?.valor) { sel = []; escolhe = false }

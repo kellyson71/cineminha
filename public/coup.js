@@ -580,6 +580,7 @@ export function criaCoup(ctx) {
       if (ini && v.fase !== 'convite' && v.ev.length < 6) ultEv = ini.n - 1 // chegou junto com o começo: anima a distribuição
       roda = null; sel = []
     }
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (v) v.recebido = Date.now()
     if (antes?.fase !== v?.fase || antes?.vez !== v?.vez) { roda = null; if (v?.fase !== 'troca') sel = [] }

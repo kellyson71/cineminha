@@ -1,3 +1,4 @@
+import { carteira, atualizar } from '../public/core/pipocas.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { redis, json, readBody } from './_redis.js'
 import cfg from '../public/config.js'
@@ -59,8 +60,34 @@ export default async function handler(req, res) {
       poeCookie(res, token)
       return json(res, 200, { token })
     }
+    // A senha nunca vai para o anfitrião. Cada autorização vale para uma única ação.
+    if (b.op === 'validarMesa' || b.op === 'autorizarMesa') {
+      const { id, rodada, turno, acao, valor, prova } = b.d || {}
+      const resumo = createHash('sha256').update(JSON.stringify([id, rodada, turno, acao, valor])).digest('hex')
+      if (b.op === 'validarMesa') {
+        if (!okTok(prova)) return json(res, 403, { ok: false })
+        return json(res, 200, { ok: await redis('GETDEL', 'mesa:' + prova) === resumo })
+      }
+      const usuario = await dono(b.t)
+      if (usuario?.key !== 'kellyson' || createHash('sha256').update('admin:' + b.senha).digest('hex') !== cfg.adminHash) return json(res, 403, { ok: false })
+      const ticket = randomBytes(24).toString('hex')
+      await redis('SET', 'mesa:' + ticket, resumo, 'EX', 20)
+      return json(res, 200, { prova: ticket })
+    }
     const c = await dono(b.t)
     if (!c) return json(res, 403, { error: 'conta' })
+    if (b.op === 'pipocas') {
+      const chave = 'pipocas:' + c.key
+      // Evita débito duplicado se dois dispositivos comprarem ao mesmo tempo.
+      for (let i = 0; i < 4; i++) {
+        const raw = await redis('GET', chave)
+        const clube = raw ? JSON.parse(raw) : carteira()
+        if (!b.pedido || !atualizar(clube, b.pedido)) return json(res, 200, { clube, aplicado: false })
+        const gravou = await redis('EVAL', "if (redis.call('GET',KEYS[1]) or '') ~= ARGV[1] then return 0 end redis.call('SET',KEYS[1],ARGV[2]) return 1", 1, chave, raw || '', JSON.stringify(clube))
+        if (gravou) return json(res, 200, { clube, aplicado: true })
+      }
+      return json(res, 409, { error: 'Tente novamente' })
+    }
     if (b.op === 'perfil') {
       if (!fixa(c.key)) return json(res, 400, { error: 'só pessoas fixas têm perfil' })
       let cur = {}

@@ -660,6 +660,7 @@ export function criaDescarte(ctx) {
     // a mão do 9 apareceu: cada um mede o PRÓPRIO tempo de reação a partir de agora
     if (v?.bate && v.bate.k !== bateK) { bateK = v.bate.k; bateT0 = performance.now(); bateFeito = v.bate.bateram.includes(me.key); bateMs = 0 }
     if (me.key === ADMIN && antes?.fila && v?.fila && antes.id === v.id && v.fila.length < antes.fila.length) ctx.logInterno?.(`fila do admin usada: ${antes.fila.slice(0, antes.fila.length - v.fila.length).join(' ')} (restam ${v.fila.length})`)
+    if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (v) v.recebido = Date.now()
     if (antes?.vez !== v?.vez || antes?.descarte?.at(-1)?.id !== v?.descarte?.at(-1)?.id) { escolheCor = false; sel = [] }
