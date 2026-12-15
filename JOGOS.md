@@ -226,3 +226,17 @@ O admin abre a logo durante a partida para configurar a próxima distribuição,
 Cada jogo chama `ctx.premiar(v)` na vista final. `public/core/pipocas.js` interpreta os resultados e define o catálogo e as recompensas. `public/core/clube.js` mostra o saldo, a coleção e os troféus. A conta guarda os dados no Redis com atualização condicional e deduplicação dos últimos 500 resultados. Como as partidas são P2P, os resultados são informados pelo cliente. As pipocas servem apenas para cosméticos.
 
 A conta começa com 20 pipocas. Partidas completas rendem 5 e vitórias rendem mais 5. No Impostor cada rodada concluída conta separadamente. Em Uma Palavra, acertar mais da metade das cartas conta como vitória. Execute `node --test tests/*.mjs` para conferir o cálculo e o fluxo de conta com armazenamento simulado.
+
+### Conquistas e efeitos
+
+A biblioteca preserva os identificadores dos 112 marcos anteriores. Cada título tem três desafios de mecânica em `public/core/desafios.js`. A ordem das chaves em `capas` identifica as imagens da primeira e segunda folhas de ilustrações em `public/assets/conquistas/`. Os marcos de uma mesma família compartilham arte. Os 20 marcos de cinema contam episódios, títulos diferentes, avaliações e sessões projetadas. A contagem começa com esta versão e não importa o diário antigo.
+
+`public/core/sessoes-clube.js` acumula cinco minutos de reprodução em primeiro plano, com metadados de filme ou episódio e uma tela única ou em destaque. Pausar e ocultar a página interrompem a contagem. Uma nota conta no momento da avaliação. Apenas identificadores derivados por hash são enviados ao clube. A conta deduplica até 1500 eventos recentes de cinema. As metas de episódios no mesmo dia usam o horário de Brasília.
+
+Em **Conquistas → Efeitos**, alternar é o padrão. Selecionar Vapor, Órbita ou Prisma reproduz uma prévia e fixa o estilo nesse navegador. As vinhetas são composições originais em Web Audio. O canal de jogos controla o volume. O aviso acompanha a tela cheia, ignora cliques fora do botão de fechar e respeita a preferência de movimento reduzido.
+
+O módulo local `public/vendor/premios.js` combina os exports `animate` de Anime.js 4.2.2 e `default as confetti` de canvas-confetti 1.9.4, com esbuild 0.25.12 em formato ESM minificado. Licenças em `public/vendor/premios-LICENSE.txt`. Só é importado quando há uma animação.
+
+### Saída e retorno
+
+O botão de saída envia `hello.sai` antes de fechar o transporte. Ao sair apenas do áudio, o usuário continua no jogo. Desconexões sem intenção explícita ficam em reconexão por 12 segundos, ou 45 segundos em uma recarga anunciada. Se o aviso de saída não puder ser entregue, prevalece o tratamento de queda.

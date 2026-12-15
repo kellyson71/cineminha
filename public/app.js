@@ -1,3 +1,4 @@
+import { criarSessaoClube } from './core/sessoes-clube.js'
 import { criarClube } from './core/clube.js'
 import { joinRoom, selfId } from './vendor/trystero.js'
 import { FONTES, JOGOS, jogoDaMsg } from './core/jogos.js'
@@ -228,9 +229,9 @@ async function loadSfx() {
 let lastSfx = {}
 function sfx(name, key) {
   const buf = sfxBuf[name]
-  if (!buf || !mix.ac || prefs.sfx <= 0) return
+  if (!buf || !mix.ac || prefs.sfx <= 0 || me.deaf) return
   const now = performance.now()
-  if (now - (lastSfx[name + ':' + (key || '')] || 0) < 250) return // evita som empilhado
+  if (now - (lastSfx[name + ':' + (key || '')] ?? -Infinity) < 250) return // evita som empilhado
   lastSfx[name + ':' + (key || '')] = now
   const s = mix.ac.createBufferSource()
   s.buffer = buf
@@ -471,12 +472,14 @@ function aplicaModo() {
   if (solo && !$('.galeria-acoes')) {
     const acao = (ic, nome, fn) => el('button', { type: 'button', ariaLabel: nome, onclick: fn }, icon(ic), el('span', { textContent: nome }))
     const chat = acao('message-square', 'Chat', () => setChat(!chatVisible()))
+    const voltar = acao('minimize', 'Voltar', () => document.fullscreenElement ? toggleFs() : setPalco(false))
+    voltar.className = 'galeria-voltar'
     chat.id = 'galeriaChat'
     chat.ariaExpanded = 'false'
     $('.empty__box').append(el('div', { className: 'galeria-acoes' },
       el('div', { className: 'galeria-rostos' }), chat,
-      el('button', { type:'button', className:'clube-saldo', ariaLabel:'Clube da Pipoca', title:'Loja e troféus', textContent:'🍿 ' + clube.saldo(), onclick:clube.abrir }),
-      acao('headphones', 'Entrar na call', alternarVoz), acao('log-out', 'Sair da sala', sairDaCall)),
+      el('button', { type:'button', className:'clube-saldo', ariaLabel:'Clube da Pipoca', title:'Conquistas e loja', textContent:'🍿 ' + clube.saldo(), onclick:clube.abrir }),
+      acao('headphones', 'Entrar na call', alternarVoz), voltar, acao('log-out', 'Sair da sala', sairDaCall)),
       gradeJogos(id => abreJogo(id)))
     $('#chat .chat__head').append(el('button', { type: 'button', className: 'galeria-fechar', ariaLabel: 'Fechar chat', onclick: () => setChat(false) }, icon('x')))
     atualizaGrade()
@@ -496,7 +499,20 @@ function aplicaModo() {
   applyAudioLevels()
   renderMic()
 }
+function somDespedida() {
+  const ac = audioCtx()
+  if (me.deaf || prefs.sfx <= 0) return
+  if (sfxBuf.euSai) return sfx('euSai')
+  // Se a saída for antes do download dos efeitos, toque duas notas descendentes.
+  for (const [i,f] of [660,440].entries()) {
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .11
+    o.frequency.value = f
+    g.gain.setValueAtTime(.001,t); g.gain.linearRampToValueAtTime(.18,t+.01); g.gain.exponentialRampToValueAtTime(.001,t+.23)
+    o.connect(g).connect(mix.sfx); o.start(t); o.stop(t+.24)
+  }
+}
 function alternarVoz() {
+  if (!me.soJogar) somDespedida()
   me.soJogar = !me.soJogar
   if (!me.soJogar && params.get('modo') === 'jogar') {
     const u = new URL(location.href)
@@ -680,21 +696,44 @@ let actions = null, room = null, roomId = ''
 const messages = []
 const sumindo = new Map() // key -> {name, seat, timer}: caiu ou recarregou; o "saiu" só aparece se não voltar logo
 const avisouVolta = new Map() // key -> até quando esperar (avisou que ia recarregar)
-const saiuDeVez = new Set() // keys que avisaram que estão saindo (trocar de canal): "saiu" na hora
 const QUEDA_MS = 12000, RECARGA_MS = 45000
+async function avisarSaida() {
+  // Dê tempo ao canal de dados para entregar a intenção antes de fechar a conexão.
+  if (!actions || !peers.size) return
+  try {
+    await Promise.race([Promise.resolve(actions.hello.send({ ...helloMsg(), sai: 1 })).then(() => sleep(90)), sleep(300)])
+  } catch {}
+}
 function someDaSala(p) {
+  if (p.key === me.key || [...peers.values()].some(x => x.key === p.key)) return
   const avisou = (avisouVolta.get(p.key) || 0) > Date.now()
-  const ms = saiuDeVez.delete(p.key) ? 0 : avisou ? RECARGA_MS : QUEDA_MS
-  evento('saiu', avisou ? `${p.name} está recarregando` : `perdeu a conexão com ${p.name}`)
-  if (!avisou) quedaDe(p.key)
-  const fim = () => {
-    sumindo.delete(p.key); avisouVolta.delete(p.key)
-    if ([...peers.values()].some(x => x.key === p.key)) return
-    sysMsg(`${p.name} saiu`); sfx('saiu', p.key); renderAll()
-  }
   clearTimeout(sumindo.get(p.key)?.timer)
-  if (!ms) return fim()
-  sumindo.set(p.key, { name: p.name, seat: p.seat, timer: setTimeout(fim, ms) })
+  avisouVolta.delete(p.key)
+  if (p.saindo) {
+    sumindo.delete(p.key)
+    const msg = p.name + (p.soJogar ? ' saiu da sala' : ' saiu da call')
+    evento('saiu', msg); sysMsg(msg); sfx('saiu', p.key)
+    return
+  }
+  evento('rede', p.name + ' está reconectando')
+  if (!avisou) quedaDe(p.key)
+  const timer = setTimeout(() => {
+    sumindo.delete(p.key)
+    if ([...peers.values()].some(x => x.key === p.key)) return
+    sysMsg(p.name + ' perdeu a conexão')
+    evento('saiu', p.name + ' não reconectou')
+    renderAll()
+  }, avisou ? RECARGA_MS : QUEDA_MS)
+  sumindo.set(p.key, { name: p.name, seat: p.seat, timer })
+}
+function renderReconexao() {
+  let aviso = $('#presencaVolta')
+  if (!sumindo.size || !room) return aviso?.remove()
+  if (!aviso) {
+    aviso = el('div', {id:'presencaVolta',role:'status'})
+    ;(document.fullscreenElement || document.body).append(aviso)
+  }
+  aviso.textContent = [...sumindo.values()].map(p => p.name).join(', ') + ' · Reconectando…'
 }
 const seen = new Set()
 let msgN = 0
@@ -731,7 +770,9 @@ async function start(pw) {
     renderAll()
     pingLoop(id)
   }
+  const salaAtiva = room
   room.onPeerLeave = id => {
+    if (room !== salaAtiva) return
     const p = peers.get(id)
     peers.delete(id)
     companheiro.onPeerLeave(id)
@@ -746,11 +787,12 @@ async function start(pw) {
   actions.hello.onMessage = (d, { peerId }) => {
     const h = lerHello(d, PEOPLE)
     if (!h) return
-    if (d.volta) avisouVolta.set(d.key, Date.now() + RECARGA_MS)
-    if (d.sai) saiuDeVez.add(d.key)
+    if (h.volta) avisouVolta.set(h.key, Date.now() + RECARGA_MS)
     if (d.perfilAtualizado) api('conta?perfis=1').then(r => { if (r?.perfis) { applyPerfis(r.perfis); refreshProfileUI() } })
     const p = peers.get(peerId) || {}
     const isNew = !p.name
+    if (h.sai) { if (p.key === h.key) p.saindo = true; return }
+    if (p.saindo) return
     const name = h.name
     const mudouVoz = isNew || p.soJogar !== h.soJogar
     Object.assign(p, { key: h.key, name, soJogar: h.soJogar, speaking: h.speaking, muted: h.muted, deaf: h.deaf, away: h.away, seat: h.seat, typing: h.typing, hidden: h.hidden, mesa: h.mesa })
@@ -763,7 +805,12 @@ async function start(pw) {
     if (sus) { cortaOutros(); if (h.key === sus.key) actions.sus.send({ on: true, para: sus.key }, { target: peerId }) }
     const voltou = sumindo.has(d.key)
     if (voltou) { clearTimeout(sumindo.get(d.key).timer); sumindo.delete(d.key); avisouVolta.delete(d.key) }
+    if (voltou) toast(name + ' reconectou', 1800)
     if (isNew) voltaFim()
+    else if (mudouVoz && h.key !== me.key) {
+      sysMsg(name + (h.soJogar ? ' saiu da call e continua na sala' : ' entrou na call'))
+      sfx(h.soJogar ? 'saiu' : 'entrou', h.key)
+    }
     if (isNew) { if (!voltou && !voltandoAgora()) { sysMsg(`${name} entrou`); sfx('entrou', d.key) }; evento('entrou', voltou ? `${name} voltou` : `conectou com ${name}`); conectadoDesde.set(peerId, Date.now()); faixa?.entrouAlguem(d.key, name); coup?.entrouAlguem(d.key); descarte?.entrouAlguem(d.key); parPerfeito?.entrouAlguem(d.key); amigosDeBosta?.entrouAlguem(d.key); dobradinha?.entrouAlguem(d.key); douLheUma?.entrouAlguem(d.key); naTesta?.entrouAlguem(d.key); quadro?.entrouAlguem(d.key); agentes?.entrouAlguem(d.key); impostor?.entrouAlguem(d.key); umaPalavra?.entrouAlguem(d.key) }
     applyPeerVols(); applyTileVols()
     renderAll()
@@ -947,7 +994,7 @@ function askSeat(msg) {
 }
 function pickSeat(key, name) {
   me.key = key; me.name = name
-  login(roomPw, key, name)
+  login(roomPw, key, name).then(() => clube.iniciar())
   $('#seatModal').hidden = true
   renderAccountBadge(); sendHello(); renderSeats(); loadPrefs()
 }
@@ -961,6 +1008,14 @@ let myShare = null // {stream, kind, game, video?, cleanup, subs?}
 /* ---------- Controles sobre o vídeo ---------- */
 const peerQuality = new Map()
 function playerInfo(id) { return id === selfId ? myShare : shareInfo.get(id) }
+const sessaoClube = criarSessaoClube(me, clube.sessao)
+setInterval(() => {
+  const id = focusId || (tiles.size === 1 ? tiles.keys().next().value : null)
+  const video = tiles.get(id)?.video, info = id && playerInfo(id)
+  const pausado = id === selfId ? nfxDe(myShare)?.paused || myShare?.video?.paused : info?.paused
+  const ativa = room && !document.hidden && !foco && video && !video.paused && video.readyState >= 2 && !pausado
+  sessaoClube.observar(ativa ? info?.midia : null, id === selfId, performance.now())
+}, 5000)
 function playerTime(id) {
   const info = playerInfo(id)
   const n = id === selfId && nfxDe(myShare)
@@ -1090,7 +1145,7 @@ function nfxAcoes(id, tile, n, pode) {
     // fim do episódio: capa, o que vocês viram e a nota da sala (1 a 5 estrelas, cada um dá a sua)
     const md = playerInfo(id)?.midia, minha = (tile.minhaNota ||= {})[v.id] || 0
     const rotulo = el('span', { className: 'nota-rotulo', textContent: minha ? ROTULO_NOTA[minha] : 'Toque para dar a sua' })
-    const estrelas = linhaEstrelas(minha, n => { tile.minhaNota[v.id] = n; playerCommand(id, 'estrela', { id: v.id, v: n }); box.dataset.k = ''; updatePlayer(id) }, rotulo)
+    const estrelas = linhaEstrelas(minha, n => { tile.minhaNota[v.id] = n; sessaoClube.avaliar(md); playerCommand(id, 'estrela', { id: v.id, v: n }); box.dataset.k = ''; updatePlayer(id) }, rotulo)
     const quem = Object.entries(v.nk || {})
     const visto = md ? el('div', { className: 'nfx-visto' },
       md.poster ? el('img', { src: md.poster.replace('/poster/small/', '/poster/medium/'), alt: '' }) : '',
@@ -1911,28 +1966,12 @@ function gradeJogos(abrir) {
     const jogo = JOGOS[id]
     const b = el('button', { type: 'button', className: 'jogosmenu__card', style: `--n:${n};--brilho:${brilho[id] || '#fff'}`, onclick: () => abrir(id) },
       el('img', { src: jogo.capa, alt: '', draggable: false }),
-      el('span', { className: 'jogosmenu__info' }, el('b', { textContent: jogo.nome }),
+      el('span', { className: 'jogosmenu__info' }, el('b', { textContent: jogo.nome }), el('span', {className:'jogos-progresso'},icon('trophy'),el('span',{textContent:clube.progresso(id)})),
         el('small', {}, id === 'faixa' ? '' : icon('user'), limite)),
-      el('em', { hidden: true }), el('span', { className: 'galeria-dica', textContent: DESC_JOGO[id] }), el('i', { className: 'jogosmenu__reflexo' }))
+      el('em', { hidden: true }), el('span', { className: 'galeria-dica', textContent: DESC_JOGO[id] }))
     b.dataset.jogo = id
     grade.append(b)
   })
-  // A capa inclina na direção do ponteiro e o reflexo acompanha.
-  if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
-    grade.addEventListener('pointermove', e => {
-      const b = e.target.closest('.jogosmenu__card')
-      if (!b) return
-      const r = b.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
-      b.style.setProperty('--rx', ((.5 - y) * 10).toFixed(2) + 'deg')
-      b.style.setProperty('--ry', ((x - .5) * 12).toFixed(2) + 'deg')
-      b.style.setProperty('--mx', (x * 100).toFixed(1) + '%')
-      b.style.setProperty('--my', (y * 100).toFixed(1) + '%')
-    })
-    grade.addEventListener('pointerout', e => {
-      const b = e.target.closest('.jogosmenu__card')
-      if (b && !b.contains(e.relatedTarget)) for (const v of ['--rx', '--ry']) b.style.removeProperty(v)
-    })
-  }
   atualizaGrade(grade)
   return grade
 }
@@ -3128,7 +3167,7 @@ function renderNet() {
   if (rostos.dataset.k !== k) { rostos.dataset.k = k; rostos.replaceChildren(...keys.slice(0, 5).map(x => pfpImg(x, 22))) }
   st.title = keys.map(x => person(x).nome).join(', ')
 }
-function renderAll() { atualizaGrade(); renderSeats(); renderNet(); try { renderCallbar() } catch {}; renderLateral() }
+function renderAll() { renderReconexao(); atualizaGrade(); renderSeats(); renderNet(); try { renderCallbar() } catch {}; renderLateral() }
 
 /* ---------- Faixa da call: tempo de call, tempo online e conexão de cada um ---------- */
 const durTxt = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return m < 1 ? 'agora' : m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}` }
@@ -4244,7 +4283,7 @@ function menuPerfil(ancora) {
   const item = (ic, txt, fn, cls) => { const b = el('button', { type: 'button', className: cls || '' }, icon(ic), el('span', { textContent: txt })); b.addEventListener('click', () => { m.remove(); fn() }); return b }
   const m = el('div', { className: 'perfil-menu', role: 'menu' },
     el('header', {}, pfpImg(me.key, 44, me.name), el('div', {}, el('b', { textContent: me.name }), el('small', { textContent: me.soJogar ? 'Só jogar · ' + canalNome(canal) : `🔊 ${canalNome(canal)}` }))),
-    item('trophy', 'Loja e troféus', clube.abrir),
+    item('trophy', 'Conquistas e loja', clube.abrir),
     item('user', 'Minha conta', () => { abreAjustes(); mostraAjuste('conta') }),
     item('settings', 'Configurações', () => abreAjustes()),
     el('i', { className: 'perfil-menu__sep' }),
@@ -4339,10 +4378,10 @@ async function switchCanal(id, peloAdmin) {
   // sai da sala atual
   clearInterval(presTimer); clearInterval(pollTimer); pollTimer = 0
   if (roomId && me.key) api('sala', { method: 'POST', body: { op: 'saiu', r: roomId, key: me.key } })
-  try { actions?.hello.send({ ...helloMsg(), sai: 1 }) } catch {}
+  await avisarSaida()
   stopShare(true); endMidia(false)
   try { room?.leave() } catch {}
-  sumindo.forEach(s => clearTimeout(s.timer)); sumindo.clear(); avisouVolta.clear(); saiuDeVez.clear()
+  sumindo.forEach(s => clearTimeout(s.timer)); sumindo.clear(); avisouVolta.clear(); renderReconexao()
   room = null; actions = null
   ;[...peers.keys()].forEach(dropVoice); peers.clear()
   ;[...shareInfo.keys()].forEach(k => removeTile(k, true)); shareInfo.clear()
@@ -4414,20 +4453,26 @@ function sairDaCall() {
   leave(me.soJogar ? 'Quando quiser jogar de novo, é só voltar.' : 'Ninguém mais te ouve. Quando quiser, é só voltar.')
 }
 $('#btnSairCall').addEventListener('click', sairDaCall)
-function leave(msg) {
+async function leave(msg) {
+  if (!room || document.body.classList.contains('locked')) return
+  const envio = avisarSaida()
   clearInterval(presTimer); clearInterval(pollTimer); pollTimer = 0
   if (roomId && me.key) api('sala', { method: 'POST', body: { op: 'saiu', r: roomId, key: me.key } })
   stopShare(true)
-  sfx('euSai')
-  try { room?.leave() } catch {}
-  room = null; actions = null
+  somDespedida()
   micOff()
+  sumindo.forEach(s => clearTimeout(s.timer)); sumindo.clear(); renderReconexao()
   $('#kickedMsg').textContent = msg
   $('#kicked').hidden = false
   document.body.classList.add('locked')
+  await envio
+  const anterior = room
+  room = null; actions = null
+  try { anterior?.leave() } catch {}
 }
 $('#logout').addEventListener('click', logout)
 async function logout() {
+  if (room) { somDespedida(); micOff(); await avisarSaida() }
   if (conta?.token) await api('conta', { method: 'POST', body: { op: 'sair', t: conta.token } })
   clearTimeout(prefsTimer)
   if (me.key) await api('prefs', { method: 'PUT', body: { k: me.key, prefs } })
@@ -4846,7 +4891,7 @@ function renderSetPrefs() {
   box.replaceChildren(abas, el('div', { className: 'setp-painel', role: 'tabpanel' }, ...atual[1]()))
 }
 
-const naGaleria = () => me.soJogar && !imersivo() && !theater.classList.contains('curtain-open') && !$('#empty').hidden && !$('#empty').inert
+const naGaleria = () => me.soJogar && !theater.classList.contains('curtain-open') && !$('#empty').hidden && !$('#empty').inert
 const chatVisible = () => naGaleria() ? theater.classList.contains('galeria-chat') : !theater.classList.contains('no-chat')
 // Chat escondido = modo teatro (a tela ocupa a largura); chat à mostra = layout normal. Não há mais botão de teatro.
 function setChat(show, quiet) {

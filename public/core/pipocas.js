@@ -1,3 +1,4 @@
+import { desafios, feitos, cinema, registrarSessao } from './desafios.js'
 import { JOGOS } from './jogos.js'
 // Catálogo compartilhado entre a vitrine e a conta. Somente o servidor debita o saldo.
 export const itens = [
@@ -11,7 +12,7 @@ export const itens = [
 
 // Cada linha é uma família: a mesma estatística com metas crescentes (bronze, prata, ouro, platina).
 export const categorias = [
-  ['sessao','Sessão','🎬'], ['vitoria','Vitórias','🏆'], ['social','Turma','🤝'], ['maratona','Maratona','🍿'], ['explorar','Explorador','🗺️'],
+  ['cinema','Filmes e séries',''], ['sessao','Sessão','🎬'], ['vitoria','Vitórias','🏆'], ['social','Turma','🤝'], ['maratona','Maratona','🍿'], ['explorar','Explorador','🗺️'],
   ['jogos','Por jogo','🎮'], ['im','Impostor','🕵️'], ['up','Uma Palavra','💬'], ['colecao','Coleção','💎'], ['mestre','Mestre','👑'],
 ].map(([id,nome,icone])=>({id,nome,icone}))
 const familias = [
@@ -45,7 +46,7 @@ const familias = [
 ]
 export const NIVEIS = ['bronze','prata','ouro','platina']
 export const trofeus = familias.flatMap(([cat,stat,icone,metas,jogo]) => metas.map(([meta,nome,desc,premio,secreto],i) =>
-  ({ id:stat+meta, cat, stat, meta, nome, desc, premio, icone, nivel:NIVEIS[i], secreto:!!secreto, jogo })))
+  ({ id:stat+meta, cat, stat, meta, nome, desc, premio, icone, nivel:NIVEIS[i], secreto:!!secreto, jogo: jogo || (['im','up'].includes(cat) ? cat : undefined) }))).concat([...desafios,...cinema].map(t=>({...t,id:t.stat+'_'+t.meta})))
 // XP vem dos troféus: o nível cresce mais devagar a cada etapa.
 export const TITULOS = ['Figurante','Pipoqueiro','Cinéfilo','Crítico','Diretor','Estrela','Lenda']
 export function nivel(c) {
@@ -58,7 +59,10 @@ export const carteira = () => ({ saldo: 20, stats: {}, jogos: [], recentes: [], 
 export function atualizar(c, pedido) {
   const {tipo, id, jogo, marcas} = pedido
   const somar = (stat,n=1) => { c.stats[stat] = (c.stats[stat] || 0) + n }
-  if (tipo === 'fim') {
+  const agora = new Date(Date.now() - 3 * 36e5), dia = agora.toISOString().slice(0, 10)
+  if (tipo === 'sessao') {
+    if (!registrarSessao(c,pedido,dia,somar)) return false
+  } else if (tipo === 'fim') {
     if (!['im','up','coup','dc','pp','ab','db','du','qq','ag','nt','faixa'].includes(jogo) ||
       typeof id !== 'string' || !id || id.length > 96 || c.recentes.includes(jogo + ':' + id)) return false
     c.recentes.unshift(jogo + ':' + id)
@@ -69,7 +73,9 @@ export function atualizar(c, pedido) {
     c.saldo += 5; somar('ganhas', 5)
     somar('n_' + jogo)
     // Dia e hora no fuso de Brasília, para maratona e madrugada.
-    const agora = new Date(Date.now() - 3 * 36e5), dia = agora.toISOString().slice(0, 10)
+    if (Array.isArray(marcas?.feitos)) for (const d of desafios) {
+      if (d.jogo === jogo && marcas.feitos.includes(d.stat)) somar(d.stat)
+    }
     if (c.dia !== dia) { c.dia = dia; c.hoje = 0; somar('dias') }
     if (agora.getUTCDay() === 5 && agora.getUTCHours() >= 18) somar('sextou')
     c.amigos ||= []
@@ -142,5 +148,6 @@ export function resultado(jogo, v, k) {
     marcas.perfeita = certas.length === v.total
     marcas.venceu = certas.length > v.total / 2
   }
+  marcas.feitos = feitos(jogo,v,k,marcas.venceu)
   return {tipo:'fim', jogo, id, marcas}
 }

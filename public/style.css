@@ -3388,7 +3388,7 @@ img.diary__tempo-ic { object-fit: contain; border-radius: 2px; }
 
 /* Galeria. A área do cinema volta ao tamanho original ao abrir uma mesa ou uma projeção. */
 .galeria-acoes, .galeria-fechar, .empty__box > .jogosmenu__grade { display: none; }
-body.so-jogar #theater:not(:fullscreen,.palco,.curtain-open):has(#empty:not([hidden],[inert])) {
+body.so-jogar #theater:not(.curtain-open):has(#empty:not([hidden],[inert])) {
   display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto; align-items: start;
   background: #0e0e12; width: 100%; padding: 0 !important; max-width: none; gap: 0;
   & .stage { width: 100%; display: block; min-height: 0; height: auto; max-width: none; }
@@ -3434,11 +3434,11 @@ body.so-jogar #theater:not(:fullscreen,.palco,.curtain-open):has(#empty:not([hid
 dialog.jogosmenu { width: min(1180px,95vw,144dvh); }
 .jogosmenu .jogosmenu__grade { gap: 12px; }
 @media (max-width: 999px) {
-  body.so-jogar #theater:not(:fullscreen,.palco,.curtain-open):has(#empty:not([hidden],[inert])) #screenInner { height: calc(100dvh - 64px); }
+  body.so-jogar #theater:not(.curtain-open):has(#empty:not([hidden],[inert])) #screenInner { height: calc(100dvh - 64px); }
   .jogosmenu__grade, .so-jogar .empty__box > .jogosmenu__grade { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @media (max-width: 620px) {
-  body.so-jogar #theater:not(:fullscreen,.palco,.curtain-open):has(#empty:not([hidden],[inert])) .empty__box { padding: 14px 12px 32px; }
+  body.so-jogar #theater:not(.curtain-open):has(#empty:not([hidden],[inert])) .empty__box { padding: 14px 12px 32px; }
   .jogosmenu__grade, .so-jogar .empty__box > .jogosmenu__grade { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .galeria-acoes { gap: 6px; }
   .galeria-acoes button { padding: 0 10px; height: 36px; }
@@ -3487,25 +3487,6 @@ dialog.clube { width:min(760px,95vw); max-height:90dvh; padding:clamp(16px,3vw,3
 @media(max-width:599px) {
   .theater.im-on:not(:fullscreen,.palco) #screenInner:has(> .im--on:not(.mesa-oculta)) { height:clamp(475px,calc(100dvh - 232px),760px) }
 }
-
-/* ===== Galeria: cada capa entra em sequência, inclina com o ponteiro e acende na cor do seu jogo ===== */
-.so-jogar .empty__box h2 { font-family: 'Bricolage Grotesque', Inter, system-ui, sans-serif; font-weight: 800; letter-spacing: -.04em; }
-.so-jogar .empty__box h2::after { content: ''; display: inline-block; width: .32em; height: .32em; margin-left: .12em; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 18px #ff5a4a; animation: gal-ponto 2.4s ease-in-out infinite; }
-@keyframes gal-ponto { 50% { opacity: .35; scale: .7 } }
-.jogosmenu__grade { perspective: 1100px; }
-.jogosmenu__card { --rx: 0deg; --ry: 0deg; transform-style: preserve-3d; transform: rotateX(var(--rx)) rotateY(var(--ry)); transition: transform .35s cubic-bezier(.2,.9,.3,1.2), box-shadow .3s;
-  animation: gal-entra .7s calc(var(--n, 0) * 55ms) cubic-bezier(.2,1.1,.3,1) backwards; }
-@keyframes gal-entra { from { opacity: 0; transform: translateY(40px) rotateX(-28deg) scale(.88); filter: blur(6px) } }
-.jogosmenu__card:is(:hover,:focus-visible) { transform: translateY(-6px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.03); z-index: 2;
-  box-shadow: 0 0 0 2px var(--brilho), 0 18px 40px -8px color-mix(in srgb, var(--brilho) 70%, transparent), 0 30px 60px #000a; transition-duration: .12s, .3s; }
-.jogosmenu__card:is(:hover,:focus-visible) img { transform: scale(1.08); }
-.jogosmenu__reflexo { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; mix-blend-mode: soft-light;
-  background: radial-gradient(circle at var(--mx, 50%) var(--my, 30%), #fff 0, #fff8 12%, transparent 45%); }
-.jogosmenu__card::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, #ffffff55 48%, transparent 60%); translate: -120% 0; }
-.jogosmenu__card:is(:hover,:focus-visible) .jogosmenu__reflexo { opacity: .9; }
-.jogosmenu__card:is(:hover,:focus-visible)::after { translate: 120% 0; transition: translate .75s ease-out; }
-.jogosmenu__card em { animation: gal-vivo 1.6s ease-in-out infinite; }
-@keyframes gal-vivo { 50% { box-shadow: 0 0 0 4px #a6ffce33 } }
 
 /* ===== Carregamentos com cara de cada jogo ===== */
 .jogo-carregando { --brilho: #ffe3a3; perspective: 900px; animation: carga-abre .35s ease-out both; }
@@ -3564,314 +3545,121 @@ dialog.clube { width:min(760px,95vw); max-height:90dvh; padding:clamp(16px,3vw,3
   .jogosmenu__card, .jogo-carregando, .jogo-carregando *, .jogo-carregando::before, .carregando__feixe { animation: none !important; }
 }
 
-/* ===== Sala de troféus ===== */
-dialog.clube { width: min(860px,95vw); }
-.clube h2 { font-family: 'Bricolage Grotesque', Inter, sans-serif; }
-.clube header strong { animation: clube-pipoca 2.6s ease-in-out infinite; display: inline-block; }
-@keyframes clube-pipoca { 0%, 80%, 100% { transform: none } 85% { transform: translateY(-5px) rotate(-8deg) } 90% { transform: translateY(0) rotate(5deg) } }
-.clube > nav { margin: 16px 0 6px; }
-.clube.anima section > article { animation: clube-entra .45s calc(var(--k, 0) * 40ms) cubic-bezier(.2,1.2,.4,1) backwards; transition: transform .25s cubic-bezier(.3,1.6,.5,1), border-color .2s; }
-.clube section > article:hover { transform: translateY(-4px); border-color: #ffffff30; }
-@keyframes clube-entra { from { opacity: 0; transform: translateY(14px) scale(.97) } }
-.clube-barra { height: 7px; border-radius: 9px; background: #ffffff14; overflow: hidden; }
-.clube-barra i { display: block; height: 100%; width: calc(var(--p, 0) * 100%); border-radius: inherit; background: linear-gradient(90deg, #ffb347, #ffe18a); box-shadow: 0 0 10px #ffc96b88; }
-.clube.anima .clube-barra i { animation: clube-enche 1s .2s cubic-bezier(.2,.9,.3,1) backwards; }
-@keyframes clube-enche { from { width: 0 } }
-
-.clube-perfil { display: grid; grid-template-columns: auto 1fr auto; gap: 18px; align-items: center; margin: 14px 0 4px; padding: 18px; border-radius: 18px;
-  background: radial-gradient(ellipse at 0 0, #ffb3472a, transparent 60%), linear-gradient(120deg, #241b26, #17151e); border: 1px solid #ffffff14; }
-.clube-anel { position: relative; width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center;
-  background: conic-gradient(#ffd166 calc(var(--p) * 360deg), #ffffff18 0); }
-.clube.anima .clube-anel { animation: clube-gira-in 1s cubic-bezier(.2,1,.3,1) backwards; }
-@keyframes clube-gira-in { from { transform: rotate(-120deg) scale(.6); opacity: 0 } }
-.clube-anel > :first-child { width: 62px !important; height: 62px !important; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 4px #1b1720; }
-.clube-anel b { position: absolute; right: -4px; bottom: -4px; min-width: 26px; height: 26px; padding: 0 6px; display: grid; place-items: center; border-radius: 99px; background: #ffd166; color: #2a1a10; font: 800 13px Inter, sans-serif; box-shadow: 0 0 0 3px #1b1720; }
-.clube-perfil small { color: #ffcf7a; font-weight: 700; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; }
-.clube-perfil strong { display: block; font: 800 24px/1.1 'Bricolage Grotesque', Inter, sans-serif; letter-spacing: -.03em; margin: 2px 0 9px; }
-.clube-perfil > div > span { display: block; margin-top: 6px; font-size: 12px; color: #a9a3b6; }
-.clube-placar { display: grid; grid-template-columns: repeat(2, auto); gap: 8px 18px; }
-.clube-placar span { display: grid; }
-.clube-placar b { font: 800 20px 'Bricolage Grotesque', Inter, sans-serif; }
-.clube-placar small { color: #a9a3b6; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 11px; }
-.clube-chips { flex-wrap: wrap; gap: 6px !important; margin: 14px 0; }
-.clube-chips button { border-radius: 99px; padding: 7px 12px; font-size: 12px; }
-.clube-grupo h3 { display: flex; align-items: baseline; gap: 10px; margin: 18px 0 10px; font: 800 17px 'Bricolage Grotesque', Inter, sans-serif; }
-.clube-grupo h3 small { color: #8f899c; font: 600 12px Inter, sans-serif; }
-.clube .clube-trofeus { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.clube .clube-trofeu { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center; padding: 14px; }
-.clube .clube-trofeu > div:nth-of-type(1) { display: grid; gap: 2px; }
-.clube .clube-trofeu span { margin: 0; font-size: 12.5px; }
-.clube .clube-trofeu .clube-barra, .clube .clube-trofeu small { grid-column: 1 / -1; }
-.clube .clube-trofeu small { display: flex; justify-content: space-between; }
-.clube .clube-trofeu small em { font-style: normal; }
-.clube .clube-trofeu.ganho { background: linear-gradient(120deg, #ffcc6316, #ffffff06); border-color: #ffcc6355; }
-.clube .clube-trofeu.ganho small em:first-child { color: #9ff0bd; font-weight: 700; }
-.clube .clube-trofeu.novo { box-shadow: 0 0 0 1px #ffd166, 0 0 26px #ffd16644; }
-.clube .clube-trofeu.novo::after { content: 'novo'; position: absolute; top: 8px; right: 10px; font: 800 10px Inter; text-transform: uppercase; letter-spacing: .1em; color: #2a1a10; background: #ffd166; padding: 2px 7px; border-radius: 99px; }
-.clube .clube-trofeu { position: relative; }
-
-.clube-medalha { --m1: #e2a46f; --m2: #8a4f27; position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), conic-gradient(from 200deg, var(--m1), var(--m2), var(--m1), var(--m2), var(--m1));
-  box-shadow: inset 0 0 0 3px #0003, inset 0 -4px 6px #0004, 0 6px 14px #0006; }
-.clube-medalha i { font-style: normal; font-size: 24px; filter: drop-shadow(0 2px 1px #0006); }
-.clube-medalha--prata { --m1: #f1f3f8; --m2: #8c94a6; }
-.clube-medalha--ouro { --m1: #ffe082; --m2: #c78a12; }
-.clube-medalha--platina { --m1: #c9fff4; --m2: #6a8cff; }
-.clube-medalha.apagada { filter: grayscale(1) brightness(.45); box-shadow: inset 0 0 0 3px #0005; }
-.clube-trofeu.ganho .clube-medalha::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(115deg, transparent 35%, #fff9 50%, transparent 62%) no-repeat; background-size: 260% 100%; animation: clube-brilho 3.2s ease-in-out infinite; }
-@keyframes clube-brilho { 0%, 55% { background-position: 140% 0 } 100% { background-position: -60% 0 } }
-
-/* Comemoração ao desbloquear */
-.clube-festa { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: #05030acc; backdrop-filter: blur(6px); cursor: pointer; animation: festa-abre .3s both; overflow: hidden; }
-@keyframes festa-abre { from { opacity: 0 } }
-.clube-festa__raios { position: absolute; width: 140vmax; height: 140vmax; background: repeating-conic-gradient(#ffd16622 0 8deg, transparent 8deg 22deg); mask: radial-gradient(circle, #000 0, transparent 55%); animation: festa-gira 14s linear infinite; }
-@keyframes festa-gira { to { rotate: 360deg } }
-.clube-festa__card { position: relative; display: grid; justify-items: center; gap: 6px; padding: 34px 42px 28px; border-radius: 26px; text-align: center; color: #fff6e6;
-  background: linear-gradient(160deg, #2c2130, #15121b); border: 1px solid #ffd16655; box-shadow: 0 30px 80px #000c, 0 0 60px #ffb34733; animation: festa-card .7s cubic-bezier(.2,1.5,.4,1) both; font-family: Inter, sans-serif; }
-@keyframes festa-card { from { opacity: 0; transform: scale(.4) translateY(60px) rotate(-8deg) } }
-.clube-festa__card .clube-medalha { width: 110px; height: 110px; margin-bottom: 10px; animation: festa-moeda 1.1s .2s cubic-bezier(.2,1.2,.3,1) both; }
-.clube-festa__card .clube-medalha i { font-size: 50px; }
-@keyframes festa-moeda { from { transform: perspective(500px) rotateY(-540deg) scale(.3) } }
-.clube-festa__card small { text-transform: uppercase; letter-spacing: .16em; font-size: 11px; font-weight: 700; color: #ffcf7a; }
-.clube-festa__card b { font: 800 30px/1.1 'Bricolage Grotesque', Inter, sans-serif; letter-spacing: -.03em; }
-.clube-festa__card span { color: #c9c2d4; font-size: 14px; max-width: 280px; }
-.clube-festa__card strong { margin-top: 8px; padding: 6px 14px; border-radius: 99px; background: #ffd166; color: #2a1a10; font-weight: 800; animation: festa-sobe .5s .8s cubic-bezier(.3,1.8,.5,1) both; }
-@keyframes festa-sobe { from { opacity: 0; transform: translateY(14px) scale(.6) } }
-.clube-festa__card--ouro { border-color: #ffd166; } .clube-festa__card--platina { border-color: #a5c4ff; box-shadow: 0 30px 80px #000c, 0 0 70px #7fa8ff55; }
-.clube-festa__confete i { position: absolute; top: -20px; left: var(--x); width: 9px; height: 14px; background: var(--c); border-radius: 2px; animation: festa-cai calc(1.6s + var(--i) * 45ms) calc(var(--i) * 35ms) cubic-bezier(.3,.6,.5,1) both; }
-@keyframes festa-cai { from { transform: translateY(0) rotate(0) } to { transform: translateY(110vh) rotate(calc(var(--i) * 70deg + 300deg)); opacity: .2 } }
-@media (max-width: 620px) {
-  .clube-perfil { grid-template-columns: auto 1fr; }
-  .clube-placar { grid-column: 1 / -1; grid-template-columns: repeat(4, 1fr); }
-  .clube .clube-trofeus { grid-template-columns: 1fr; }
+/* Capas sem selos sobre a arte. */
+.jogosmenu__grade .jogosmenu__card { border-radius:14px; background:#1b1c23; box-shadow:0 0 0 1px #ffffff0f; transition:box-shadow .22s,transform .22s; animation:capa-entra .34s calc(var(--n)*24ms) backwards }
+@keyframes capa-entra { from {opacity:0;transform:translateY(10px)} }
+.jogosmenu__grade .jogosmenu__card:is(:hover,:focus-visible) { box-shadow:0 0 0 2px var(--brilho),0 10px 26px #0006; transform:translateY(-3px) }
+.jogosmenu__grade .jogosmenu__card img { aspect-ratio:1.79; object-position:center }
+.jogosmenu__info,.jogos-progresso { display:flex; align-items:center; gap:5px }
+.jogosmenu__info { padding:9px 13px; justify-content:space-between; color:#bcc1ce; font:600 12px/1.2 Inter,system-ui,sans-serif }
+.jogosmenu__info small { position:static; padding:0; background:none; color:inherit; font:inherit; order:-1 }
+.jogos-progresso svg { color:#f4c474 }
+.jogosmenu__grade .galeria-dica { bottom:32px; padding:26px 12px 10px }
+@media(max-width:620px){.jogosmenu__info{padding:7px 10px;font-size:11px}.jogosmenu__grade .jogosmenu__card img{aspect-ratio:1.55}}
+#presencaVolta {position:fixed; z-index:2147483000; top:16px; left:50%; transform:translateX(-50%); background:#221f1b; color:#ffda93; padding:10px 16px; border:1px solid #ffc46066; border-radius:14px; font:600 14px system-ui; pointer-events:none}
+/* Biblioteca de conquistas */
+dialog.clube { --ouro:#ffcf7c; --cinza:#a5acbd; width:min(1090px,96vw); max-width:96vw; max-height:94dvh; padding:0; border-radius:22px; background:#101117; box-shadow:0 25px 110px #000c; color:#f4f4fa; scrollbar-width:thin; font:500 14px/1.4 Inter,system-ui,sans-serif }
+dialog.clube[open] {display:flex; flex-direction:column}
+.clube header {padding:15px 22px;flex:none; background:#16171f;border-bottom:1px solid #ffffff12}
+.clube header nav { margin-right:auto; gap:4px }
+.clube header nav button {background:none; color:#b3b7c5}
+.clube header nav [aria-pressed=true] {background:#ffffff10;color:white}
+.clube header button:last-child:not(nav *){font-size:21px;line-height:15px}
+.clube > section,.clube > p { margin:16px 22px }
+.clube-topo {padding:22px 32px; flex:none; background:#05050c url('assets/conquistas/cabine.webp') right 51%/auto 138% no-repeat}
+.clube-topo small {color:var(--ouro);text-transform:uppercase;font:750 11px Inter,sans-serif;letter-spacing:.16em}
+.clube-topo h3 {font-size:35px;letter-spacing:-.04em;margin:3px 0 8px;line-height:1.3}
+.clube-topo h3 span {color:#e2e3ee; font-size:23px}
+.clube-topo > span {display:block;color:#c2c6d6;font-size:12px;margin-top:8px}
+.clube progress {display:block;appearance:none;background:#ffffff1f;border:0;border-radius:6px;height:5px;overflow:hidden;margin:0}
+.clube progress::-webkit-progress-bar {background:transparent}
+.clube progress::-webkit-progress-value {background:var(--ouro);border-radius:5px}
+.clube-topo progress {width:min(350px,50%)}
+.clube-painel {display:grid; grid-template-columns:222px minmax(0,1fr);height:clamp(300px,61dvh,570px); min-height:230px; border-top:1px solid #ffffff10}
+.clube-grupos,.clube-lista {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#454652 transparent}
+.clube-grupos {padding:13px 9px;border-right:1px solid #ffffff12; background:#13141b}
+.clube-grupos button {display:flex;align-items:center;width:100%;gap:9px;background:none;padding:8px 9px;text-align:left; font-weight:550;color:#d9ddea}
+.clube-grupos button[aria-pressed=true] {background:#ffcf7c1c;color:var(--ouro)}
+.clube-grupos small {margin-left:auto;color:var(--cinza);font-variant-numeric:tabular-nums}
+.distintivo {display:block;flex:none;width:28px;aspect-ratio:1;background:url('assets/conquistas/artes.webp') 0 0/600% 600%;border-radius:7px; box-shadow:inset 0 0 0 1px #ffffff15}
+.clube-miolo {display:flex;flex-direction:column;min-height:0}
+.clube-sub {display:flex;align-items:center;justify-content:space-between; padding:16px 20px}
+.clube-sub h3 {font:700 19px Inter,system-ui;margin:0;letter-spacing:-.03em}
+.clube select {background:#21222b;color:#e3e4ee;border:1px solid #ffffff12;padding:7px 10px;border-radius:8px;font:600 12px system-ui}
+.clube-lista {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:0 18px 20px;align-content:start}
+.clube article.feito {display:flex; flex-direction:row;gap:14px;padding:15px;align-items:center;background:#1a1b24;border:1px solid #ffffff0b;border-radius:15px;transition:background .2s}
+.clube article.feito:hover {background:#222430}
+.feito .distintivo {width:clamp(61px,6.3vw,83px);border-radius:14px;filter:saturate(.76);transition:filter .3s,transform .3s}
+.feito:hover .distintivo,.obtida .distintivo {filter:none;transform:scale(1.035)}
+.clube article.obtida {border-color:#ffcf7c47;background:linear-gradient(110deg,#372d21,#201f24 72%)}
+.feito-info {flex:1;min-width:0;display:flex;flex-direction:column;align-self:stretch;gap:4px}
+.feito-info > small {display:flex;justify-content:space-between;gap:3px;align-items:center}
+.feito-info em {font:650 9px system-ui;text-transform:uppercase;letter-spacing:.08em;color:#dba886}
+.prata em {color:#c5d0dc}.ouro em {color:var(--ouro)}.platina em {color:#91e6f5}
+.clube article.feito b {font-size:16px;line-height:1.22;letter-spacing:-.02em;margin:0}
+.clube article.feito span {font-size:12px;line-height:1.35;color:#bdc0d0;margin:0 0 7px}
+.feito footer {display:flex;gap:9px;align-items:center;margin-top:auto}
+.feito footer progress {width:auto;flex:1;min-width:0}
+.clube .feito footer small {font-size:11px;color:#bfc3d1}
+.feito footer strong {margin-left:auto;color:var(--ouro);font-size:11px;white-space:nowrap}
+.clube-sons {display:flex;gap:6px;align-items:center;padding:12px 20px;flex-wrap:wrap}
+.clube-sons div {margin-right:auto}
+.clube-sons small {display:block;color:var(--cinza)}
+@media(max-width:930px){.clube-lista{grid-template-columns:1fr}.clube-painel{grid-template-columns:195px minmax(0,1fr)}}
+@media(max-width:700px){
+  .clube header {padding:9px 10px;gap:5px;flex-wrap:wrap}
+  .clube header nav {width:100%;order:1}
+  .clube header nav button {flex:1}
+  .clube header strong {margin-right:auto}
+  .clube-topo {padding:15px;background-size:auto 112%;background-position:right center}
+  .clube-topo h3 {font-size:25px}.clube-topo h3 span{font-size:16px}
+  .clube-topo > span {font-size:10px}
+  .clube-painel {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);min-width:0}
+  .clube-grupos {display:flex;gap:5px; padding:8px;max-width:100%;min-width:0}
+  .clube-grupos button {width:auto;flex:none;gap:6px;padding:6px}
+  .clube-grupos .distintivo {width:23px}
+  .clube-miolo {min-width:0}
+  .clube-lista {padding:0 9px 10px}
+  .clube-sub {padding:10px 13px}
+  .clube-sub h3 {font-size:16px}
+  .clube article.feito {padding:11px;gap:11px}
+  .clube-sons {padding:10px}
+  .clube-sons button {font-size:11px}
 }
-@media (prefers-reduced-motion: reduce) { .clube *, .clube-festa, .clube-festa * { animation: none !important; } }
-.clube-placar span { display: flex; align-items: baseline; gap: 5px; }
-
-/* ===== Sala de troféus: visão geral, vitrine e trilhas por jogo ===== */
-dialog.clube { width: min(940px,95vw); background: radial-gradient(ellipse at 100% 0, #4a2a3c, transparent 45%), radial-gradient(ellipse at 0 100%, #1d2c4a, transparent 50%), #13121a; }
-.clube-perfil { grid-template-columns: auto 1fr auto; }
-.clube-vitrine { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding-top: 14px; border-top: 1px solid #ffffff12; flex-wrap: wrap; }
-.clube-vitrine > small { margin-right: 4px; }
-.clube-vitrine span { display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 4px; border-radius: 99px; background: #ffffff0a; }
-.clube-vitrine .clube-medalha { width: 30px; height: 30px; box-shadow: inset 0 0 0 2px #0003, 0 2px 6px #0006; }
-.clube-vitrine .clube-medalha i { font-size: 14px; }
-.clube-vitrine .clube-medalha::before { display: none; }
-.clube-vitrine b { font-size: 12.5px; }
-.clube-chips button { display: inline-flex; align-items: center; gap: 6px; }
-.clube-chips em { font-style: normal; font-size: 10.5px; padding: 1px 6px; border-radius: 99px; background: #0003; opacity: .8; }
-.clube-titulo { font: 800 17px 'Bricolage Grotesque', Inter, sans-serif; margin: 18px 0 12px; }
-
-.clube-cats { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)) !important; gap: 10px !important; }
-.clube button.clube-cat { display: grid; justify-items: center; gap: 4px; padding: 16px 8px 12px; border-radius: 16px; background: #ffffff08; border: 1px solid #ffffff10; color: #fff; transition: transform .25s cubic-bezier(.3,1.6,.5,1), background .2s; }
-.clube button.clube-cat:hover { transform: translateY(-4px); background: #ffffff14; }
-.clube-cat__anel { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px;
-  background: radial-gradient(circle, #1a1820 58%, transparent 60%), conic-gradient(#ffd166 calc(var(--p) * 360deg), #ffffff1a 0); }
-.clube-cat__anel i { font-style: normal; font-size: 24px; }
-.clube-cat b { font-size: 13px; }
-.clube-cat small { color: #9f99ad; font-size: 11.5px; font-weight: 600; }
-.clube.anima .clube-cat { animation: clube-entra .45s backwards; }
-.clube.anima .clube-cat:nth-child(n+2) { animation-delay: .04s } .clube.anima .clube-cat:nth-child(n+4) { animation-delay: .1s } .clube.anima .clube-cat:nth-child(n+6) { animation-delay: .16s } .clube.anima .clube-cat:nth-child(n+8) { animation-delay: .22s }
-
-/* fitinha atrás da medalha */
-.clube-medalha::before { content: ''; position: absolute; z-index: -1; bottom: -30%; left: 50%; width: 62%; height: 55%; translate: -50% 0;
-  background: linear-gradient(90deg, var(--fita, #c0392b) 0 46%, transparent 46% 54%, var(--fita, #c0392b) 54%); clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 80%, 50% 100%, 25% 80%, 0 100%); }
-.clube-medalha { isolation: isolate; }
-.clube-medalha--prata { --fita: #3b6fd8; } .clube-medalha--ouro { --fita: #d63a3a; } .clube-medalha--platina { --fita: #8b5cf6; } .clube-medalha--bronze { --fita: #2f8f5b; }
-.clube-medalha.apagada::before { filter: grayscale(1) brightness(.6); }
-.clube-trofeu .clube-medalha { margin-bottom: 8px; }
-
-.clube-jogos { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)) !important; gap: 12px !important; }
-.clube .clube-jogo { padding: 0; overflow: hidden; gap: 0; }
-.clube-jogo img { width: 100%; aspect-ratio: 2.2; object-fit: cover; display: block; transition: transform .4s; }
-.clube-jogo:hover img { transform: scale(1.06); }
-.clube-jogo.nunca img { filter: grayscale(.85) brightness(.55); }
-.clube-jogo > div { padding: 10px 12px 12px; display: grid; gap: 2px; }
-.clube-jogo b { font-size: 15px; }
-.clube-jogo__medalhas { display: flex; gap: 6px; margin-top: 8px; }
-.clube-jogo__medalhas .clube-medalha { width: 28px; height: 28px; box-shadow: inset 0 0 0 2px #0003, 0 2px 5px #0006; }
-.clube-jogo__medalhas .clube-medalha i { font-size: 13px; }
-.clube-jogo__medalhas .clube-medalha::before { display: none; }
-@media (max-width: 620px) {
-  .clube-cats { grid-template-columns: repeat(3, minmax(0,1fr)) !important; }
-  .clube-jogos { grid-template-columns: repeat(2, minmax(0,1fr)) !important; }
-  .clube-vitrine span:nth-child(n+3) { display: none; }
+/* Avisos fora do centro do jogo, inclusive em tela cheia. */
+.premio {position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:2147483646;width:min(355px,calc(100vw - 36px));pointer-events:none;--tom:#ffca74;--fundo:#252535; animation:premio-entra .38s cubic-bezier(.2,.85,.3,1.15) both}
+.premio-corpo {display:flex;align-items:center;gap:13px;padding:13px 12px 13px 15px; background:linear-gradient(115deg,color-mix(in srgb,var(--tom) 17%,var(--fundo)),var(--fundo) 62%);border-radius:14px;border:1px solid #fff3;box-shadow:0 8px 35px #0008; color:white;font:500 12px Inter,system-ui;position:relative;overflow:hidden;text-align:left}
+.premio-corpo::after {content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff25,transparent 66%);animation:premio-luz 1.15s .2s both;pointer-events:none}
+.premio canvas {position:absolute;right:0;bottom:0;width:135%;height:auto;z-index:3;pointer-events:none}
+.premio .distintivo {width:61px;border-radius:12px;box-shadow:0 0 17px color-mix(in srgb,var(--tom) 38%,transparent)}
+.premio small {font:750 10px system-ui;letter-spacing:.1em;color:var(--tom);text-transform:uppercase}
+.premio strong {display:block;font-size:16px;line-height:1.13;margin:5px 0}
+.premio span {color:#e0e3ec}
+.premio .premio-corpo button {border:none;background:none;margin-left:auto;pointer-events:auto;color:#fffc;font:400 20px system-ui;padding:4px 8px;cursor:pointer}
+.premio.orbita {--tom:#85ffba;--fundo:#0b422e;animation-name:premio-orbita}
+.orbita .premio-corpo,.orbita .distintivo {border-radius:52px}
+.premio.prisma {--tom:#9aeaff;--fundo:#101d46;animation-name:premio-prisma}
+.prisma .premio-corpo {border-bottom:2px solid var(--tom);border-radius:22px 6px}
+.premio.fim {animation:premio-sai .26s both}
+@keyframes premio-entra {from{transform:translateY(120%);opacity:0}}
+@keyframes premio-orbita {from{clip-path:circle(0 at 87% 50%)}to{clip-path:circle(130% at 87% 50%)}}
+@keyframes premio-prisma {from{transform:translateX(112%);opacity:0}}
+@keyframes premio-luz {from{translate:-100%}to{translate:110%}}
+@keyframes premio-sai {to{transform:translateX(100%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.premio,.premio-corpo::after,.jogosmenu__grade .jogosmenu__card{animation:none}.premio-corpo::after{display:none}.jogosmenu__grade .jogosmenu__card,.jogosmenu__card img,.feito .distintivo{transition:none}}
+.distintivo.especial {background-image:url('assets/conquistas/desafios.webp')}
+.clube-sons button[aria-pressed=true]:hover,.clube-sons button[aria-pressed=true] {background:#ffcf77;color:#1b1213}
+.clube-regra {grid-column:1/-1;color:#c0c4ce;font-size:12px;padding-bottom:6px}
+#theater:not(:fullscreen,.palco) .galeria-voltar { display:none }
+body.so-jogar #theater:is(:fullscreen,.palco):has(#empty:not([hidden],[inert])) {
+  & #screenInner {height:100dvh}
+  & #chat:not(.chat--grande) {display:none!important}
+  &.galeria-chat #chat:not(.chat--grande) {display:flex!important}
+  & .toolbar--voz {display:none!important}
 }
-
-/* ===== Clube da Pipoca como material impresso de cinema: cores chapadas, bordas duras, sombras sólidas ===== */
-.clube.cine, .clube-festa { --tinta: #1a1412; --papel: #f3e8d0; --papel-2: #e6d6b3; --verm: #d42a2f; --verm-2: #8e1519; --amar: #ffc928; --cinza: #9a8f7c; }
-.clube.cine *, .clube.cine *::before, .clube.cine *::after { background-image: none !important; backdrop-filter: none !important; text-shadow: none !important; }
-dialog.clube.cine { width: min(900px, 95vw); padding: 0; background: var(--tinta) !important; color: var(--papel); border: 4px solid var(--amar); border-radius: 6px; box-shadow: 10px 10px 0 var(--verm-2); font: 500 14px/1.4 'Courier Prime', monospace; }
-.clube.cine::backdrop { background: #0b0807; backdrop-filter: none; }
-.clube.cine > * { margin-left: clamp(14px, 3vw, 28px); margin-right: clamp(14px, 3vw, 28px); }
-
-/* letreiro com lâmpadas */
-.clube.cine > header { margin: 0 0 18px; padding: 18px clamp(14px,3vw,28px); background: var(--verm) !important; border-bottom: 4px solid var(--tinta); gap: 14px; }
-.clube.cine h2 { font: 400 clamp(20px, 3.4vw, 34px)/1 'Bungee', sans-serif; letter-spacing: .02em; color: var(--papel); padding: 10px 16px; border: 7px dotted var(--amar); background: var(--tinta) !important; animation: cine-lampadas 1.2s steps(2) infinite; }
-@keyframes cine-lampadas { 50% { border-color: var(--papel); } }
-.clube.cine header strong { font: 400 22px 'Bungee', sans-serif; color: var(--amar); animation: none; }
-.clube.cine button { font: 700 13px 'Courier Prime', monospace; text-transform: uppercase; letter-spacing: .05em; color: var(--tinta); background: var(--papel) !important; border: 2px solid var(--tinta); border-radius: 0; box-shadow: 3px 3px 0 var(--tinta); padding: 9px 14px; transition: transform .1s, box-shadow .1s; }
-.clube.cine button:hover:enabled { background: #fff !important; transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--tinta); }
-.clube.cine button:active:enabled { transform: translate(3px,3px); box-shadow: 0 0 0 var(--tinta); }
-.clube.cine > header button { box-shadow: 3px 3px 0 var(--verm-2); border-color: var(--tinta); }
-.clube.cine [aria-pressed=true] { background: var(--amar) !important; color: var(--tinta); }
-
-/* abas como canhotos */
-.clube.cine > nav { margin-top: 0; gap: 0 !important; border-bottom: 3px solid var(--papel); }
-.clube.cine > nav button { box-shadow: none; border: 3px solid var(--papel); border-bottom: 0; background: var(--tinta) !important; color: var(--papel); margin-right: 6px; padding: 10px 18px; font-size: 14px; }
-.clube.cine > nav button:hover:enabled { background: #2a221e !important; box-shadow: none; transform: none; }
-.clube.cine > nav [aria-pressed=true] { background: var(--papel) !important; color: var(--tinta); }
-.clube.cine p { color: var(--cinza); }
-
-/* perfil: cartaz + quadro de letras da bilheteria */
-.clube.cine .clube-perfil { background: var(--papel) !important; color: var(--tinta); border: 3px solid var(--tinta); border-radius: 0; outline: 3px solid var(--papel); outline-offset: 0; box-shadow: 6px 6px 0 var(--verm); padding: 18px; margin-top: 18px; grid-template-columns: auto 1fr auto; }
-.clube.cine .clube-anel { width: 92px; height: 112px; border-radius: 0; background: var(--tinta) !important; padding: 6px; border: 0; animation: none; }
-.clube.cine .clube-anel > :first-child { width: 80px !important; height: 100px !important; border-radius: 0 !important; object-fit: cover; }
-.clube.cine .clube-anel b { right: -10px; bottom: -10px; border-radius: 0; background: var(--amar) !important; color: var(--tinta); border: 2px solid var(--tinta); font: 400 15px 'Bungee', sans-serif; box-shadow: none; }
-.clube.cine .clube-perfil small { color: var(--verm); font: 700 12px 'Courier Prime', monospace; letter-spacing: .18em; }
-.clube.cine .clube-perfil strong { font: 400 clamp(22px,3vw,32px)/1.05 'Bungee', sans-serif; color: var(--tinta); letter-spacing: 0; }
-.clube.cine .clube-perfil > div > span { color: #5d5244; }
-.clube.cine .clube-barra { height: 10px; border-radius: 0; background: var(--papel-2) !important; border: 2px solid var(--tinta); }
-.clube.cine .clube-barra i { border-radius: 0; background: var(--verm) !important; }
-.clube.cine .clube-placar { background: var(--tinta) !important; padding: 12px 16px; gap: 8px 20px; border: 3px solid var(--tinta); outline: 2px solid var(--papel-2); outline-offset: -6px; }
-.clube.cine .clube-placar b { font: 400 22px 'Bungee', sans-serif; color: var(--papel); }
-.clube.cine .clube-placar small { color: var(--amar); letter-spacing: .08em; font-size: 10px; text-transform: uppercase; }
-.clube.cine .clube-vitrine { border-top: 2px dashed var(--tinta); }
-.clube.cine .clube-vitrine > small { color: var(--verm); }
-.clube.cine .clube-vitrine span { background: var(--papel-2) !important; border: 2px solid var(--tinta); border-radius: 0; }
-.clube.cine .clube-vitrine b { color: var(--tinta); }
-
-/* categorias como fotogramas de película */
-.clube.cine .clube-chips { margin: 22px 0 14px; gap: 8px !important; }
-.clube.cine .clube-chips button { padding: 7px 10px; font-size: 12px; box-shadow: 2px 2px 0 var(--verm-2); }
-.clube.cine .clube-chips em { background: var(--tinta) !important; color: var(--papel); border-radius: 0; opacity: 1; }
-.clube.cine .clube-cats { gap: 0 !important; background: var(--tinta) !important; border-top: 10px dashed var(--papel-2); border-bottom: 10px dashed var(--papel-2); padding: 10px 0; }
-.clube.cine button.clube-cat { background: #2a221e !important; color: var(--papel); border: 0; border-right: 6px solid var(--tinta); box-shadow: none; border-radius: 0; padding: 18px 6px 14px; text-transform: none; }
-.clube.cine button.clube-cat:hover { background: #3a2f28 !important; transform: none; }
-.clube.cine .clube-cat__anel { width: 64px; height: 64px; border-radius: 50%; background: var(--tinta) !important; border: 4px solid #4a3e35; position: relative; }
-.clube.cine .clube-cat__anel::after { content: ''; position: absolute; left: -4px; right: -4px; bottom: -4px; height: calc(var(--p) * (100% + 8px)); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
-.clube.cine .clube-cat b { font: 400 12px 'Bungee', sans-serif; }
-.clube.cine .clube-cat small { color: var(--amar); font: 700 12px 'Courier Prime', monospace; }
-.clube.cine .clube-cat__anel { box-shadow: inset 0 calc((1 - var(--p)) * -64px) 0 0 transparent; }
-.clube.cine .clube-cat[style*="--p:1"] .clube-cat__anel, .clube.cine .clube-cat__anel { border-color: #4a3e35; }
-.clube.cine .clube-cat__anel { outline: 4px solid var(--amar); outline-offset: 2px; clip-path: none; }
-.clube.cine .clube-cat[style="--p:0"] .clube-cat__anel { outline-color: #4a3e35; }
-
-/* ingressos */
-.clube.cine .clube-grupo h3, .clube.cine .clube-titulo { font: 400 16px 'Bungee', sans-serif; color: var(--amar); }
-.clube.cine .clube-grupo h3 small { color: var(--cinza); font-family: 'Courier Prime', monospace; }
-.clube.cine .clube-trofeus { grid-template-columns: repeat(2, minmax(0,1fr)) !important; gap: 14px !important; }
-.clube.cine .clube-trofeu { position: relative; display: grid; grid-template-columns: 84px 1fr; padding: 0; gap: 0; background: var(--papel) !important; color: var(--tinta); border: 0; border-radius: 0; box-shadow: 4px 4px 0 var(--verm-2); overflow: visible; }
-.clube.cine .clube-trofeu:hover { transform: rotate(-1deg); border: 0; }
-.clube.cine .cine-canhoto { display: grid; place-items: center; align-content: center; gap: 8px; padding: 12px 6px; background: var(--amar) !important; border-right: 3px dashed var(--tinta); }
-.clube.cine .cine-canhoto small { font: 700 11px 'Courier Prime', monospace; color: var(--tinta); }
-.clube.cine .cine-corpo { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; min-width: 0; }
-.clube.cine .cine-corpo > small:first-child { font: 700 10px 'Courier Prime', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--verm); }
-.clube.cine .cine-corpo b { font: 400 15px/1.15 'Bungee', sans-serif; color: var(--tinta); margin: 0; }
-.clube.cine .cine-corpo span { color: #4d4336; margin: 0 0 6px; font-size: 13px; }
-.clube.cine .cine-pe { display: flex; justify-content: space-between; font: 700 12px 'Courier Prime', monospace !important; color: var(--tinta) !important; margin-top: 4px; }
-.clube.cine .cine-pe em { font-style: normal; }
-.clube.cine .clube-trofeu:not(.ganho) { background: #cfc4ad !important; box-shadow: 4px 4px 0 #3a302a; }
-.clube.cine .clube-trofeu:not(.ganho) .cine-canhoto { background: #b5a98f !important; }
-.clube.cine .clube-trofeu:not(.ganho) :is(b, span, small) { color: #5a5042 !important; }
-.clube.cine .clube-trofeu > strong { position: absolute; right: 12px; top: 10px; font: 400 15px 'Bungee', sans-serif; color: var(--verm); border: 3px solid var(--verm); padding: 2px 8px; rotate: 12deg; text-transform: uppercase; line-height: 1.2; }
-.clube.cine.anima .clube-trofeu.ganho > strong { animation: cine-carimbo .35s calc(var(--k, 0) * 40ms + .25s) cubic-bezier(.3,1.6,.5,1) backwards; }
-@keyframes cine-carimbo { from { opacity: 0; scale: 2.4; } }
-.clube.cine .clube-trofeu.novo::after { content: 'Novo'; position: absolute; left: -6px; top: -8px; background: var(--verm) !important; color: var(--papel); font: 400 11px 'Bungee', sans-serif; padding: 2px 8px; }
-
-/* medalha chapada */
-.clube.cine .clube-medalha, .clube-festa .clube-medalha { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; border: 3px solid var(--tinta); box-shadow: none !important; background-image: none !important; animation: none; }
-.clube.cine .clube-medalha::before, .clube.cine .clube-medalha::after, .clube-festa .clube-medalha::before, .clube-festa .clube-medalha::after { display: none; }
-.clube.cine .clube-medalha i, .clube-festa .clube-medalha i { font-size: 22px; font-style: normal; filter: none; }
-.clube-medalha--bronze { background-color: #c77b3f !important; } .clube-medalha--prata { background-color: #c9ccd1 !important; }
-.clube-medalha--ouro { background-color: #ffc928 !important; } .clube-medalha--platina { background-color: #7fd6d0 !important; }
-.clube.cine .clube-medalha.apagada { background-color: #8f846f !important; filter: none; opacity: 1; }
-.clube.cine .clube-medalha.apagada i { filter: grayscale(1); opacity: .6; }
-
-/* jogos e loja */
-.clube.cine .clube-jogo { background: var(--papel) !important; color: var(--tinta); border: 3px solid var(--tinta); border-radius: 0; box-shadow: 4px 4px 0 var(--verm-2); }
-.clube.cine .clube-jogo b { font: 400 14px 'Bungee', sans-serif; color: var(--tinta); }
-.clube.cine .clube-jogo small { color: #5a5042; }
-.clube.cine .clube-jogo img { border-bottom: 3px solid var(--tinta); }
-.clube.cine .clube-jogo__medalhas .clube-medalha { width: 30px; height: 30px; border-width: 2px; }
-.clube.cine .clube-jogo__medalhas .clube-medalha i { font-size: 14px; }
-.clube.cine section > article:not(.clube-trofeu):not(.clube-jogo) { background: var(--papel) !important; color: var(--tinta); border: 3px solid var(--tinta); border-radius: 0; box-shadow: 4px 4px 0 var(--verm-2); }
-.clube.cine section > article:not(.clube-trofeu):not(.clube-jogo) :is(b, small) { color: var(--tinta); }
-.clube.cine .clube-arte { border-radius: 0; background: var(--tinta) !important; }
-.clube.cine section > article button:enabled { background: var(--verm) !important; color: var(--papel); }
-
-/* comemoração: um ingresso grande carimbado, sem raios nem brilho */
-.clube-festa { background: #0b0807e6 !important; backdrop-filter: none !important; }
-.clube-festa .clube-festa__raios { display: none; }
-.clube-festa .clube-festa__card { background: var(--papel) !important; color: var(--tinta); border: 0; border-radius: 0; border-left: 70px solid var(--amar); box-shadow: 10px 10px 0 var(--verm) !important; font-family: 'Courier Prime', monospace; position: relative; }
-.clube-festa .clube-festa__card .clube-medalha { position: absolute; left: -60px; top: 50%; translate: 0 -50%; }
-.clube-festa .clube-festa__card small { color: var(--verm) !important; letter-spacing: .16em; font-weight: 700; }
-.clube-festa .clube-festa__card b { font: 400 clamp(22px,4vw,34px)/1.05 'Bungee', sans-serif !important; color: var(--tinta) !important; background: none !important; -webkit-text-fill-color: currentColor !important; }
-.clube-festa .clube-festa__card span { color: #4d4336 !important; }
-.clube-festa .clube-festa__card strong { color: var(--verm) !important; font: 400 18px 'Bungee', sans-serif !important; }
-.clube-festa .clube-festa__card::after { content: 'Visto'; position: absolute; right: 16px; top: 14px; font: 400 18px 'Bungee', sans-serif; color: var(--verm); border: 3px solid var(--verm); padding: 2px 10px; rotate: 12deg; animation: cine-carimbo .35s .5s cubic-bezier(.3,1.6,.5,1) backwards; }
-@media (max-width: 620px) {
-  .clube.cine .clube-trofeus { grid-template-columns: 1fr !important; }
-  .clube.cine .clube-perfil { grid-template-columns: auto 1fr; }
-  .clube.cine .clube-placar { grid-column: 1 / -1; grid-template-columns: repeat(4, auto); }
-  .clube.cine h2 { font-size: 18px; border-width: 5px; padding: 6px 8px; }
+@media(max-width:700px) {
+  .galeria-acoes button span {display:none!important}
+  .galeria-acoes {gap:4px}
+  .galeria-acoes button {padding:0 8px}
+  .so-jogar .empty__box {column-gap:6px}
 }
-dialog.clube.cine { padding: 0 clamp(14px,3vw,28px) 28px; }
-.clube.cine > * { margin-left: 0 !important; margin-right: 0 !important; }
-.clube.cine > header { margin: 0 calc(-1 * clamp(14px,3vw,28px)) 18px !important; }
-.clube.cine .clube-chips [aria-pressed=true] { background: var(--amar) !important; color: var(--tinta) !important; opacity: 1; }
-.clube.cine .clube-chips button { color: var(--tinta) !important; opacity: 1 !important; }
-.clube.cine .clube-trofeu.novo::after { width: auto; right: auto; height: auto; bottom: auto; }
-.clube.cine .clube-cats { margin-bottom: 18px; }
-.clube-festa .clube-festa__card { padding: 26px 34px 30px; }
-.clube-festa .clube-festa__card::after { top: auto; bottom: 14px; right: 18px; rotate: -10deg; }
-.clube.cine .clube-vitrine .clube-medalha { width: 30px; height: 30px; border-width: 2px; }
-.clube.cine .clube-vitrine .clube-medalha i { font-size: 14px; }
-.clube.cine .clube-vitrine span { padding: 4px 10px 4px 4px; }
-
-/* ===== Medalha de verdade: face, aro, anel interno e fita, tudo em cor chapada ===== */
-.clube-medalha { --face: #d08a4f; --aro: #8a4f22; --fita: #2f6fd8; --fita-2: #1d4ea3; position: relative; isolation: isolate; width: 48px; height: 48px; border-radius: 50% !important;
-  background: var(--face) !important; border: 4px solid var(--aro) !important; box-shadow: inset 0 0 0 3px var(--face), inset 0 0 0 5px var(--aro) !important; display: grid !important; place-items: center; flex: none; }
-.clube-medalha--prata { --face: #d9dde2; --aro: #6f7884; --fita: #d63a3a; --fita-2: #9e2323; }
-.clube-medalha--ouro { --face: #ffcf3a; --aro: #a8740b; --fita: #d63a3a; --fita-2: #9e2323; }
-.clube-medalha--platina { --face: #a6ece5; --aro: #2f8c86; --fita: #6b3fd6; --fita-2: #4a289c; }
-.clube-medalha--bronze { --fita: #2f8f5b; --fita-2: #1d6340; }
-.clube-medalha > u { position: absolute; z-index: -1; left: 50%; top: 62%; width: 64%; height: 62%; translate: -50% 0; text-decoration: none;
-  background: var(--fita) !important; clip-path: polygon(0 0, 46% 0, 46% 100%, 23% 82%, 0 100%, 0 0, 54% 0, 100% 0, 100% 100%, 77% 82%, 54% 100%, 54% 0); }
-.clube-medalha > u::after { content: ''; position: absolute; inset: 0 46%; background: var(--fita-2) !important; }
-.clube-medalha > i { position: relative; z-index: 1; font-style: normal; font-size: 22px; line-height: 1; }
-.clube-medalha.apagada { --face: #a49985; --aro: #6c6252; --fita: #7d7362; --fita-2: #5e5648; }
-.clube-medalha.apagada > i { filter: grayscale(1); opacity: .55; }
-.clube.cine .clube-medalha::before, .clube.cine .clube-medalha::after { display: none !important; }
-.clube.cine .cine-canhoto { padding-bottom: 20px; }
-.clube.cine .clube-jogo__medalhas { gap: 10px; padding-bottom: 8px; }
-
-/* ===== Notificação de conquista estilo console ===== */
-.clube-festa { display: none !important; }
-.clube-toast { --face: #ffcf3a; position: fixed; z-index: 2147483000; left: 50%; bottom: 56px; translate: -50% 0; display: flex; align-items: center; height: 76px; width: 76px; border-radius: 38px;
-  background: #151515; color: #fff; box-shadow: 0 0 0 3px #2a2a2a, 0 10px 0 #000; overflow: hidden; cursor: pointer; font-family: 'Bricolage Grotesque', Inter, sans-serif;
-  animation: toast-surge .38s cubic-bezier(.3,1.6,.5,1) both, toast-abre .5s .42s cubic-bezier(.6,0,.2,1) forwards; }
-.clube-toast.sai { animation: toast-fecha .3s cubic-bezier(.6,0,.4,1) forwards, toast-some .2s .28s forwards; width: min(460px, 92vw); }
-@keyframes toast-surge { from { scale: 0; } 70% { scale: 1.12; } }
-@keyframes toast-abre { to { width: min(460px, 92vw); } }
-@keyframes toast-fecha { to { width: 76px; } }
-@keyframes toast-some { to { scale: 0; } }
-.clube-toast__medalha { flex: none; width: 76px; height: 76px; display: grid; place-items: center; background: #151515; }
-.clube-toast__medalha .clube-medalha { width: 50px; height: 50px; translate: 0 -5px; animation: toast-gira .7s .1s cubic-bezier(.3,1.4,.5,1) backwards; }
-.clube-toast__medalha .clube-medalha > i { font-size: 22px; }
-@keyframes toast-gira { from { rotate: y 540deg; } }
-.clube-toast__txt { display: grid; gap: 2px; padding: 0 26px 0 6px; white-space: nowrap; min-width: 0; opacity: 0; animation: toast-texto .3s .82s forwards; }
-.clube-toast.sai .clube-toast__txt { opacity: 0; animation: none; }
-@keyframes toast-texto { from { opacity: 0; translate: 12px 0; } to { opacity: 1; translate: 0 0; } }
-.clube-toast__txt small { font: 600 13px Inter, system-ui, sans-serif; color: #c9c9c9; letter-spacing: .01em; }
-.clube-toast__txt b { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
-.clube-toast__txt em { font-style: normal; color: var(--face); margin-right: 10px; }
-.clube-toast--prata { --face: #d9dde2; } .clube-toast--platina { --face: #a6ece5; } .clube-toast--bronze { --face: #e7a46a; }
-@media (prefers-reduced-motion: reduce) { .clube-toast, .clube-toast * { animation-duration: .01s !important; animation-delay: 0s !important; } .clube-toast { width: min(460px,92vw); } .clube-toast__txt { opacity: 1; } }
-.clube.cine .clube-chips button { background-color: var(--papel) !important; color: var(--tinta) !important; }
-.clube.cine .clube-chips button[aria-pressed=true] { background-color: var(--amar) !important; }
-.clube.cine .clube-vitrine .clube-medalha > u { display: none; }
-.clube.cine > nav.clube-chips { border-bottom: 0; }
-.clube.cine > nav.clube-chips button { border: 2px solid var(--tinta); margin: 0; padding: 7px 10px; font-size: 12px; box-shadow: 2px 2px 0 var(--verm-2); }
-.clube.cine > nav.clube-chips button:hover:enabled { background-color: #fff !important; transform: translate(-1px,-1px); box-shadow: 3px 3px 0 var(--verm-2); }
-.clube.cine > nav.clube-chips button[aria-pressed=true] { background-color: var(--amar) !important; }
