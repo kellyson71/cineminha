@@ -1,6 +1,6 @@
 import { capas, arteDe } from './desafios.js'
-import { avisos, estilos } from './avisos.js'
-import { carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
+import { avisos, trilhas } from './avisos.js'
+import { RARIDADES, carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
 import { JOGOS } from './jogos.js'
 
 export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
@@ -90,9 +90,9 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
     const n=data?tr.meta:Math.min(tr.meta,c.stats[tr.stat]||0)
     const estado=data?'Desbloqueada em '+new Date(data).toLocaleDateString('pt-BR'):oculto?'Secreta':n+' / '+tr.meta
     const rotulo=tr.jogo?JOGOS[tr.jogo].nome:categorias.find(x=>x.id===tr.cat)?.nome
-    return el('article',{className:'feito '+tr.nivel+(data?' obtida':'')},
+    return el('article',{className:'feito '+tr.raridade+(data?' obtida':'')},
       arte(tr,data),el('div',{className:'feito-info'},
-        el('small',{},rotulo, t('em',tr.nivel)),
+        el('small',{},rotulo, t('em',RARIDADES[tr.raridade])),
         t('b',oculto?'Conquista secreta':tr.nome.replace(': '+rotulo,'')),
         t('span',oculto?'Jogue para revelar essa conquista.':tr.desc),
         el('footer',{},t('small',estado),data||oculto?'':el('progress',{max:tr.meta,value:n,ariaLabel:tr.nome}),t('strong','+'+tr.premio+' XP'))))
@@ -102,21 +102,21 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
     ...Object.entries(capas).map(([id,n])=>[id,JOGOS[id].nome,n]),
   ]
   const listaDe = id => trofeus.filter(tr=>!id || (id==='geral' ? !tr.jogo && tr.cat!=='cinema' : tr.jogo===id || tr.cat===id))
-  let status='Tudo', opcoes=false
+  let status='Tudo', raridade='', opcoes=false
   function sons() {
-    const selecionado=loja.get(cache()+'.estilo')||'variar'
     const silenciado=loja.get(cache()+'.som')===false
-    const mudar = valor => { loja.set(cache()+'.estilo',valor); render() }
+    const exemplos={steam:'comum',xbox:'incomum',ps4:'rara',diamante:'epica',platina:'lendaria'}
     return el('div',{className:'clube-sons'},
-      el('div',{},t('b','Avisos de conquista'),t('small','No canto inferior direito. O volume acompanha o dos jogos.')),
-      ...Object.entries({variar:'Alternar',...estilos}).map(([k,nome])=>{
-        const b=btn(nome,()=>{
-          mudar(k)
-          if (k!=='variar') aviso.mostrar([trofeus[{vapor:0,orbita:4,prisma:10}[k]]],k)
-        })
-        b.setAttribute('aria-pressed',String(selecionado===k))
-        return b
-      }),btn(silenciado?'Ativar som':'Silenciar',()=>{loja.set(cache()+'.som',silenciado);render()}))
+      el('div',{},t('b','Sons de conquista'),t('small','Sorteio sem repetição. Xbox rara e PS5 platina só nas épicas e lendárias.')),
+      ...Object.entries(trilhas).map(([id,{nome}])=>{
+        const exemplo=trofeus.find(tr=>tr.raridade===exemplos[id] && !tr.secreto)
+        return btn('▶ '+nome,()=>aviso.mostrar([exemplo],id),silenciado)
+      }),
+      btn(silenciado?'Ativar som':'Silenciar',()=>{
+        loja.set(cache()+'.som',silenciado)
+        if (!silenciado) aviso.parar()
+        render()
+      }))
   }
   function salaTrofeus() {
     const nv=nivel(c), total=prog(trofeus)
@@ -128,7 +128,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
     const lateral=el('aside',{className:'clube-grupos',ariaLabel:'Categorias'})
     for (const [id,nome,n] of grupos) {
       const itens=listaDe(id)
-      const b=el('button',{type:'button',onclick:()=>{filtro=id;status='Tudo';render();janela.querySelector('.clube-lista').scrollTop=0}},
+      const b=el('button',{type:'button',onclick:()=>{filtro=id;status='Tudo';raridade='';render();janela.querySelector('.clube-lista').scrollTop=0}},
         arte({arte:n},true),t('span',nome),t('small',prog(itens)+'/'+itens.length))
       b.setAttribute('aria-pressed',String(filtro===id))
       lateral.append(b)
@@ -136,7 +136,13 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
     const seletor=el('select',{ariaLabel:'Filtrar conquistas',onchange:e=>{status=e.target.value;render();janela.querySelector('.clube-lista').scrollTop=0}},
       ...['Tudo','Desbloqueadas','Em progresso','Bloqueadas'].map(textContent=>el('option',{textContent})))
     seletor.value=status
-    const dados=listaDe(filtro).filter(tr=>status==='Tudo'||(status==='Desbloqueadas'?c.ganhos[tr.id]:!c.ganhos[tr.id]&&(status==='Bloqueadas'||!tr.secreto&&c.stats[tr.stat]>0)))
+    const tier=el('select',{ariaLabel:'Filtrar por raridade',onchange:e=>{
+      raridade=e.target.value
+      render()
+      janela.querySelector('.clube-lista').scrollTop=0
+    }},...Object.entries({'':'Raridade',...RARIDADES}).map(([value,textContent])=>el('option',{value,textContent})))
+    tier.value=raridade
+    const dados=listaDe(filtro).filter(tr=>!raridade || tr.raridade===raridade).filter(tr=>status==='Tudo'||(status==='Desbloqueadas'?c.ganhos[tr.id]:!c.ganhos[tr.id]&&(status==='Bloqueadas'||!tr.secreto&&c.stats[tr.stat]>0)))
     const progresso=t=>t.secreto?0:(c.stats[t.stat]||0)/t.meta
     dados.sort((a,b)=>(c.ganhos[b.id]||0)-(c.ganhos[a.id]||0)||progresso(b)-progresso(a))
     // Em uma conta nova, mostre a variedade do catálogo antes dos marcos cumulativos.
@@ -148,7 +154,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
     if (filtro==='cinema') lista.prepend(el('small',{className:'clube-regra',textContent:'Filmes e episódios identificados contam após 5 minutos de reprodução em primeiro plano.'}))
     if (!dados.length) lista.append(t('p','Nenhuma conquista nesse filtro.'))
     return [topo,el('div',{className:'clube-painel'},lateral,el('div',{className:'clube-miolo'},
-      el('div',{className:'clube-sub'},t('h3',grupos.find(g=>g[0]===filtro)[1]),seletor),lista))]
+      el('div',{className:'clube-sub'},t('h3',grupos.find(g=>g[0]===filtro)[1]),tier,seletor),lista))]
   }
   function render() {
     const atual=janela.querySelector('.clube-grupos')

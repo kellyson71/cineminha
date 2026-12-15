@@ -45,8 +45,18 @@ const familias = [
   ]),
 ]
 export const NIVEIS = ['bronze','prata','ouro','platina']
+export const RARIDADES = { comum:'Comum', incomum:'Incomum', rara:'Rara', epica:'Épica', lendaria:'Lendária' }
+// Os desafios têm dificuldade própria. Nos marcos cumulativos usamos a recompensa como base.
+function raridadeDe(t) {
+  if (t.raridade) return t.raridade
+  if (t.premio >= 120 || t.stat === 'sequencia' && t.meta >= 5) return 'lendaria'
+  if (t.premio >= 60 || t.stat === 'perfeita') return 'epica'
+  if (t.premio >= 30) return 'rara'
+  return t.premio >= 20 ? 'incomum' : 'comum'
+}
 export const trofeus = familias.flatMap(([cat,stat,icone,metas,jogo]) => metas.map(([meta,nome,desc,premio,secreto],i) =>
   ({ id:stat+meta, cat, stat, meta, nome, desc, premio, icone, nivel:NIVEIS[i], secreto:!!secreto, jogo: jogo || (['im','up'].includes(cat) ? cat : undefined) }))).concat([...desafios,...cinema].map(t=>({...t,id:t.stat+'_'+t.meta})))
+  .map(t=>({...t,raridade:raridadeDe(t)}))
 // XP vem dos troféus: o nível cresce mais devagar a cada etapa.
 export const TITULOS = ['Figurante','Pipoqueiro','Cinéfilo','Crítico','Diretor','Estrela','Lenda']
 export function nivel(c) {

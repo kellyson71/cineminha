@@ -6,56 +6,56 @@ export const arteDe = t => t.arte ?? simbolos[t.stat] ?? (t.stat.startsWith('v_'
 // Desafios baseados no placar final, sem guardar mãos, mensagens ou respostas na conta.
 const regras = {
   coup: [
-    ['Intocável','Vença com as duas influências vivas',({j,w})=>w && j.cartas?.filter(c=>c.viva).length===2],
-    ['Cofre da corte','Termine com pelo menos 5 moedas',({j})=>j.moedas>=5],
-    ['Por um fio','Vença com uma única influência',({j,w})=>w && j.cartas?.filter(c=>c.viva).length===1]],
+    ['Intocável','Vença com as duas influências vivas','epica',({j,w})=>w && j.cartas?.filter(c=>c.viva).length===2],
+    ['Cofre da corte','Termine com pelo menos 5 moedas','incomum',({j})=>j.moedas>=5],
+    ['Por um fio','Vença com uma única influência','rara',({j,w})=>w && j.cartas?.filter(c=>c.viva).length===1]],
   dc: [
-    ['Sem piedade','Vença no modo Sem Piedade',({v,w})=>w && v.op?.semPiedade],
-    ['Contra o relógio','Vença com limite de tempo',({v,w})=>w && v.op?.tempo>0],
-    ['Foto de chegada','Vença com um rival a uma carta do fim',({v,k,w})=>w && v.js.some(x=>x.key!==k && x.n===1)]],
+    ['Sem piedade','Vença no modo Sem Piedade','rara',({v,w})=>w && v.op?.semPiedade],
+    ['Contra o relógio','Vença com limite de tempo','rara',({v,w})=>w && v.op?.tempo>0],
+    ['Foto de chegada','Vença com um rival a uma carta do fim','epica',({v,k,w})=>w && v.js.some(x=>x.key!==k && x.n===1)]],
   pp: [
-    ['Amor à primeira vista','Ganhe o último encontro',({v,k})=>v.vencRodada===k],
-    ['Ímã de encontros','Faça 3 pontos numa partida',({j})=>j.pontos>=3],
-    ['Sem concorrência','Vença com 2 pontos de vantagem',({j,v,k,w})=>w && v.js.some(x=>x.key!==k) && v.js.every(x=>x.key===k || j.pontos>=x.pontos+2)]],
+    ['Amor à primeira vista','Ganhe o último encontro','comum',({v,k})=>v.vencRodada===k],
+    ['Ímã de encontros','Faça 3 pontos numa partida','incomum',({j})=>j.pontos>=3],
+    ['Sem concorrência','Vença com 2 pontos de vantagem','epica',({j,v,k,w})=>w && v.js.some(x=>x.key!==k) && v.js.every(x=>x.key===k || j.pontos>=x.pontos+2)]],
   ab: [
-    ['Sem defesa','Receba a última carta por unanimidade',({v,k})=>v.unanime && v.vencRodada===k],
-    ['Ficha limpa','Termine sem receber nenhuma carta',({j})=>j.cartas?.length===0],
-    ['Dossiê completo','Acumule 3 cartas em uma partida',({j})=>j.cartas?.length>=3]],
+    ['Sem defesa','Receba a última carta por unanimidade','rara',({v,k})=>v.unanime && v.vencRodada===k],
+    ['Ficha limpa','Termine sem receber nenhuma carta','epica',({j})=>j.cartas?.length===0],
+    ['Dossiê completo','Acumule 3 cartas em uma partida','incomum',({j})=>j.cartas?.length>=3]],
   db: [
-    ['Na frente','Marque 3 ou mais em uma rodada',({j})=>j.pts?.some(x=>x>=3)],
-    ['Dois dígitos','Some pelo menos 10 pontos',({j})=>j.tot>=10],
-    ['Mão leve','Vença sem cartas na mão ao final',({j,w})=>w && j.n===0]],
+    ['Na frente','Marque 3 ou mais em uma rodada','incomum',({j})=>j.pts?.some(x=>x>=3)],
+    ['Dois dígitos','Some pelo menos 10 pontos','rara',({j})=>j.tot>=10],
+    ['Mão leve','Vença sem cartas na mão ao final','epica',({j,w})=>w && j.n===0]],
   du: [
-    ['Arrematado','Cumpra o lance do lote final',({v,k})=>v.res?.key===k && v.res.ganhou],
-    ['Lista de respeito','Cite 5 itens válidos no último lote',({v,k})=>v.res?.key===k && v.res.ok>=5],
-    ['Sem dividir o pódio','Vença sozinho no leilão',({v,w})=>w && v.vencedor?.length===1]],
+    ['Arrematado','Cumpra o lance do lote final','incomum',({v,k})=>v.res?.key===k && v.res.ganhou],
+    ['Lista de respeito','Cite 5 itens válidos no último lote','rara',({v,k})=>v.res?.key===k && v.res.ok>=5],
+    ['Sem dividir o pódio','Vença sozinho no leilão','rara',({v,w})=>w && v.vencedor?.length===1]],
   nt: [
-    ['Eu sei quem sou','Descubra sua identidade',({j})=>j.acertou>0],
-    ['Antes de todo mundo','Seja o primeiro a acertar',({j})=>j.acertou===1],
-    ['Piada interna','Acerte um nome escrito pela turma',({j,v})=>j.acertou && v.op?.quem==='galera']],
+    ['Eu sei quem sou','Descubra sua identidade','comum',({j})=>j.acertou>0],
+    ['Antes de todo mundo','Seja o primeiro a acertar','rara',({j})=>j.acertou===1],
+    ['Piada interna','Acerte um nome escrito pela turma','incomum',({j,v})=>j.acertou && v.op?.quem==='galera']],
   im: [
-    ['Cúmplices','Vença com outro impostor na equipe',({v,k,w})=>w && v.r.imps.length>1 && v.r.imps.includes(k)],
-    ['Sob pressão','Vença no modo Todos respondem',({v,w})=>w && v.op?.todos],
-    ['Pista falsa','Vença como impostor com palavra parecida',({v,k,w})=>w && v.r.modo==='parecida' && v.r.imps.includes(k)]],
+    ['Cúmplices','Vença com outro impostor na equipe','rara',({v,k,w})=>w && v.r.imps.length>1 && v.r.imps.includes(k)],
+    ['Sob pressão','Vença no modo Todos respondem','incomum',({v,w})=>w && v.op?.todos],
+    ['Pista falsa','Vença como impostor com palavra parecida','epica',({v,k,w})=>w && v.r.modo==='parecida' && v.r.imps.includes(k)]],
   up: [
-    ['Na mesma página','Acerte 2 palavras pessoais na mesma partida',({v,k})=>v.feitas.filter(f=>f.quem===k && f.res==='acertou').length>=2],
-    ['Capítulo final','Acerte a última carta jogada',({v,k})=>v.feitas.at(-1)?.quem===k && v.feitas.at(-1).res==='acertou'],
-    ['Romance longo','Acerte 10 cartas em equipe na partida de 13',({v})=>v.total===13 && v.feitas.filter(f=>f.res==='acertou').length>=10]],
+    ['Na mesma página','Acerte 2 palavras pessoais na mesma partida','rara',({v,k})=>v.feitas.filter(f=>f.quem===k && f.res==='acertou').length>=2],
+    ['Capítulo final','Acerte a última carta jogada','incomum',({v,k})=>v.feitas.at(-1)?.quem===k && v.feitas.at(-1).res==='acertou'],
+    ['Romance longo','Acerte 10 cartas em equipe na partida de 13','epica',({v})=>v.total===13 && v.feitas.filter(f=>f.res==='acertou').length>=10]],
   ag: [
-    ['Chefe de operações','Vença como mestre da equipe',({v,k,w})=>w && v.chefe?.[v.times[k]]===k],
-    ['Agente de campo','Revele 3 agentes da sua equipe',({v,k})=>v.cartas?.filter(c=>c.rev && c.por===k && c.cor===v.times[k]).length>=3],
-    ['Contra-ataque','Vença com a equipe que começou em segundo',({v,k,w})=>w && v.comeca && v.comeca!==v.times[k]]],
+    ['Chefe de operações','Vença como mestre da equipe','rara',({v,k,w})=>w && v.chefe?.[v.times[k]]===k],
+    ['Agente de campo','Revele 3 agentes da sua equipe','incomum',({v,k})=>v.cartas?.filter(c=>c.rev && c.por===k && c.cor===v.times[k]).length>=3],
+    ['Contra-ataque','Vença com a equipe que começou em segundo','rara',({v,k,w})=>w && v.comeca && v.comeca!==v.times[k]]],
   qq: [
-    ['Olho de diretor','Reconheça 3 filmes na mesma partida',({j})=>j.acertos>=3],
-    ['Sem cortes','Acerte todos os filmes de uma partida com 3 ou mais',({v,j})=>v.total>=3 && j.acertos===v.total],
-    ['Sessão coletiva','Acerte um filme no cooperativo',({v,j})=>v.op?.modo==='coop' && j.acertos>0]],
+    ['Olho de diretor','Reconheça 3 filmes na mesma partida','rara',({j})=>j.acertos>=3],
+    ['Sem cortes','Acerte todos os filmes de uma partida com 3 ou mais','lendaria',({v,j})=>v.total>=3 && j.acertos===v.total],
+    ['Sessão coletiva','Acerte um filme no cooperativo','comum',({v,j})=>v.op?.modo==='coop' && j.acertos>0]],
   faixa: [
-    ['Som na caixa','Marque 10 pontos em uma sessão',({v,k})=>v.placar?.[k]>=10],
-    ['Banda reunida','Pontue no modo coletivo',({v,k})=>v.modo==='coletivo' && v.placar?.[k]>0],
-    ['Bis','Acerte a última faixa na primeira tentativa',({v,k})=>v.jog[k].ok===1]],
+    ['Som na caixa','Marque 10 pontos em uma sessão','rara',({v,k})=>v.placar?.[k]>=10],
+    ['Banda reunida','Pontue no modo coletivo','comum',({v,k})=>v.modo==='coletivo' && v.placar?.[k]>0],
+    ['Bis','Acerte a última faixa na primeira tentativa','rara',({v,k})=>v.jog[k].ok===1]],
 }
-export const desafios = Object.entries(regras).flatMap(([jogo,lista])=>lista.map(([nome,desc,teste],i)=>({
-  jogo, nome, desc, arte:capas[jogo]*3+i, teste, stat:'feito_'+jogo+'_'+i, cat:'jogos', nivel:['prata','ouro','platina'][i], premio:[25,40,65][i], meta:1,
+export const desafios = Object.entries(regras).flatMap(([jogo,lista])=>lista.map(([nome,desc,raridade,teste],i)=>({
+  jogo, nome, desc, raridade, arte:capas[jogo]*3+i, teste, stat:'feito_'+jogo+'_'+i, cat:'jogos', nivel:['prata','ouro','platina'][i], premio:[25,40,65][i], meta:1,
 })))
 export function feitos(jogo,v,k,w) {
   const dados = {v,k,w,j:v.js?.find(x=>x.key===k)}

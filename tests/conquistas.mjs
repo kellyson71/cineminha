@@ -1,6 +1,8 @@
+import { statSync } from 'node:fs'
+import { sortearSom, trilhas } from '../public/core/avisos.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { carteira, atualizar, resultado, trofeus } from '../public/core/pipocas.js'
+import { carteira, atualizar, resultado, trofeus, RARIDADES } from '../public/core/pipocas.js'
 import { JOGOS } from '../public/core/jogos.js'
 import { criarSessaoClube } from '../public/core/sessoes-clube.js'
 
@@ -46,4 +48,28 @@ test('cinco minutos ativos, sem pausa, duplicata ou título em claro',async()=>{
   assert.ok(atualizar(c,{...ep,id:'f'.repeat(32),modo:'filme'}))
   assert.equal(c.stats.filmes,1)
   assert.equal(c.stats.partidas,undefined)
+})
+
+test('todos os troféus têm raridade e os cinco graus são usados',()=>{
+  assert.deepEqual(new Set(trofeus.map(t=>t.raridade)),new Set(Object.keys(RARIDADES)))
+  assert.equal(trofeus.find(t=>t.nome==='Sem cortes').raridade,'lendaria')
+  assert.equal(trofeus.find(t=>t.nome==='Intocável').raridade,'epica')
+})
+
+test('o sorteio respeita a raridade e nunca repete a última faixa',()=>{
+  for (const raridade of Object.keys(RARIDADES)) {
+    const grupo=['epica','lendaria'].includes(raridade)?['diamante','platina']:['steam','xbox','ps4']
+    for (const ultimo of [undefined,...Object.keys(trilhas)]) {
+      const opcoes=grupo.filter(id=>id!==ultimo)
+      const sorteios=opcoes.map((_,i)=>sortearSom(raridade,ultimo,()=>i/opcoes.length))
+      assert.deepEqual(new Set(sorteios),new Set(opcoes))
+    }
+  }
+})
+
+test('os cinco sons estão disponíveis localmente',()=>{
+  assert.equal(new Set(Object.values(trilhas).map(t=>t.arquivo)).size,5)
+  for (const {arquivo} of Object.values(trilhas)) {
+    assert.ok(statSync(new URL('../public/sounds/conquistas/'+arquivo+'.mp3',import.meta.url)).size>1000)
+  }
 })

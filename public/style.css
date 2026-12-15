@@ -3583,8 +3583,8 @@ dialog.clube[open] {display:flex; flex-direction:column}
 .clube-grupos small {margin-left:auto;color:var(--cinza);font-variant-numeric:tabular-nums}
 .distintivo {display:block;flex:none;width:28px;aspect-ratio:1;background:url('assets/conquistas/artes.webp') 0 0/600% 600%;border-radius:7px; box-shadow:inset 0 0 0 1px #ffffff15}
 .clube-miolo {display:flex;flex-direction:column;min-height:0}
-.clube-sub {display:flex;align-items:center;justify-content:space-between; padding:16px 20px}
-.clube-sub h3 {font:700 19px Inter,system-ui;margin:0;letter-spacing:-.03em}
+.clube-sub {display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between; padding:16px 20px}
+.clube-sub h3 {font:700 19px Inter,system-ui;margin:0 auto 0 0;letter-spacing:-.03em}
 .clube select {background:#21222b;color:#e3e4ee;border:1px solid #ffffff12;padding:7px 10px;border-radius:8px;font:600 12px system-ui}
 .clube-lista {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:0 18px 20px;align-content:start}
 .clube article.feito {display:flex; flex-direction:row;gap:14px;padding:15px;align-items:center;background:#1a1b24;border:1px solid #ffffff0b;border-radius:15px;transition:background .2s}
@@ -3595,7 +3595,16 @@ dialog.clube[open] {display:flex; flex-direction:column}
 .feito-info {flex:1;min-width:0;display:flex;flex-direction:column;align-self:stretch;gap:4px}
 .feito-info > small {display:flex;justify-content:space-between;gap:3px;align-items:center}
 .feito-info em {font:650 9px system-ui;text-transform:uppercase;letter-spacing:.08em;color:#dba886}
-.prata em {color:#c5d0dc}.ouro em {color:var(--ouro)}.platina em {color:#91e6f5}
+.feito.comum {--raridade:#bec6d5}
+.feito.incomum {--raridade:#79e4b1}
+.feito.rara {--raridade:#73c4ff}
+.feito.epica,.premio.epica {--raridade:#d6a1ff}
+.feito.lendaria,.premio.lendaria {--raridade:#ffcd65}
+.feito-info em {color:var(--raridade);background:color-mix(in srgb,var(--raridade) 10%,transparent);padding:3px 6px;border-radius:5px}
+.feito:is(.epica,.lendaria) .distintivo {outline:1px solid color-mix(in srgb,var(--raridade) 60%,transparent)}
+.premio:is(.epica,.lendaria) .premio-corpo {--tom:var(--raridade);border-color:var(--tom);box-shadow:0 6px 30px #0009,0 0 24px color-mix(in srgb,var(--tom) 26%,transparent)}
+.premio.epica .premio-corpo {--fundo:#26183d}
+.premio.lendaria .premio-corpo {--fundo:#35230f}
 .clube article.feito b {font-size:16px;line-height:1.22;letter-spacing:-.02em;margin:0}
 .clube article.feito span {font-size:12px;line-height:1.35;color:#bdc0d0;margin:0 0 7px}
 .feito footer {display:flex;gap:9px;align-items:center;margin-top:auto}
@@ -3603,7 +3612,7 @@ dialog.clube[open] {display:flex; flex-direction:column}
 .clube .feito footer small {font-size:11px;color:#bfc3d1}
 .feito footer strong {margin-left:auto;color:var(--ouro);font-size:11px;white-space:nowrap}
 .clube-sons {display:flex;gap:6px;align-items:center;padding:12px 20px;flex-wrap:wrap}
-.clube-sons div {margin-right:auto}
+.clube-sons div {flex-basis:100%}
 .clube-sons small {display:block;color:var(--cinza)}
 @media(max-width:930px){.clube-lista{grid-template-columns:1fr}.clube-painel{grid-template-columns:195px minmax(0,1fr)}}
 @media(max-width:700px){
@@ -3648,7 +3657,7 @@ dialog.clube[open] {display:flex; flex-direction:column}
 @keyframes premio-sai {to{transform:translateX(100%);opacity:0}}
 @media(prefers-reduced-motion:reduce){.premio,.premio-corpo::after,.jogosmenu__grade .jogosmenu__card{animation:none}.premio-corpo::after{display:none}.jogosmenu__grade .jogosmenu__card,.jogosmenu__card img,.feito .distintivo{transition:none}}
 .distintivo.especial {background-image:url('assets/conquistas/desafios.webp')}
-.clube-sons button[aria-pressed=true]:hover,.clube-sons button[aria-pressed=true] {background:#ffcf77;color:#1b1213}
+.clube-sons button:disabled {opacity:.45;cursor:default}
 .clube-regra {grid-column:1/-1;color:#c0c4ce;font-size:12px;padding-bottom:6px}
 #theater:not(:fullscreen,.palco) .galeria-voltar { display:none }
 body.so-jogar #theater:is(:fullscreen,.palco):has(#empty:not([hidden],[inert])) {

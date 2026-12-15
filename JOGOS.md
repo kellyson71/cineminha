@@ -233,7 +233,9 @@ A biblioteca preserva os identificadores dos 112 marcos anteriores. Cada título
 
 `public/core/sessoes-clube.js` acumula cinco minutos de reprodução em primeiro plano, com metadados de filme ou episódio e uma tela única ou em destaque. Pausar e ocultar a página interrompem a contagem. Uma nota conta no momento da avaliação. Apenas identificadores derivados por hash são enviados ao clube. A conta deduplica até 1500 eventos recentes de cinema. As metas de episódios no mesmo dia usam o horário de Brasília.
 
-Em **Conquistas → Efeitos**, alternar é o padrão. Selecionar Vapor, Órbita ou Prisma reproduz uma prévia e fixa o estilo nesse navegador. As vinhetas são composições originais em Web Audio. O canal de jogos controla o volume. O aviso acompanha a tela cheia, ignora cliques fora do botão de fechar e respeita a preferência de movimento reduzido.
+As 168 conquistas têm cinco raridades definidas pela dificuldade dos desafios e pelos marcos de progressão. O filtro de raridade pode ser combinado com o de progresso. Conquistas comuns, incomuns e raras sorteiam entre Steam, Xbox 360 e PS4. Épicas e lendárias usam Xbox rara ou PS5 platina. O último som fica fora do próximo sorteio.
+
+Em **Conquistas → Efeitos**, ouça as cinco prévias ou silencie os avisos. As prévias não alteram o sorteio. As gravações ficam em `public/sounds/conquistas`, com a origem de cada arquivo em `fontes.txt`. O canal de jogos controla o volume. O aviso acompanha a tela cheia, ignora cliques fora do botão de fechar e respeita a preferência de movimento reduzido.
 
 O módulo local `public/vendor/premios.js` combina os exports `animate` de Anime.js 4.2.2 e `default as confetti` de canvas-confetti 1.9.4, com esbuild 0.25.12 em formato ESM minificado. Licenças em `public/vendor/premios-LICENSE.txt`. Só é importado quando há uma animação.
 
