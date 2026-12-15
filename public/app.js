@@ -252,7 +252,7 @@ applyPerfis((await api('conta?perfis=1'))?.perfis)
 const [slug = '', ini = ''] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent)
 let invite = null, inviteMissing = false, linkUsed = false, fromLink = false
 let conta = null
-const clube = criarClube({ me, el, loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name),
+const clube = criarClube({ me, el, loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name), som:()=>{ const ac = audioCtx(); return [ac, mix.jogo] },
   chamar:pedido=>api('conta',{ method:'POST',body:{ op:'pipocas', t:conta?.token, pedido } }) })
 {
   // login salvo: o token do localStorage ou, se o navegador apagou, o cookie (o servidor lê sozinho).

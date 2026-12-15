@@ -1,7 +1,7 @@
 import { carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
 import { JOGOS } from './jogos.js'
 
-export function criarClube({ me, el, loja, toast, chamar, rosto }) {
+export function criarClube({ me, el, loja, toast, chamar, rosto, som }) {
   let c = carteira(), chave, fila = Promise.resolve(), janela, aba = 'Loja', filtro = '', sincronizado = false, palco, festa = []
   const t = (tag, textContent) => el(tag, { textContent })
   const btn = (textContent, onclick, disabled = false) => el('button', { type:'button', textContent, onclick, disabled })
@@ -72,22 +72,27 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
       btn(equipado ? 'Remover' : possui ? 'Equipar' : 'Comprar · ' + i.preco + ' 🍿', comprar, !sincronizado || (!possui && c.saldo < i.preco)))
   }
   const medalha = (trof, ganho) => el('span', { className:'clube-medalha clube-medalha--' + trof.nivel + (ganho ? '' : ' apagada') },
-    el('i', { textContent: trof.secreto && !ganho ? '?' : trof.icone }))
+    el('u'), el('i', { textContent: trof.secreto && !ganho ? '?' : trof.icone }))
   function trofeu(trof) {
     const ganho = c.ganhos[trof.id], n = Math.min(trof.meta, c.stats[trof.stat] || 0)
     const oculto = trof.secreto && !ganho, novo = ganho && Date.now() - ganho < 864e5
+    const serie = String(trofeus.indexOf(trof) + 1).padStart(3, '0')
+    // Cada conquista é um ingresso: canhoto com a medalha, corpo com o filme e o carimbo quando já foi assistido.
     return el('article', { className:'clube-trofeu' + (ganho ? ' ganho' : '') + (novo ? ' novo' : ''), style:'--p:' + (n / trof.meta) },
-      medalha(trof, ganho),
-      el('div', {}, t('b', oculto ? 'Conquista secreta' : trof.nome), t('span', oculto ? 'Continue jogando para descobrir.' : trof.desc)),
-      el('div', { className:'clube-barra' }, el('i')),
-      el('small', {}, el('em', { textContent: ganho ? 'Conquistado' : oculto ? '???' : n + ' / ' + trof.meta }), el('em', { textContent: '+' + trof.premio + ' 🍿' })))
+      el('div', { className:'cine-canhoto' }, medalha(trof, ganho), t('small', 'Nº ' + serie)),
+      el('div', { className:'cine-corpo' },
+        t('small', 'Admite um · ' + trof.nivel),
+        t('b', oculto ? 'Conquista secreta' : trof.nome), t('span', oculto ? 'Continue jogando para descobrir.' : trof.desc),
+        el('div', { className:'clube-barra' }, el('i')),
+        el('small', { className:'cine-pe' }, el('em', { textContent: ganho ? 'Conquistado' : oculto ? '???' : n + ' / ' + trof.meta }), el('em', { textContent: '+' + trof.premio + ' 🍿' }))),
+      ganho ? t('strong', 'Visto') : '')
   }
   function perfil() {
     const nv = nivel(c), ganhou = trofeus.filter(t => c.ganhos[t.id]).length
     const ultimos = trofeus.filter(t => c.ganhos[t.id]).sort((x, y) => c.ganhos[y.id] - c.ganhos[x.id]).slice(0, 3)
     return el('div', { className:'clube-perfil', style:'--p:' + (nv.de / nv.ate) },
       el('div', { className:'clube-anel' }, rosto(), el('b', { textContent: nv.n })),
-      el('div', {}, t('small', 'Nível ' + nv.n), t('strong', nv.titulo),
+      el('div', {}, t('small', 'Estrelando · nível ' + nv.n), t('strong', nv.titulo),
         el('div', { className:'clube-barra' }, el('i')), t('span', nv.de + ' / ' + nv.ate + ' XP até o próximo nível')),
       el('div', { className:'clube-placar' },
         ...[[c.stats.partidas || 0, 'partidas'], [c.stats.vitorias || 0, 'vitórias'], [ganhou + '/' + trofeus.length, 'troféus'], [c.stats.sequencia || 0, 'melhor sequência']]
@@ -136,21 +141,51 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
     return [perfil(), el('nav', { className:'clube-chips' }, ...chips), ...corpo]
   }
   // Uma conquista por vez, no meio da tela, com raios e confete.
-  function comemorar(novos, antes) {
+  // "Plim" de conquista sintetizado: um sopro grave subindo e dois sinos com brilho, no canal de som dos jogos.
+  function plim() {
+    try {
+      const [ac, saida] = som?.() || []
+      if (!ac) return
+      ac.resume?.()
+      const t0 = ac.currentTime + .02, mestre = ac.createGain()
+      mestre.gain.value = .5
+      mestre.connect(saida || ac.destination)
+      const nota = (f, ini, dur, tipo = 'sine', vol = .3) => {
+        const o = ac.createOscillator(), g = ac.createGain()
+        o.type = tipo; o.frequency.value = f
+        g.gain.setValueAtTime(0, t0 + ini)
+        g.gain.linearRampToValueAtTime(vol, t0 + ini + .012)
+        g.gain.exponentialRampToValueAtTime(.0008, t0 + ini + dur)
+        o.connect(g).connect(mestre); o.start(t0 + ini); o.stop(t0 + ini + dur + .05)
+      }
+      const sopro = ac.createOscillator(), gs = ac.createGain()
+      sopro.type = 'triangle'
+      sopro.frequency.setValueAtTime(180, t0); sopro.frequency.exponentialRampToValueAtTime(520, t0 + .22)
+      gs.gain.setValueAtTime(0, t0); gs.gain.linearRampToValueAtTime(.18, t0 + .08); gs.gain.exponentialRampToValueAtTime(.001, t0 + .3)
+      sopro.connect(gs).connect(mestre); sopro.start(t0); sopro.stop(t0 + .32)
+      for (const [f, ini] of [[1046.5, .2], [1568, .32]]) {
+        nota(f, ini, 1.1, 'sine', .28); nota(f * 2, ini, .5, 'sine', .07); nota(f * 3.01, ini, .25, 'triangle', .03)
+      }
+      nota(2093, .46, .9, 'sine', .06)
+    } catch {}
+  }
+  // Notificação no estilo dos consoles: a medalha surge embaixo, a barra abre com a conquista e depois se recolhe.
+  function comemorar(novos) {
     festa.push(...novos)
     if (palco) return
     const proxima = () => {
       const trof = festa.shift()
-      if (!trof) { palco?.remove(); palco = null; return }
-      palco?.remove()
-      palco = el('div', { className:'clube-festa', role:'status', title:'Toque para fechar', onclick: () => { festa.length = 0; proxima() } },
-        el('div', { className:'clube-festa__raios' }),
-        el('div', { className:'clube-festa__confete' }, ...Array.from({ length: 24 }, (_, i) => el('i', { style:`--i:${i};--x:${(i * 37) % 100}%;--c:${['#ffd34d','#ff6b5b','#6ff0c7','#9b8cff','#fff'][i % 5]}` }))),
-        el('div', { className:'clube-festa__card clube-festa__card--' + trof.nivel },
-          medalha(trof, true), t('small', 'Conquista desbloqueada · ' + trof.nivel), t('b', trof.nome), t('span', trof.desc), t('strong', '+' + trof.premio + ' 🍿')))
+      palco?.remove(); palco = null
+      if (!trof) return
+      palco = el('div', { className:'clube-toast clube-toast--' + trof.nivel, role:'status', title:'Toque para fechar', onclick: () => { festa.length = 0; proxima() } },
+        el('div', { className:'clube-toast__medalha' }, medalha(trof, true)),
+        el('div', { className:'clube-toast__txt' },
+          t('small', 'Conquista desbloqueada'),
+          el('b', {}, el('em', { textContent: '🍿 ' + trof.premio }), trof.nome)))
       ;(document.fullscreenElement || document.body).append(palco)
-      clearTimeout(palco._t)
-      palco._t = setTimeout(proxima, 3800)
+      plim()
+      const este = palco
+      setTimeout(() => { if (palco !== este) return; este.classList.add('sai'); setTimeout(() => { if (palco === este) proxima() }, 450) }, 5200)
     }
     proxima()
   }
@@ -176,7 +211,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto }) {
   }
   function abrir() {
     if (janela?.open) return
-    janela = el('dialog',{className:'clube', ariaLabel:'Clube da Pipoca'})
+    janela = el('dialog',{className:'clube cine', ariaLabel:'Clube da Pipoca'})
     janela.onclose = () => janela.remove()
     ;(document.fullscreenElement || document.body).append(janela)
     render()
