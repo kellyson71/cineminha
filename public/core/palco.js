@@ -11,7 +11,7 @@ export function escolherFala(id,venceu,acido){
   const chave=[id,venceu,acido].join()
   let lista=filas.get(chave)
   if(!lista?.length){
-    lista=indicesFala(venceu,acido)
+    lista=indicesFala(venceu,acido,id)
     for(let i=lista.length-1;i>0;i--){
       const j=Math.floor(Math.random()*(i+1))
       ;[lista[i],lista[j]]=[lista[j],lista[i]]
@@ -21,8 +21,27 @@ export function escolherFala(id,venceu,acido){
   }
   return lista.shift()
 }
+// Procura a pausa da gravação perto das reticências, em blocos de 10 ms.
+export function pausaDaFala(buffer,fracao){
+  const pcm=buffer.getChannelData(0),passo=Math.round(buffer.sampleRate/100)
+  const esperado=Math.round(buffer.duration*100*fracao)
+  let silencio=0,melhor=esperado,distancia=80
+  for(let i=0;i<pcm.length;i+=passo){
+    const bloco=pcm.subarray(i,i+passo)
+    if(!bloco.some(x=>Math.abs(x)>.012)){silencio++;continue}
+    const fim=i/passo
+    if(silencio>=14&&fim>silencio+8&&Math.abs(fim-esperado)<distancia){
+      melhor=fim
+      distancia=Math.abs(fim-esperado)
+    }
+    silencio=0
+  }
+  return melhor*10
+}
 let fala
 export function pararFala(){
+  clearTimeout(fala?.timer)
+  clearTimeout(fala?.legenda)
   fala?.voz?.stop()
   fala?.balao.remove()
   fala=null
@@ -31,7 +50,9 @@ export function pararPrevia(){if(fala?.palco)pararFala()}
 export async function falar(id,n,palco,audio,depois){
   pararFala()
   const balao=document.createElement('div'), texto=document.createElement('span')
-  texto.textContent=falas[id][n]??cenasPet.find(c=>c.indice===n)?.linhas[id]
+  const frase=falas[id][n]??cenasPet.find(c=>c.indice===n)?.linhas[id]
+  const pausa=audio&&!quieto()?frase.indexOf('...'):-1
+  texto.textContent=pausa>0?frase.slice(0,pausa+3):frase
   balao.className='fala-pet'
   balao.setAttribute('role','status')
   balao.append(figura(id),texto)
@@ -42,20 +63,22 @@ export async function falar(id,n,palco,audio,depois){
     pararFala()
     depois?.()
   }
-  setTimeout(fim,7000)
-  if(!audio){setTimeout(fim,3700);return}
+  atual.timer=setTimeout(fim,audio?7000:Math.max(3700,frase.length*53))
+  if(!audio)return
   try{
     const [ac,saida]=audio
-    const res=await fetch(new URL('../sounds/pets/'+id+'-'+n+'.mp3',import.meta.url))
+    const res=await fetch(new URL('../sounds/pets/'+id+'-'+n+'.mp3?v=2',import.meta.url))
     const buffer=await ac.decodeAudioData(await res.arrayBuffer())
     if(fala!==atual||!balao.isConnected)return
     const voz=atual.voz=ac.createBufferSource()
     voz.buffer=buffer
     voz.connect(saida)
     voz.start()
-    setTimeout(fim,Math.max(depois?2300:3900,buffer.duration*1000+(depois?220:650)))
+    clearTimeout(atual.timer)
+    if(pausa>0)atual.legenda=setTimeout(()=>{texto.textContent=frase},pausaDaFala(buffer,pausa/frase.length))
+    atual.timer=setTimeout(fim,Math.max(depois?2300:3900,buffer.duration*1000+(depois?220:650)))
     return voz
-  }catch{balao.title='Áudio indisponível'}
+  }catch{texto.textContent=frase;balao.title='Áudio indisponível'}
 }
 const notas={
   'entrada-arcade':[330,495,660,990],'entrada-sinos':[1319,988,784,659,1047],'entrada-jazz':[262,330,392,494,587],

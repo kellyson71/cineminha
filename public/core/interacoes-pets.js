@@ -61,3 +61,28 @@ export function relogioPet(avisar){
     limpar(){for(const id of mesas.keys())cancelar(id)}
   }
 }
+
+// A lembrança expira na própria aba. Não recebe texto, áudio nem nomes dos amigos.
+export function memoriaPet(){
+  let promessa,ultima
+  const limpar=()=>{promessa=ultima=undefined}
+  return {
+    limpar,
+    frase(tipo,mesa,pet,agora){
+      if(tipo==='ultima'){
+        const repetiu=ultima?.pet===pet&&agora-ultima.hora<480000
+        ultima={pet,hora:agora}
+        if(repetiu)return 'saideira'
+      }
+      if(mesa&&(tipo==='confia'||tipo==='facil'))promessa={tipo,mesa,pet,hora:agora}
+      return tipo
+    },
+    resultado(mesa,pet,venceu,agora){
+      if(!promessa||promessa.mesa!==mesa)return
+      const anterior=promessa
+      promessa=undefined
+      if(venceu||pet!==anterior.pet||agora-anterior.hora>=180000)return
+      return anterior.tipo==='confia'?'confiou':'zicou'
+    }
+  }
+}

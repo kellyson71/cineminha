@@ -1,172 +1,151 @@
-// Duas provocações sem palavrão, duas sem filtro e duas de vitória por pet.
+// IDs de áudio estáveis. Derrotas leves 0–1, sem filtro 2–3 e 6–11, vitórias 4–5 e 12–13.
 export const falas={
   gato:[
-    'Eu derrubei um copo. Você derrubou o time.',
-    'Perdeu de novo? Me acorda quando trocar o jogador.',
+    'Eu ia dizer que foi sem querer, mas tu parou pra pensar antes.',
+    'Ainda bem que ninguém aqui sabe gravar a tela... Sabe?',
     'Caralho, mano. Eu jogava melhor andando no teclado.',
-    'Porra, eu tenho sete vidas e você torrou todas.',
-    'Ganhamos. Eu aceito o mérito e um sachê.',
-    'Vou até tirar a pata do botão de desligar.'
+    'Ah, porra... E eu aqui defendendo esse cara.',
+    'Foi mal. Eu tava torcendo contra.',
+    'Ganhou? Ah, então era isso que tu tava tentando fazer.',
+    'Fala que fui eu que pisei no teclado. Vai, rápido.',
+    'Tu conseguiu fazer a única coisa que eu achei que nem dava pra fazer.',
+    'Pode xingar a vontade. Só não diz que foi o mouse, que eu tava olhando.',
+    'O cara que te ensinou a jogar tá na sala? Queria tirar uma dúvida com ele.',
+    'Olha... Da próxima vez que tu falar que joga, eu vou mostrar isso aqui.',
+    'Eu ia sair, mas agora eu quero ouvir tu explicar essa merda.',
+    'Tu ganhou e a primeira coisa que tu fez foi procurar quem perdeu. Te conheço.',
+    'É, dessa vez foi bonito. Se tu contar pra alguém que eu disse isso, eu nego.'
   ],
   caramelo:[
-    'Eu busco a bola. Quem vai buscar a sua dignidade?',
+    'Se tu quiser eu falo que a gente tava revezando.',
     'Ainda te amo. Só não me marca nesse vídeo.',
-    'Puta merda. Até eu sei a hora de soltar o osso.',
-    'Porra, chefe. Se era pra fazer isso eu tinha comido o controle.',
-    'Aí sim! Quem é um bom jogador? Quem é?',
-    'Hoje eu deixo você sentar no sofá.'
+    'Ah, não, mano... Eu já tinha até levantado pra comemorar, porra!',
+    'Eu virei pro pessoal e falei, agora ele ganha. Me fudi.',
+    'Aí, ó! Eu falei dele! Todo mundo aqui ouviu eu falando!',
+    'Ganhou mesmo? Posso gritar já?',
+    'Mano, apaga essa porra antes que vire figurinha.',
+    'Quer que eu lata bem alto enquanto tu sai da sala?',
+    'Puta merda. Eu tava torcendo tanto que eu fui pra frente junto contigo.',
+    'Ei, eu tô do teu lado, tá?... Mas que jogada de merda, hein?',
+    'Ô, vamo de novo. Pior que isso... Não, esquece, não vou falar.',
+    'Quem tá rindo aí? Para, pô... Eu vou rir também.',
+    'Caraca, eu tô feliz pra caramba e nem fui eu que joguei!',
+    'Boa! Agora vai lá e fala com a maior calma do mundo que tu já sabia.'
   ],
   papagaio:[
-    'Foi o lag. Foi o lag. Já aprendi sua desculpa.',
-    'Repete comigo. Eu preciso de treino.',
+    'Foi o lag! Foi o lag!... Tô te ajudando, vai.',
+    'Eu sei jogar! Eu sei jogar!... Quem falou isso mesmo?',
     'Caralho, perdeu! Caralho, perdeu! Gostou do replay?',
-    'Vai se fuder! Opa. Aprendi isso com você.',
-    'Gênio! Gênio! Agora posso falar a verdade?',
-    'Repete essa vitória. Quero ver se consegue.'
-  ],
-  pinguim:[
-    'Eu escorrego por esporte. Qual é a sua desculpa?',
-    'Cê sabe que o tutorial acabou, né?',
-    'Que porra foi essa? Eu nem tenho dedo e fazia melhor.',
-    'Caralho, você conseguiu afundar o gelo.',
-    'Aí, ó. Era só ligar o controle.',
-    'Congela essa tela. Ninguém vai acreditar.'
-  ],
-  dragao:[
-    'Eu trouxe o fogo. Você trouxe o vexame.',
-    'Deixa eu adivinhar. Era pra testar.',
-    'Porra, eu cuspo fogo e quem se queima é você.',
-    'Caralho, mano. Acabou o jogo ou começou o velório?',
-    'Tá pegando fogo! Dessa vez nem fui eu.',
-    'Que amasso. Fecha a sala antes que peçam revanche.'
-  ],
-  fantasma:[
-    'E olha que o morto aqui sou eu.',
-    'Passei pro outro lado. Lá também estão rindo.',
-    'Caralho, eu morri duas vezes vendo isso.',
-    'Porra, você é muito ruim. Vou assombrar outro time.',
-    'Voltei dos mortos só pra ver essa raridade.',
-    'Eu vi. Ninguém vai acreditar, mas eu vi.'
-  ],
-  capivara:[
-    'Respira. Aceita. Desinstala.',
-    'Eu ia te defender, mas vi o replay.',
-    'Até eu que tô de boa fiquei puta com essa porra.',
-    'Caralho, mano. Até o lago ficou em silêncio.',
-    'Falei pra ficar quieto e deixar os outros se matarem.',
-    'Vencemos. Agora três horas de molho.'
-  ],
-  ovni:[
-    'Viemos buscar vida inteligente. Vamos voltar amanhã.',
-    'Seu planeta inteiro pediu pra pular o replay.',
-    'Puta que pariu. Viajei oito galáxias pra ver isso?',
-    'Porra, Houston. O problema tá entre a cadeira e a tela.',
-    'Confirmado. Existe vida inteligente nessa cadeira.',
-    'Essa partida vai pro museu da galáxia.'
-  ],
-  coruja:[
-    'Eu vi tudo. Infelizmente.',
-    'Era melhor ter ido dormir.',
-    'Caralho. Perdi meu sono e você perdeu o jogo.',
-    'Porra, nem de olho fechado eu fazia isso.',
-    'A madrugada valeu a pena.',
-    'Ganhar com sono vale por dois.'
-  ]
-}
-// Os números dos arquivos são estáveis, mesmo quando entram falas novas.
-const extras={
-  papagaio:[
+    'Vai se fuder! Opa... Aprendi isso com você.',
+    'Eu avisei! Eu avisei!... Tá, eu avisei o contrário.',
+    'Olha aí, ó! Olha aí, ó!... Agora que ganhou quer ficar humilde?',
     'Confia, confia! Me fudi, me fudi!',
     'Foi sem querer! Imagina se fosse de propósito, filho da puta.',
-    'Só mais uma, só mais uma. Vai tomar no cu, eu trabalho amanhã.',
+    'Só mais uma, só mais uma... Vai tomar no cu, eu trabalho amanhã.',
     'Tô carregando! Tô carregando! Tá carregando o quê, porra? O celular?',
-    'A culpa é minha! A culpa é minha! Tô ensaiando pra ver se você aprende.',
-    'Perdemo, porra! Ih, esqueci de mutar.',
+    'A culpa é minha! A culpa é minha!... Tô ensaiando pra ver se você aprende.',
+    'Perdemo, porra!... Ih, esqueci de mutar.',
     'Fala agora! Fala agora! Ué, caiu a internet de todo mundo?',
-    'É o pai! É o pai! Quem é esse maluco na tua conta?'
-  ],
-  gato:[
-    'O mouse tá ruim? Me dá essa porra que eu resolvo.',
-    'Que merda foi essa? Vou ter que enterrar.',
-    'Teu time pediu pra eu deitar no teclado. Pelo amor de Deus.',
-    'Miau. É o caralho. Vê a cagada que você fez.',
-    'Desculpa. Pulei no teclado. Aí, ó, te arrumei uma desculpa.',
-    'Se eu te olhar com mais desprezo eu viro teu pai, porra.',
-    'Foi mal. Eu tava torcendo contra.',
-    'Agora para. Eu tô em cima do carregador.'
-  ],
-  caramelo:[
-    'Au, au. Tradução. Vai tomar no cu.',
-    'Cê ouviu alguém falar pega? Então por que caralhos entregou?',
-    'Mano, apaga essa porra antes que vire figurinha.',
-    'Tá todo mundo te chamando de cachorro. Pô, me respeita.',
-    'Vai jogar de novo? Tá. Vou fugir pelo portão.',
-    'Tô latindo aqui pra ninguém ouvir a merda que você tá falando.',
-    'Boa, porra! Agora joga a bolinha.',
-    'A gente ganhou! Eu mordi o cabo do outro cara.'
+    'É o pai! É o pai!... Quem é esse maluco na tua conta?'
   ],
   pinguim:[
-    'Mano, tua mão tá gelada? Porque enfiou ela no cu?',
-    'O jogo travou? Ah, era você pensando. Foi mal.',
-    'Porra, eu vim lá da Antártida pra assistir a isso?',
-    'Tá com frio? Pega esse cobertor de porrada.',
-    'Você clicou em aceitar a partida. Podia ter parado ali, caralho.',
-    'Puta que pariu. Ainda bem que aqui não pega internet.',
+    'Tá, mas alguém entendeu o que ele ia fazer? Eu queria saber.',
+    'Pera... Eu tava olhando direto pra tela e não entendi como a gente perdeu.',
+    'Que porra foi essa? Eu nem tenho dedo e fazia melhor.',
+    'Eu achei que tu tinha errado o botão... Aí tu confirmou.',
+    'A gente ganhou? Eu tava lendo a regra ainda.',
+    'Tu ouviu o barulho que eu fiz? Achei que tu ia entregar.',
+    'Pera aí, dá pra perder desse jeito? Ninguém me falou essa porra.',
+    'Eu tô rindo de nervoso, eu juro.',
+    'Tu vai querer ver de novo? Porque eu não consigo.',
+    'Ô, eu tava com a mesma ideia que tu. Ainda bem que a vez era tua.',
+    'Eu fui beber água bem na hora, quase morri, seu desgraçado.',
+    'Não, mas... Era isso mesmo que tu queria apertar?',
     'Caralho, eu pisquei. Faz de novo.',
-    'Tava testando a gente até agora, né, safado?'
+    'Pode falar agora. Foi de propósito ou tu errou e deu certo?'
   ],
   dragao:[
-    'Quer que eu queime a gravação ou o computador inteiro?',
+    'Tu viu o que tu fez, né? Senão eu volto aqui e mostro.',
+    'Não, vai. Explica. Eu quero muito saber como é que ia dar certo.',
+    'Ô, vai se fuder. Tu pensou esse tempo todo pra fazer isso?',
+    'Caralho, mano... Fala alguma coisa que eu tô passando vergonha sozinho.',
+    'Cadê? Cadê quem tava falando pra caramba aí agora?',
+    'Boa! Agora sai, sai, sai! Não dá revanche não!',
+    'Eu vou ficar quieto porque se eu abrir a boca agora eu perco a amizade.',
     'Porra, tu é bom de papo. De jogar que é uma merda.',
-    'Tá sentindo esse cheiro? É o grupo te fritando na outra call.',
-    'Não fui eu que botei fogo nessa porra. Foi tua decisão.',
-    'Foi tudo calculado? Que escola de merda tu estudou?',
-    'Tua cadeira tá pegando fogo. Levanta. Deixa outro jogar.',
-    'Caralho, que lapada seca.',
-    'Só sobrou cinza e um maluco pedindo melhor de três.'
+    'O que me quebra é que tu foi com uma certeza do caralho.',
+    'Alguém tira o direito desse homem de falar confia.',
+    'Eu tô puto é comigo. Eu vi tu indo fazer a merda e deixei.',
+    'Eu falei não, tu olhou, esperou eu terminar e foi lá e fez!',
+    'Caralho, que lapada seca!',
+    'Tá vendo? É disso que eu tô falando! Agora faz de novo sem eu ter que gritar!'
   ],
   fantasma:[
-    'Puta que pariu. Tu me fez sentir vergonha em vida depois de morto.',
-    'Ô filho da puta, era pra matar a saudade, não a partida.',
-    'Que silêncio nessa call. Quem morreu, porra?',
-    'Eu vi uma luz no fim do túnel. Era o monitor desligando.',
-    'O cara morreu e ainda tá dando ordem. Cala a boca, caralho.',
-    'Fui ver o futuro. Desinstala essa merda hoje mesmo.',
+    'Eu achei que meu fone tinha desligado. Ficou todo mundo quieto.',
+    'Pera, a gente tá triste ou já pode rir?',
+    'Caralho... Eu consegui ouvir alguém dando um suspiro lá no fundo.',
+    'Porra, você é muito ruim. Vou assombrar outro time.',
+    'Pode sair do mudo agora. Já passou.',
+    'Até que enfim eu posso dizer que tava contigo.',
+    'Eu tava no mudo te xingando... Tava, né?',
+    'Eu tenho uma notícia ruim. Deu pra ver daqui também.',
+    'Ô, não sai agora. Assume a cagada primeiro.',
+    'Se tu sair sem falar nada, daqui a pouco eu digo que caiu a luz.',
+    'Caralho, mano... Ninguém vai nem tentar te consolar?',
+    'Faz um favor. Esquece que eu falei que era uma boa ideia.',
     'Puta merda. Milagre existe.',
-    'Tô indo assombrar o outro time. Eles tão precisando de companhia.'
+    'Eu não falei nada porque toda vez que eu falo, tu perde.'
   ],
   capivara:[
+    'Eu ia te defender, mas vi o replay.',
+    'Não olha pra mim que eu começo a rir.',
+    'Eu falei pra tu fazer o que tu quisesse, mas, porra... isso aí?',
+    'Ai, caralho... Desculpa, eu tava tentando levar a sério.',
+    'Pronto. Agora pode abrir o grupo sem medo.',
+    'Deu certo? Pois esquece tudo que eu tava falando.',
     'Porra, eu acabei de chegar. Já acabou?',
     'Tá tranquilo, mano. Só não clica em jogar de novo.',
-    'Foda-se. Bora pedir uma pizza?',
-    'Acho que dá pra virar. A cadeira. E ir embora.',
+    'O pior é que se tu me perguntasse eu ia mandar fazer igual.',
+    'Pode deixar que eu conto pra eles. Tu inventa aí o motivo.',
     'Eu ia falar alguma coisa. Mas tu já tá bem fodido.',
-    'Namoral, tu tem uma confiança do caralho pra quem joga assim.',
-    'O outro cara tá digitando há dois minutos. Nem abre.',
-    'Foi fácil. Não precisei fazer porra nenhuma.'
+    'Na moral, tu tem uma confiança do caralho pra quem joga assim.',
+    'Vai lá, manda só um ponto de interrogação. Só um.',
+    'Rapaz, eu passei a partida todinha esperando dar errado. Foi mal.'
   ],
   ovni:[
-    'Abduzi teu teclado faz dez minutos. Tu nem sentiu, né?',
+    'Isso aí foi estratégia? Eu tô perguntando de verdade.',
+    'Aí na tua tela deu certo?',
+    'Tô vendo a mesma merda que vocês ou o meu tá atrasado?',
+    'Caralho... Tu sabe que os outros também tão tentando ganhar, né?',
+    'Eu tinha uma dúvida sobre a regra, mas agora eu acho melhor ficar quieto.',
+    'Como assim a gente ganhou? Quem foi que fez mais besteira que a gente?',
+    'Alguém pode me dizer qual dos dois a gente tava ajudando?',
     'Central, cancela a invasão. Eles se fodem sozinhos.',
     'Nem na porra do multiverso essa jogada dava certo.',
     'A gente tá te estudando. Tá difícil pra caralho.',
-    'Tem alguém aí dentro ou essa cabeça é só decoração?',
+    'Eu anotei aqui o que tu disse que ia fazer. Quer que eu leia?',
     'A Terra tem oito bilhões de pessoas e me botam com esse merda.',
-    'Manda o replay. Meu planeta inteiro me deve dinheiro.',
-    'Avisa que a nave tá chegando. Vão achar que foi hack.'
+    'Vou precisar ver a gravação. Na hora eu achei que tu tinha feito besteira.',
+    'Eu vi como tu fez. Se alguém perguntar, eu não vi.'
   ],
   coruja:[
-    'Porra, olha a hora. Eu fico acordada porque sou obrigada.',
+    'Não precisa me contar onde foi que errou. Eu tava aqui.',
+    'Eu devia ter ido dormir quando ainda gostava de ti.',
+    'Caralho... Eu tenho que acordar cedo e fiquei pra ver isso.',
+    'Sabe o que é pior? Amanhã tu vai querer me contar essa merda de novo.',
+    'Aí, pronto. Já sei o que tu vai mandar no grupo amanhã.',
+    'Eu ouvi a cadeira arrastando. Senta aí que tu já ganhou.',
+    'Eu queria muito botar a culpa no sono. Muito mesmo.',
     'Amanhã tu vai estar morto de sono e ainda vai ser ruim pra caralho.',
-    'Já tentou jogar de dia? Vai que é a iluminação dessa merda.',
+    'Se tu falar em revanche eu vou fingir que já dormi.',
     'Só mais uma o caralho. Vai dormir.',
-    'O sol já nasceu e teu talento nada, porra.',
-    'Fiquei de olho nos dois lados. Tu fez merda nos dois.',
+    'A gente podia ter parado quando ninguém sabia que tu era ruim.',
+    'Ô, fala mais baixo. Tu vai acordar a casa toda pra saber que perdeu.',
     'Ganhou. Agora vai dormir antes que invente moda.',
-    'Ainda bem. Meu olho já tava tremendo.'
-  ]
+    'Eu ouvi alguém falando que ia sair se tu ganhasse. Quem foi mesmo?'
+  ],
 }
-for(const id of Object.keys(falas))falas[id].push(...extras[id])
-export function indicesFala(venceu,acido){
+export function indicesFala(venceu,acido,pet){
+  if(venceu&&!acido&&['fantasma','pinguim','dragao'].includes(pet))return [4,5,13]
   return venceu?[4,5,12,13]:acido?[2,3,6,7,8,9,10,11,0,1]:[0,1]
 }

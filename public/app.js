@@ -1,4 +1,4 @@
-import {gatilho,pendencia,relogioPet,sequencia} from './core/interacoes-pets.js'
+import {memoriaPet,gatilho,pendencia,relogioPet,sequencia} from './core/interacoes-pets.js'
 import {escutaPet} from './core/escuta-pets.js'
 import {cenaPet,indiceCena} from './core/repertorio.js'
 import {brincadeiras,podeBrincar,nomeItem,entradas,saidas,vitorias,derrotas} from './core/catalogo-sala.js'
@@ -4948,6 +4948,7 @@ async function leave(msg) {
   escutarFrases=false
   escutaLocal.parar()
   vezPet.limpar()
+  lembranca.limpar()
   pararFala()
   if (!room || document.body.classList.contains('locked')) return
   fecharNuvem()
@@ -5416,7 +5417,7 @@ function renderSetPrefs() {
       setToggle('Cenário da loja','Usar o fundo equipado na sala de espera',()=>prefs.cenario!==false,v=>{prefs.cenario=v;iluminar()}),
       setToggle('Sessão da madrugada','Luz baixa das 00h30 às 6h, no seu horário local',()=>prefs.noite!==false,v=>{prefs.noite=v;iluminar()}),
       setToggle('Voz dos pets','Só você ouve seu pet. O balão continua visível.',()=>prefs.vozPet!==false,v=>{prefs.vozPet=v;pararFala()}),
-      setToggle('Comentários dos pets','Sua vez, chat da sala, sequências e brincadeiras',()=>prefs.cenasPet!==false,v=>{prefs.cenasPet=v;pararFala();escutaLocal.iniciar()}),
+      setToggle('Comentários dos pets','Sua vez, chat da sala, sequências e brincadeiras',()=>prefs.cenasPet!==false,v=>{prefs.cenasPet=v;lembranca.limpar();pararFala();escutaLocal.iniciar()}),
       setToggle('Conversas entre pets','Seu pet pode puxar papo com o de um amigo',()=>prefs.duplasPet!==false,v=>{prefs.duplasPet=v;pararFala()}),
       opcaoEscuta(),
       setToggle('Humor sem filtro','Inclui palavrões nas derrotas e nos comentários',()=>prefs.acido!==false,v=>{prefs.acido=v;pararFala()}),
@@ -5799,6 +5800,7 @@ function avatarSala(key){
   return av?.offsetWidth?av:[...document.querySelectorAll('[data-cochicho]')].find(n=>n.dataset.cochicho===key&&n.offsetWidth)
 }
 function petDe(p){return p?.aderecos?.find(id=>Object.hasOwn(falas,id))}
+const lembranca=memoriaPet()
 let seriePet=0,proximaCena=0,duplaApos=0,escutarFrases=false
 const vezPet=relogioPet(id=>{
   if(foco===id&&jogos[id]?.ativo?.()&&!me.speaking)cenaLocal('demora')
@@ -5836,7 +5838,9 @@ function cenaLocal(tipo,parceiro,prioridade=false){
   return true
 }
 function frasePet(texto){
-  const tipo=gatilho(texto)
+  const pet=petDe(me)
+  if(!pet||!room||sus||prefs.cenasPet===false)return
+  const tipo=lembranca.frase(gatilho(texto),foco,pet,Date.now())
   if(tipo)cenaLocal(tipo,tipo==='dupla'?parceiroPet():null)
 }
 const escutaLocal=escutaPet({
@@ -5879,14 +5883,15 @@ function fimVisual(p,venceu){
     somItem(id,audioSala(),personGain(p.key,'effects'))
   }
 }
-function resultadoLocal(m){
+function resultadoLocal(m,mesa){
+  const resposta=lembranca.resultado(mesa,petDe(me),m.venceu,Date.now())
   if(m.semVencedor)return
   fimVisual(me,m.venceu)
   const serie=sequencia(seriePet,m.venceu)
   seriePet=serie.n
   // Na terceira derrota, o pet pede uma segunda opinião a outro pet da mesa.
-  const dupla=seriePet===-3&&Date.now()>=duplaApos&&cenaLocal('dupla',parceiroPet(),true)
-  if(!dupla&&!cenaLocal(serie.cena,null,true))vozPet(petDe(me),m.venceu)
+  const dupla=!resposta&&seriePet===-3&&Date.now()>=duplaApos&&cenaLocal('dupla',parceiroPet(),true)
+  if(!dupla&&!cenaLocal(resposta||serie.cena,null,true))vozPet(petDe(me),m.venceu)
   proximaCena=Date.now()+10000
   if(me.aderecos?.some(id=>id==='dragao'||vitorias.includes(id)||derrotas.includes(id)))actions?.react.send({final:!!m.venceu})
 }

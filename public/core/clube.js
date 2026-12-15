@@ -81,7 +81,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, bon
     const k = me.key + ':' + jogo + ':' + p.id
     if (enviados.has(k)) return
     enviados.add(k)
-    if(!c.recentes.includes(jogo+":"+p.id))resultadoLocal?.(p.marcas)
+    if(!c.recentes.includes(jogo+":"+p.id))resultadoLocal?.(p.marcas,jogo)
     sincronizar(p)
   }
   let categoria='', selecionado

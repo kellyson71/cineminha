@@ -39,7 +39,9 @@ function laboratorio(){
   }
   const cena=selecao('Situação',[{id:'dupla',nome:'Conversa em dupla'},...cenasPet.filter(c=>!['pergunta','resposta'].includes(c.id))])
   const primeiro=selecao('Seu pet',elenco),segundo=selecao('Pet do amigo',elenco)
-  primeiro.value='papagaio'
+  const busca=new URLSearchParams(location.search)
+  primeiro.value=elenco.some(p=>p.id===busca.get('pet'))?busca.get('pet'):'papagaio'
+  if([...cena.options].some(o=>o.value===busca.get('cena')))cena.value=busca.get('cena')
   segundo.value='capivara'
   const falantes=criar(palco,'div','','papo-elenco')
   const tocar=criar(palco,'button','▶ Ouvir conversa')
@@ -50,7 +52,7 @@ function laboratorio(){
     const texto=criar(bloco,'div')
     criar(texto,'small',itens.find(i=>i.id===pet).nome)
     criar(texto,'span',cenaPet[nome].linhas[pet])
-    return {bloco,src:'sounds/pets/'+pet+'-'+cenaPet[nome].indice+'.mp3'}
+    return {bloco,src:'sounds/pets/'+pet+'-'+cenaPet[nome].indice+'.mp3?v=2'}
   }
   let fila
   function atualizar(){
@@ -126,7 +128,7 @@ for(const [chave,titulo,ids] of [
           if(mesmo)return
           tocando=b
           b.setAttribute('aria-pressed','true')
-          voz.src='sounds/pets/'+id+'-'+n+'.mp3'
+          voz.src='sounds/pets/'+id+'-'+n+'.mp3?v=2'
           voz.play().catch(()=>{if(tocando===b)parar()})
         }
       })

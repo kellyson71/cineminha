@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stat} from 'node:fs/promises'
 import {cenasPet,indiceCena,cenaPet} from '../public/core/repertorio.js'
-import {gatilho,pendencia,sequencia,relogioPet} from '../public/core/interacoes-pets.js'
+import {memoriaPet,gatilho,pendencia,sequencia,relogioPet} from '../public/core/interacoes-pets.js'
 import {escutaPet} from '../public/core/escuta-pets.js'
 import {falas} from '../public/core/falas-pets.js'
 import {JOGOS} from '../public/core/jogos.js'
@@ -16,8 +16,8 @@ test('cada situação tem nove vozes, com nomes de arquivo exclusivos',async()=>
     arquivos.add(nome)
     assert.ok((await stat(new URL('../public/sounds/pets/'+nome,import.meta.url))).size>5000)
   }
-  assert.equal(arquivos.size,126)
-  assert.equal(indiceCena(cenaPet.faseRuim,'papagaio',false),1)
+  assert.equal(arquivos.size,153)
+  assert.equal(indiceCena(cenaPet.faseRuim,'dragao',false),1)
   assert.equal(indiceCena(cenaPet.lag,'dragao',false),undefined)
 })
 test('expressões exigem palavras inteiras, com ou sem acento',()=>{
@@ -91,4 +91,33 @@ test('reconhecimento exige pacote local e ignora resultados após mutar',async t
   track.enabled=true
   falar()
   assert.deepEqual(textos,['bora'])
+})
+
+test('só lembra uma provocação recente do mesmo pet e da mesma mesa',()=>{
+  const m=memoriaPet()
+  m.frase('confia','im','gato',0)
+  assert.equal(m.resultado('up','gato',false,500),undefined)
+  assert.equal(m.resultado('im','gato',false,1000),'confiou')
+  assert.equal(m.resultado('im','gato',false,2000),undefined)
+  for(const [pet,venceu,hora] of [['gato',true,50],['papagaio',false,10],['gato',false,180000]]){
+    m.frase('facil','dc','gato',0)
+    assert.equal(m.resultado('dc',pet,venceu,hora),undefined)
+  }
+  m.frase('facil','im','gato',0)
+  assert.equal(m.resultado('im','gato',false,5000),'zicou')
+  assert.equal(m.frase('ultima','im','gato',0),'ultima')
+  assert.equal(m.frase('ultima','im','gato',30000),'saideira')
+  m.limpar()
+  assert.equal(m.frase('ultima','im','gato',31000),'ultima')
+})
+
+import {pausaDaFala} from '../public/core/palco.js'
+test('o balão espera a pausa antes de revelar o resto da frase',()=>{
+  const pcm=new Float32Array(3000).fill(.2)
+  pcm.fill(0,0,250)
+  pcm.fill(0,540,600)
+  pcm.fill(0,1050,1350)
+  const buffer={duration:3,sampleRate:1000,getChannelData:()=>pcm}
+  assert.equal(pausaDaFala(buffer,.4),1350)
+  assert.equal(pausaDaFala(buffer,.8),2400)
 })

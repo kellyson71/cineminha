@@ -2,158 +2,191 @@
 const elenco=['papagaio','gato','caramelo','pinguim','dragao','fantasma','capivara','ovni','coruja']
 const cenas=[
   ['demora','Demorou na vez',[
-    'É tua vez! É tua vez! Quer que eu desenhe?',
-    'Eu já dormi, acordei e ainda sou eu que tô esperando.',
-    'Passear? Não? Então joga.',
-    'Tá baixando a jogada por Bluetooth?',
-    'Vai jogar ou tá esperando o inimigo morrer de velho?',
-    'Se tiver vivo, dá dois cliques.',
-    'Até eu tô achando devagar.',
-    'A sua jogada chega em quantos anos-luz?',
-    'Vai amanhecer. Eu tenho expediente à noite.'
+    'É tu. É tu! Meu filho, tu tá esperando tu mesmo!',
+    'Vai lá, pode pensar... Eu já me arrependi de dizer isso.',
+    'Ei, tu tá aí? Faz um barulhinho só pra eu saber.',
+    'Pera, era pra gente tá esperando ou ninguém avisou a ele?',
+    'Ô, meu irmão... Tu foi jogar ou foi pesquisar como é que joga?',
+    'Alguém dá um toque nele. Vai ver ele tá vendo São Pedro.',
+    'Deixa o menino pensar, gente... Pronto, já deu.',
+    'Aqui tá aparecendo que é tu. Aí tá aparecendo o quê?',
+    'Vai dar tempo de eu ir no banheiro? Não, sério.'
   ]],
   ['faseRuim','Duas derrotas seguidas',[
-    'Perdi de novo! Perdi de novo! Porra, agora sou eu que tô te imitando?',
-    'Duas seguidas. Empurra o mouse da mesa que eu empurro o resto.',
-    'Sabe aquele papo de amor incondicional? Tô revendo.',
-    'Duas já. Tá tentando bater a meta de quem?',
-    'Tá farmando derrota, desgraça?',
-    'Mais uma dessas e vou pedir pra nascer de novo em outra conta.',
-    'O importante é participar. Tu já participou bastante.',
-    'Repetimos o experimento. A conclusão continua uma merda.',
-    'Era melhor ter ido dormir duas partidas atrás.'
+    'Melhor de três! Melhor de três!... Ih, já perdeu duas.',
+    'A primeira eu nem comentei. Nessa eu vou ter que falar.',
+    'Ô, eu falei pra eles que tu jogava bem. Me ajuda também, né?',
+    'Duas... Tu já tá jogando com raiva, né? Dá pra ver.',
+    'Não, porra, pera aí. Tu pediu revanche pra apanhar de novo?',
+    'Eu saí um minutinho. Isso aí é a mesma derrota ou já é outra?',
+    'Ei, tu quer que eu invente alguma coisa pra gente ir embora?',
+    'Eu tô tentando entender em qual das duas tu achou que ia ganhar.',
+    'Lembra quando eu disse pra ir dormir? Foi antes das duas.'
   ]],
   ['virada','Vitória depois da seca',[
-    'Ganhou! Ganhou! Pera, eu falei certo?',
-    'Finalmente. Já tava pesquisando como trocar de humano.',
-    'Voltou! Eu sabia que o jogador de verdade ia voltar!',
-    'Descongelou. Agora ninguém mexe em nada.',
+    'Eu sempre acreditei! Sempre acreditei!... Apaga os áudios.',
+    'Ah, ganhou? Pera aí, deixa eu apagar um negócio que eu mandei.',
+    'Aí! Eu falei que tu ia ganhar uma! Eu falei ou não falei?',
+    'Eu já tava com o dedo no sair. Ainda bem que eu errei o botão.',
     'Agora manda o placar. Corta a parte de cima.',
-    'Ressuscitou! Me ensina esse negócio aí.',
+    'Eu tô até sem graça. Já tinha me despedido.',
     'Pronto. Agora dá pra sair dizendo que ganhou a última.',
-    'Sinal de inteligência recuperado.',
-    'Aí. Valeu a pena ficar acordada.'
+    'Ah, então tu sabia jogar esse tempo todo? E aquilo lá foi o quê?',
+    'Ganhou? Pronto. Desliga antes que alguém peça outra.'
   ]],
   ['lag','“Foi lag”',[
-    'Foi lag! Foi lag! Engraçado que a desculpa veio sem atraso.',
-    'A internet tá ótima. Acabei de ver teu vexame em alta definição.',
+    'Travou! Travou!... Tu quer que eu fale que travou aqui também?',
+    'Se tu não tivesse gritado antes de errar, eu até acreditava.',
     'Quer que eu morda o cabo? Aí vira verdade.',
-    'A conexão caiu ou foi só o nível?',
-    'O lag tá entre a cadeira e o teclado, porra.',
+    'Pera, fala de novo... Brincadeira, ouvi tudinho.',
+    'O pior é que agora pode até ser lag, porra. Ninguém mais acredita.',
     'Eu tô no além e meu ping tá menor.',
     'Uhum. Vou fingir que caiu aqui também.',
-    'Meu sinal vem de Saturno. Quer comparar?',
-    'Vou anotar. Hoje a culpa é da internet.'
+    'Tu quer que eu confirme? Me diz onde foi que travou, pra eu não mentir errado.',
+    'Mas foi antes ou depois da besteira que tu fez?'
   ]],
   ['confia','“Confia”',[
     'Confia! Confia! Foi assim que eu perdi meu réu primário.',
-    'Confio. Inclusive já saí de perto do copo.',
+    'Quando tu sabe o que tá fazendo, tu só vai. Tu não pede pra confiar.',
     'Eu confiei quando tu falou que a gente ia passear. Era vacina.',
-    'Vou ficar aqui no gelo firme, tá?',
-    'Última vez que eu confiei deu uma merda histórica.',
+    'Não, eu confio. Só tô perguntando se dá pra desfazer.',
+    'Faz o seguinte. Vai tu primeiro, que eu já tô com medo dessa merda.',
     'Foi exatamente o que eu ouvi antes de morrer.',
     'Tá. Mas fala isso de novo que eu vou gravar.',
-    'Tradutor universal detectou uma mentira.',
-    'Eu vi o que aconteceu da última vez.'
+    'É pra confiar em ti ou no cara que tá te ensinando aí no fundo?',
+    'Tu falou isso baixinho demais pro meu gosto.'
   ]],
   ['ultima','“Só mais uma”',[
-    'Só mais uma! Só mais uma! Já decorei a música.',
-    'Me acorda na última de verdade.',
-    'Tá, mas o passeio de amanhã já é hoje.',
-    'Mais uma e eu volto nadando.',
-    'Tu tá parcelando essa despedida em doze vezes?',
-    'Eu também achei que tinha mais tempo.',
-    'Bora. Amanhã a gente sofre em grupo.',
-    'Registrando a quinta última partida da noite.',
-    'Eu sou noturna. Qual é a tua desculpa?'
+    'Só mais uma, só mais uma... Aprendi essa hoje. Já ouvi umas oito vezes.',
+    'Tu sabe que eu consigo ver a hora aqui também, né?',
+    'Então pera aí que eu vou buscar água... Não começa sem mim!',
+    'Tá, mas se perder tu vai querer sair perdendo?',
+    'Ô, decide. É a última ou é até tu ganhar?',
+    'Pode ir. Se perguntarem por mim, eu já saí faz tempo.',
+    'Bora. Mas se alguém perguntar, eu fui dormir cedo.',
+    'Quando tu falou isso a primeira vez, eu ainda tinha como dormir oito horas.',
+    'Deixa eu ver daqui a quantas horas eu acordo... Não, deixa pra lá.'
   ]],
   ['facil','“Foi fácil”',[
-    'Fácil! Fácil! Agora mostra o histórico, covarde!',
-    'Fácil pra quem tava te carregando.',
+    'Foi fácil! Foi fácil! Repete agora sem a voz tremendo!',
+    'Foi. Eu gostei da parte que tu pediu ajuda.',
     'E por que tu tava tremendo igual eu no veterinário?',
-    'Então por que a mão tá suando?',
-    'Ah, pronto. Deu uma certa e virou treinador.',
-    'Eu morri de nervoso e tu me vem com essa?',
-    'Humildade saiu da sala.',
-    'Detectamos um ego visível do espaço.',
-    'Vi tu pesquisando a regra agora mesmo.'
+    'Tu tá até voltando a falar normal agora.',
+    'Fácil? Ô, tu tava mandando até o povo de casa fazer silêncio!',
+    'É, eu ouvi tu respirando de novo agora.',
+    'Fala baixo, menino. Eles vão querer jogar outra.',
+    'Foi fácil e tu precisou da colaboração de todo mundo, inclusive do adversário.',
+    'Tu sabe que teu microfone ficou aberto o jogo inteiro, né?'
   ]],
   ['volta','Um amigo reconectou',[
     'Voltou! Voltou! Muda de assunto!',
-    'A visita voltou. Esconde o sachê.',
-    'Voltou! Foram os piores dez segundos da minha vida.',
-    'Descongelou mais um.',
-    'A internet perdoou. O placar, não sei.',
-    'Tá vendo? Tem volta, sim.',
+    'Enfim... Como eu tava dizendo, uma pessoa maravilhosa.',
+    'Aí! Voltou! Ei, conta de novo que ele não ouviu!',
+    'Tu ouviu até que parte, só pra gente saber?',
+    'Aí, ó! Repete agora o que tu tava falando. Vai.',
+    'E eu achando que tinha ido embora por minha causa.',
     'Finge que a gente tava esperando.',
-    'Contato restabelecido com o planeta vizinho.',
-    'Olha quem voltou bem na hora da fofoca.'
+    'Antes de qualquer coisa, teu áudio continuou saindo aí?',
+    'Pera, ninguém fala nada. Deixa eu ver quem voltou.'
   ]],
   ['tomate','Tomate recebido',[
-    'Tomate! Tomate! Cadê a pizza, miserável?',
-    'Agora limpa. Eu não vou lamber isso.',
-    'Se for jogar comida, joga uma carne.',
-    'Com gelo e sal dá pra vender caro.',
-    'Joga um alho aí que eu faço o molho.',
-    'Pelo menos dessa vez não é sangue.',
-    'Obrigada. Tava faltando salada.',
-    'Projétil identificado. Fruta. Sim, fruta.',
-    'Eu vi de onde veio. Quer o endereço?'
+    'Foi quem? Foi quem?... Ah, tu riu. Foi tu!',
+    'A pessoa gastou dinheiro pra fazer isso comigo.',
+    'Ei! Eu tava do teu lado, pô!',
+    'Eu vi vindo e desviei a cabeça na vida real. Que ódio.',
+    'Ah, vai tomar no cu! Quem foi?... Não, ri não. Eu quero saber.',
+    'Pegou em mim? Era pra passar direto.',
+    'Ô, na moral... Eu tava quietinha aqui no meu canto.',
+    'Eu só queria saber quanto tempo tu passou procurando esse botão.',
+    'Pode deixar. Uma hora tu vai esquecer que fez isso.'
   ]],
   ['pergunta','Dupla · um pet pergunta',[
-    'Fala pra mim. A gente ainda tem chance?',
-    'Entre nós dois, dá pra salvar esse time?',
-    'Se eu pegar o controle agora, dá pra ganhar?',
-    'Tu acha que ainda dá pra virar?',
-    'Manda a real. Ainda tem salvação?',
-    'Dá pra ressuscitar essa partida?',
-    'Na tua opinião, ainda tem jeito?',
-    'Qual a probabilidade de vitória dessa turma?',
-    'Você que tá vendo daí, ainda dá tempo?'
+    'Ei, fala baixo... Tu acha que ainda dá pra ganhar com ele?',
+    'Entre eu e tu, sem ele ouvir... Ainda dá pra ganhar?',
+    'Se eu pegar o controle agora, tu acha que dá pra ganhar?',
+    'Tu ainda tá acreditando ou tá com pena de falar pra ele?',
+    'Na moral, tu acha mesmo que a gente ganha a próxima?',
+    'Eu já tava indo embora. Tu acha que ainda dá pra ganhar?',
+    'Ei, eu não quero desanimar ele, mas... Tu acha que dá?',
+    'Só pra ver se a gente tá vendo o mesmo jogo. Ainda tem chance?',
+    'Me diz logo, que eu tô com sono. Dá pra ganhar?'
   ]],
   ['resposta','Dupla · o outro responde',[
-    'Dá sim! Dá sim! Mentira, aprendi com ele.',
+    'Dá sim! Dá sim!... Ele tá ouvindo a gente, né?',
     'Se o outro time tiver um compromisso agora, sim.',
-    'Eu acredito. Também acredito que a bolinha sumiu na tua mão.',
-    'Só se congelar o placar e editar depois.',
-    'Com esses dois jogando? Nem com reza brava.',
-    'Tem. Mas eu vou ter que levar alguém comigo.',
-    'Dá pra salvar a amizade. Já é bastante.',
-    'Arredondando pra cima, zero.',
-    'Eu consigo virar o pescoço. A partida é mais difícil.'
+    'Eu vou falar que sim. Olha a carinha dele.',
+    'Dá. Mas vai ter que ser sem ele. Como é que a gente fala isso?',
+    'Tu quer que eu responda aqui ou te mando no privado?',
+    'Eu perguntei isso na outra também. Tu viu no que deu.',
+    'Olha... Se for pra mentir pra ele, tem que combinar antes.',
+    'Eu tava esperando tu falar primeiro pra eu só concordar.',
+    'Eu acho que ele tá ouvindo. Então, sim. Com certeza.'
   ]],
   ['embalo','Três vitórias seguidas',[
-    'Três seguidas! Três seguidas! Alguém printa antes que ele acorde!',
-    'Três vitórias. Vou deixar você usar minha cadeira.',
-    'Três! Hoje quem ganha petisco é você!',
-    'Três seguidas e nem escorregou.',
-    'Três já. Tem gente abrindo o menu de denunciar.',
-    'Três vitórias. Quem tá possuindo esse corpo?',
-    'Três seguidas. Hora de sair no auge.',
-    'Três vitórias. Suspendam a abdução.',
-    'Três seguidas. Já dá pra contar amanhã sem mentir.'
+    'Mais uma! Mais uma!... Ué, só ele que quer jogar agora?',
+    'Três seguidas... Tu reparou que ninguém mais tá te dando dica?',
+    'Três! Ei, deixa eu tirar uma foto antes que tu aperte qualquer coisa!',
+    'Na primeira eu até achei engraçado. Agora eu quero saber como tu tá fazendo.',
+    'Ih, pronto... Ganhou três. Agora, se perder uma, vai falar que tava brincando.',
+    'É a terceira, né? Tô perguntando porque ninguém tá contando em voz alta mais.',
+    'Ganhou três. Não manda aquele áudio, pelo amor de Deus.',
+    'Pera aí. Quem é que tá jogando desde a primeira e ainda não ganhou nenhuma?',
+    'Três seguidas. Agora é a hora de falar que amanhã tu acorda cedo.'
   ]],
   ['desculpa','“Foi mal”',[
-    'Foi mal! Foi mal! Desculpa aceita, controle confiscado.',
-    'Tá perdoado. Vou derrubar uma coisa tua e fica tudo certo.',
+    'Foi mal! Foi mal!... Fala no grupo, que pra mim não adianta.',
+    'Tá. Tu tá pedindo desculpa por qual parte?',
     'Eu perdoo. Os outros eu não sei.',
-    'Relaxa. O chão tava escorregando.',
-    'Pede desculpa olhando pra câmera.',
-    'Eu te perdoo. Vim do além só pra isso.',
+    'Não, relaxa... Eu só queria entender o que tu tentou fazer.',
+    'Pelo menos dessa vez tu nem tentou explicar.',
+    'Imagina. Eu já tava querendo sair mesmo.',
     'Tá tudo bem. Respira e tira a mão daí.',
-    'Pedido recebido. Prazo de análise, noventa dias úteis.',
-    'Anotei. De novo.'
+    'Foi sem querer? Ah, bom. De propósito eu já ia achar estranho.',
+    'Deixa eu terminar de ficar com raiva. Daqui a pouco eu te desculpo.'
   ]],
   ['equipe','“Bora”',[
     'Bora! Bora! Quem chamou agora não pode quitar!',
-    'Me convence. Tem comida?',
-    'Bora! Já tô na porta!',
-    'Vou deslizando. Guarda meu lugar.',
-    'Bora. Hoje eu quero ver o circo pegar fogo.',
-    'Pode começar. Eu atravesso a porta depois.',
+    'Vou. Mas quem tiver comendo aí, por favor, fecha o microfone.',
+    'Bora! Pera, pra onde? Tanto faz, bora!',
+    'Me bota com quem sabe jogar. Eu vou aprendendo.',
+    'Bora. E quem perder não vem mudar a regra depois.',
+    'Pode começar, eu tô aqui faz tempo. Tava no mudo.',
     'Só se ninguém inventar de explicar regra por meia hora.',
-    'Tripulação pronta. Piloto em observação.',
-    'Bora que a noite é curta.'
+    'Antes de começar, todo mundo sabe jogar ou vai mentir de novo?',
+    'Bora, mas já vou avisando que eu tenho que sair... Desde ontem.'
+  ]],
+  ['confiou','Perdeu depois de dizer “confia”',[
+    'Confia! Confia!... E eu confiei, né? Olha a minha cara.',
+    'Tu me pediu uma coisa só. E era justamente a que eu não devia ter feito.',
+    'Mas eu confiei de verdade, pô. Agora eu tô triste.',
+    'Eu ia fazer diferente... Aí tu abriu a boca.',
+    'Confia o caralho! Eu já sabia, por que que eu fui te ouvir?',
+    'Posso sair do mudo pra falar do confia ou ainda tá cedo?',
+    'Da próxima vez que tu falar confia, eu vou dar uma voltinha.',
+    'Só pra eu entender. Que parte era pra dar certo?',
+    'Não muda de assunto. Quem foi que falou confia?'
+  ]],
+  ['zicou','Perdeu depois de dizer “foi fácil”',[
+    'Foi fácil! Foi fácil!... Era tu que tava falando, né? Continua.',
+    'Agora escreve fácil de novo. Com o mesmo entusiasmo.',
+    'Eu fiquei com tanta vergonha que eu tirei o fone.',
+    'Dá pra apagar mensagem aqui? Vê aí rapidinho.',
+    'Tu também foi abrir a boca pra quê, porra?',
+    'O silêncio depois do fácil... Eu queria guardar esse áudio.',
+    'Eu vou fingir que tu falou que era fácil perder.',
+    'Tu quer que eu explique pra eles que era ironia?',
+    'O pior é que eles nem precisam falar nada agora.'
+  ]],
+  ['saideira','Disse “só mais uma” de novo',[
+    'Só mais uma! Só mais uma!... Essa segunda voz aí era tu mesmo.',
+    'Eu não vou me despedir outra vez. Depois tu fecha a porta.',
+    'Ah, então eu posso voltar? Eu já tava de mochila.',
+    'Eu nem tirei o fone dessa vez. Tava só esperando.',
+    'Porra, eu já dei boa noite pra todo mundo! E agora eu volto como?',
+    'Ei, tô com vergonha de voltar. Diz que esqueceram de me tirar.',
+    'Se a gente voltar agora, vão saber que a gente tava jogando escondido.',
+    'A de antes era a última de quem, então?',
+    'Meu despertador acabou de perguntar se é pra hoje ainda.'
   ]]
 ]
 export const cenasPet=cenas.map(([id,nome,linhas],i)=>({
@@ -164,7 +197,7 @@ export const cenaPet=Object.fromEntries(cenasPet.map(c=>[c.id,c]))
 export function indiceCena(cena,pet,acido){
   const texto=cena?.linhas[pet]
   if(!texto)return
-  if(!acido&&/porra|merda|desgraça|miserável|réu primário/i.test(texto)){
+  if(!acido&&/tomar no cu|caralho|porra|merda|desgraça|miserável|réu primário/i.test(texto)){
     return cena.id==='faseRuim'?1:undefined
   }
   return cena.indice

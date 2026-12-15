@@ -42,7 +42,7 @@ test('companhias têm falas completas, filtro e rotação sem repetição',async
       assert.ok((await readFile(new URL('../public/sounds/pets/'+id+'-'+n+'.mp3',import.meta.url))).length>3000)
     }
     for(const venceu of [true,false])for(const acido of [true,false]){
-      const lista=indicesFala(venceu,acido)
+      const lista=indicesFala(venceu,acido,id)
       const sorteio=lista.map(()=>escolherFala(id,venceu,acido))
       assert.deepEqual(new Set(sorteio),new Set(lista))
       if(!venceu&&!acido)assert.ok(sorteio.every(n=>n<2))
