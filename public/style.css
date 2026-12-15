@@ -3806,3 +3806,53 @@ dialog.previa-voz {width:min(460px,94vw);max-height:92dvh;overflow:auto;margin:a
 .voz-painel section {display:grid;gap:4px;margin-top:9px}
 .voz-painel section+section {border-top:1px solid #ffffff12;padding-top:9px}
 #transferirCall {position:fixed;bottom:20px;left:50%;translate:-50% 0;z-index:310;border:1px solid #ffe1a5;border-radius:24px;background:#ffcc7a;color:#241705;font:700 14px system-ui;padding:12px 20px;cursor:pointer}
+
+/* Clube, atividade e uso do navegador */
+.clube-dados { padding:clamp(12px,2.4vw,26px); display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; overflow:auto; min-height:0; max-height:74dvh }
+.dados-resumo {grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.dados-resumo div,.clube-dados section {border:1px solid #ffffff12;background:#181d2a;border-radius:16px;padding:18px}
+.dados-resumo div {display:grid;gap:4px;background:linear-gradient(115deg,#2b2430,#1c1c29)}
+.dados-resumo strong {color:#ffcf83;font-size:clamp(22px,3vw,34px);line-height:1.1}
+.clube-dados span,.clube-dados p {color:#c0c6d6;font-size:13px}
+.clube-dados p {line-height:1.5;margin:14px 0 0}
+.clube-dados h3 {font-size:17px;margin:0 0 10px;color:#fff}
+.dado-linha {display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #ffffff0e;font-size:13px;font-variant-numeric:tabular-nums}
+.dado-linha strong {text-align:right;color:#f9ecd8}
+@media(max-width:650px){
+  .clube-dados {grid-template-columns:1fr;max-height:68dvh}
+  .dados-resumo {grid-template-columns:repeat(2,1fr)}
+  .dados-resumo div {padding:12px}
+  .clube header nav button {padding:8px 4px;font-size:12px}
+}
+/* Ações da sala e conversa */
+body:not(.so-jogar) .empty__acao {gap:6px;border-radius:18px;background:linear-gradient(155deg,#21151be8,#120e14df);box-shadow:0 10px 28px #10000645}
+body:not(.so-jogar) .empty__acao svg {width:33px;height:33px;margin-bottom:6px;color:#ffd297}
+body:not(.so-jogar) .empty__acao small {color:#e9dedd;font-size:12px;opacity:.85}
+@media(max-width:680px),(max-height:570px){.empty__acao small{display:none}}
+#chat .chat__head {gap:5px;padding:12px;min-height:48px}
+#chat .chat__head h2 {text-transform:none;letter-spacing:-.02em;color:#f3f2f7;font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#chat .chat__trocar {flex:none}
+#chat .chat__trocar[aria-expanded=true] {color:#ffcc87;background:#ffc56219}
+#chat .msg__head time {opacity:1;font-size:11px;color:#a3a3b1}
+#chat .msg__head {margin-bottom:3px}
+#chat .msg__line {line-height:1.5;color:#ecebf1}
+#chat .msg.mine .msg__head b::after {content:'Você';margin-left:6px;font-size:10px;letter-spacing:.02em;border-radius:5px;padding:2px 5px;background:#ffffff12;color:#cbcad4}
+#chat .chat__list li.sys {font-size:12px;color:#a4a4b2;padding:4px 12px}
+#chat .msg[data-dia]::before {content:attr(data-dia);grid-column:1/-1;color:#a7a7b4;font-size:11px;text-align:center;padding:4px 0 12px}
+#chat .chat__list .msg[hidden],#chat .filtrando .sys {display:none}
+#chat .filtrando .msg.cont .msg__head {display:flex}
+#chat .filtrando .msg.cont .pfp {display:block}
+#chat .filtrando .msg.cont {margin-top:10px}
+#chat .chat__list:empty::before {content:'Comece a conversa';margin:auto;text-align:center;color:#aaaab8;font-size:14px}
+#chat .chat__form {background:#ffffff09;border-radius:14px;border:1px solid #ffffff14}
+#chat .chat__form:focus-within {border-color:#ffbe7280}
+.conversa-atalhos:not([hidden]),.conversa-busca:not([hidden]) {display:grid;gap:6px;padding:10px 12px;background:#171820;border-block:1px solid #ffffff12}
+.conversa-busca {grid-template-columns:minmax(0,1fr) auto}
+.conversa-busca input,.conversa-busca select,.conversa-atalhos button,.conversa-recentes {min-width:0;background:#252633;color:#eeeef4;border-radius:9px;font:inherit;font-size:13px;border:1px solid #ffffff09;padding:8px}
+.conversa-busca small {grid-column:1/-1;font-size:11px;color:#bdbdcc}
+.conversa-atalhos button {display:flex;align-items:center;gap:10px;cursor:pointer}
+.conversa-atalhos button:hover {background:#353649}
+.conversa-atalhos svg {width:16px;height:16px;color:#ffcf83}
+.conversa-recentes {margin:6px 12px;color:#ffd297;cursor:pointer}
+.chat-falhou {color:#ffac9b;font-size:12px}
+.clube .clube-dados section {display:block}

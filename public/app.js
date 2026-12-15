@@ -1,3 +1,4 @@
+import { conversa } from './core/conversa.js'
 import { previaVoz } from './core/previa-voz.js'
 import { perfisVideo, tetoVideo, nivelIndividual, metricas, detectarFala, capturarArquivo } from './core/call.js'
 import { criarSessaoClube } from './core/sessoes-clube.js'
@@ -540,6 +541,7 @@ function alternarVoz() {
   aplicaModo()
   if (me.soJogar) {
     fecharNuvem()
+    pessoasNaSala()
     for (const [id,p] of peers) {
       p.vozRemota=p.videoRemoto=null
       rotaMidia(id,'voz',false)
@@ -618,7 +620,7 @@ async function escolheSala() {
       } finally { ocupado = false }
     }
     atualiza()
-    const t = setInterval(atualiza, 6000), tk = setInterval(tick, 15000)
+    const t = setInterval(atualiza, 12000), tk = setInterval(tick, 15000)
   })
 }
 
@@ -650,7 +652,7 @@ const VOLTA = (() => {
 })()
 // o que a pessoa estava fazendo antes de recarregar: microfone, som e o texto meio digitado no chat
 const ESTADO = VOLTA ? (() => { try { const e = JSON.parse(sessionStorage.getItem('cine.estado') || 'null'); return e && Date.now() - e.t < 120000 ? e : null } catch { return null } })() : null
-function guardaEstado() { try { sessionStorage.setItem('cine.estado', JSON.stringify({ t: Date.now(), soJogar: me.soJogar, muted: !!me.muted, deaf: !!me.deaf, rascunho: $('#chatInput')?.value || '' })) } catch {} }
+function guardaEstado() { try { sessionStorage.setItem('cine.estado', JSON.stringify({ t: Date.now(), soJogar: me.soJogar, muted: !!me.muted, deaf: !!me.deaf, rascunho: chatCh ? '' : $('#chatInput')?.value || '' })) } catch {} }
 const voltaAte = VOLTA ? Date.now() + 20000 : 0
 const voltandoAgora = () => Date.now() < voltaAte // durante a volta, quem já estava na sala não é anunciado de novo
 const voltaTxt = m => m === 'versao' ? 'Atualizando…' : 'Reconectando…'
@@ -780,8 +782,20 @@ async function reservarSala(id) {
 }
 
 let nuvem=null, tentativaNuvem=0
+let presencaLK=new Map(), presencaRedis=[]
+function pessoasNaSala(){
+  const diretos=new Set([...peers.values()].map(p=>p.key))
+  srvPres.clear()
+  for(const [key,name] of [...presencaRedis.filter(p=>!p.nuvem || !nuvem?.online).map(p=>[p.key,p.name]),...presencaLK]){
+    if(key!==me.key && !diretos.has(key))srvPres.set(key,name)
+  }
+  renderSeats(); renderNet(); renderLateral()
+  if(srvPres.size && !pollTimer){pollChat();pollTimer=setInterval(pollChat,8000)}
+  if(!srvPres.size && pollTimer){clearInterval(pollTimer);pollTimer=0}
+}
 function fecharNuvem(){
   tentativaNuvem++
+  presencaLK.clear(); presencaRedis=[]
   const anterior=nuvem
   nuvem=null
   anterior?.fechar()
@@ -838,6 +852,7 @@ async function iniciarNuvem(ativa){
   function direta(){
     if(!atual || atual!==nuvem || room!==ativa)return
     fecharNuvem()
+    pessoasNaSala()
     for(const [id,p] of peers){
       p.vozRemota=p.videoRemoto=null
       rotaMidia(id,'voz',false);rotaMidia(id,'tela',false)
@@ -847,9 +862,14 @@ async function iniciarNuvem(ativa){
   }
   try {
     const {conectarNuvem}=await import('./core/nuvem.js')
-    atual=await conectarNuvem(resposta.acesso,(...args)=>{if(atual && atual===nuvem)receberNuvem(...args)},direta,toast)
+    atual=await conectarNuvem(resposta.acesso,(...args)=>{if(atual && atual===nuvem)receberNuvem(...args)},direta,toast,lista=>{
+      if(!atual || atual!==nuvem || room!==ativa)return
+      presencaLK=lista
+      pessoasNaSala()
+    })
     if(room!==ativa || tentativa!==tentativaNuvem){atual.fechar();return}
     nuvem=atual
+    presencaLK=nuvem.pessoas(); pessoasNaSala()
     $('#perfilKrisp').disabled=!resposta.krisp
     sendHello()
     for(const p of peers.values())if(p.nuvem)nuvem.atualizar(p.nuvem)
@@ -873,8 +893,8 @@ async function start(pw) {
     peers.set(id, { key: '', name: '', speaking: false })
     companheiro.onPeerJoin(id)
     actions.hello.send(helloMsg(), { target: id })
-    if (messages.some(m => !m.sys)) actions.hist.send(messages.filter(m => !m.sys).slice(-80), { target: id })
-    if (msgReacts.size) actions.mre.send({ all: reactsDump() }, { target: id })
+    if (!chatCh && messages.some(m => !m.sys)) actions.hist.send(messages.filter(m => !m.sys).slice(-80), { target: id })
+    if (!chatCh && msgReacts.size) actions.mre.send({ all: reactsDump() }, { target: id })
     if (midia) actions.mid.send(midiaSnap(), { target: id })
     radio?.onPeerJoin(id)
     faixa?.onPeerJoin(id)
@@ -894,6 +914,7 @@ async function start(pw) {
     if (room !== salaAtiva) return
     const p = peers.get(id)
     peers.delete(id)
+    if(p && presencaLK.has(p.key) && !p.saindo)pessoasNaSala()
     atualizarDispositivos()
     companheiro.onPeerLeave(id)
     if (p?.name) someDaSala(p)
@@ -919,6 +940,7 @@ async function start(pw) {
     const mudouVoz = isNew || p.soJogar !== h.soJogar
     Object.assign(p, { key: h.key, name, soJogar: h.soJogar, speaking: h.speaking, muted: h.muted, deaf: h.deaf, away: h.away, seat: h.seat, typing: h.typing, hidden: h.hidden, mesa: h.mesa })
     peers.set(peerId, p)
+    if(srvPres.has(h.key))pessoasNaSala()
     p.nuvem=typeof d.nuvem==='string'?d.nuvem:null
     if(!p.nuvem){
       rotaMidia(peerId,'voz',false);rotaMidia(peerId,'tela',false)
@@ -990,7 +1012,7 @@ async function start(pw) {
     carregaJogo(id).then(j => j?.got(x, k))
   }
   actions.chat.onMessage = (m, { peerId }) => chatChegou({ ...m, from: peerId })
-  actions.hist.onMessage = list => Array.isArray(list) && list.forEach(m => !m.sys && addMsg(m, true))
+  actions.hist.onMessage = list => Array.isArray(list) && list.forEach(m => m && !m.sys && (m.ch||'')===chatCh && addMsg(m, true))
   actions.spk.onMessage = (d, { peerId }) => { const p = peers.get(peerId); if (p) { p.speaking = !!d; if (sussurros.has(peerId)) atualizaOuvir(); else applyPeerVols(); renderSeats() } }
   actions.sus.onMessage = (d, { peerId }) => gotSussurro(d, peerId)
   actions.pausa.onMessage = (_, { peerId }) => gotPause(peers.get(peerId)?.name || 'Alguém')
@@ -1008,7 +1030,15 @@ async function start(pw) {
   loadLayout()
   renderAll()
   // o chat é da sessão: primeiro descobre quando ela começou, depois carrega só o que veio desde então
-  heartbeat().finally(loadHistory); clearInterval(presTimer); presTimer = setInterval(heartbeat, 15000)
+  clearInterval(presTimer)
+  let pendente=false, ultima=0
+  const renovar=async()=>{
+    if(pendente || room!==salaAtiva || Date.now()-ultima<(nuvem?.online?29000:14000))return
+    pendente=true; ultima=Date.now()
+    try{await heartbeat()}finally{pendente=false}
+  }
+  renovar().finally(()=>{if(room===salaAtiva)loadHistory()})
+  presTimer=setInterval(renovar,15000)
 }
 
 /* ---------- Presença pelo servidor ----------
@@ -1075,7 +1105,7 @@ let beats = 0
 async function heartbeat() {
   if (!room || !me.key || !roomPw) return
   const ativa = room
-  // atualiza quem está em cada canal a cada 30 s (com a barra lateral, ela já faz isso sozinha)
+  // A barra lateral tem seu próprio intervalo para consultar outros canais.
   if (++beats % 2 === 0 && $('#canalPop').hidden && !document.body.classList.contains('com-lateral') && !document.hidden) loadCanais()
   const est = await coletaEstado().catch(() => null)
   if (ativa !== room) return
@@ -1085,7 +1115,7 @@ async function heartbeat() {
   const proj = myShare ? { t: myShare.titulo || '', k: myShare.kind, ...(md ? { m: { ti: md.titulo, pl: md.plat, s: md.s, e: md.e, ep: md.epNome, n: md.nota, en: md.epNota, p: md.poster, i: md.imdb, tp: md.tipo, a: md.ano } } : {}) } : null
   // em que mesa estou jogando (para o diário saber quanto tempo a call ficou em cada jogo); jogo sem lista de jogadores vale pela mesa em foco
   const jogando = ativos().filter(id => jogos[id]?.jogadores ? joga(id) : id === foco)
-  const r = await api('sala', { method: 'POST', body: { op: 'aqui', r: roomId, pw: roomPw, key: me.key, name: me.name, slug, filme: invite?.filme || CFG.subtitulo || '', est, ev, proj, jogos: jogando, registra: !/^teste/i.test(canal || '') } })
+  const r = await api('sala', { method: 'POST', body: { op: 'aqui', r: roomId, pw: roomPw, key: me.key, name: me.name, nuvem:!!nuvem?.online, slug, filme: invite?.filme || CFG.subtitulo || '', est, ev, proj, jogos: jogando, registra: !/^teste/i.test(canal || '') } })
   if (ativa !== room) return
   if (!Array.isArray(r?.pres)) { evBuf.unshift(...ev.slice(-20)); return }
   if (!r.pres.some(x => x.key !== me.key)) voltaFim() // ninguém mais na sala: não há o que esperar
@@ -1094,23 +1124,20 @@ async function heartbeat() {
   if (r.cmd?.op === 'reset') return reconectarPorAdmin(r.cmd.por)
   if (r.cmd?.op === 'mover' && typeof r.cmd.canal === 'string' && r.cmd.canal !== canal) { toast(`${r.cmd.por || 'O admin'} te levou para ${canalNome(r.cmd.canal)}`, 4000); setTimeout(() => switchCanal(r.cmd.canal, true), 600) }
   renderCallbar()
-  const direct = new Set([...peers.values()].map(p => p.key))
-  const before = new Set(srvPres.keys())
-  srvPres.clear()
-  r.pres.forEach(x => { if (x.key !== me.key && !direct.has(x.key)) srvPres.set(x.key, x.name) })
-  srvPres.forEach((name, key) => {
-    if (ghostWarned.has(key) || !before.has(key)) return // só avisa se continuar sem conexão na checagem seguinte
+  const before=new Set(srvPres.keys())
+  presencaRedis=r.pres
+  pessoasNaSala()
+  srvPres.forEach((name,key)=>{
+    if(ghostWarned.has(key) || !before.has(key))return
     ghostWarned.add(key)
-    sysMsg(`${name || person(key).nome} está na sala, mas a conexão direta não fechou. O chat funciona; voz e tela, não.`)
+    sysMsg(`${name || person(key).nome} está na sala. Aguardando conexão direta.`)
   })
-  renderSeats(); renderNet()
-  if (srvPres.size && !pollTimer) { pollChat(); pollTimer = setInterval(pollChat, 4000) }
-  if (!srvPres.size && pollTimer) { clearInterval(pollTimer); pollTimer = 0 }
 }
 async function pollChat() {
-  if (chatCh) return
-  const r = await api(`chat?n=20&r=${roomId}&desde=${Math.max(0, ...messages.map(m => m.ts || 0)) - 60e3}`)
-  if (Array.isArray(r?.list)) r.list.forEach(m => addMsg(m))
+  if (chatCh || document.hidden || !srvPres.size) return
+  const origem=roomId
+  const r = await api(`chat?n=20&novas=1&r=${roomId}&desde=${Math.max(0, ...messages.map(m => m.ts || 0)) - 60e3}`)
+  if (!chatCh && roomId===origem && Array.isArray(r?.list)) r.list.forEach(m => addMsg(m))
 }
 addEventListener('pagehide', () => {
   if (room && me.key) guardaEstado() // se for F5, a volta restaura daqui
@@ -3877,7 +3904,7 @@ async function carregaSerie(titulo, temp) {
       el('div', { className: 'serie__nums' },
         el('p', { className: 'serie__nossa' }, el('i', { innerHTML: ESTRELA }), el('b', { textContent: nota1(r.media) }), el('small', { textContent: 'nossa média' })),
         r.nota ? el('p', {}, el('b', { textContent: (+r.nota).toFixed(1) }), el('small', { textContent: 'IMDb' })) : '',
-        el('p', {}, el('b', { textContent: r.vistos }), el('small', { textContent: r.vistos === 1 ? 'episódio visto' : 'episódios vistos' }))),
+        el('p', {}, el('b', { textContent: r.vistos }), el('small', { textContent: r.vistos === 1 ? 'episódio projetado' : 'episódios projetados' }))),
       fav ? el('p', { className: 'serie__fav' }, el('small', { textContent: 'O favorito de vocês' }), el('b', { textContent: `${fav.s ? `T${fav.s} · ` : ''}${fav.e ? 'E' + fav.e : 'episódio sem número'}` }), fav.nome ? el('span', { textContent: fav.nome }) : '', el('em', { textContent: '★ ' + nota1(fav.media) })) : ''))
   const pessoas = gente.length ? el('ul', { className: 'serie__gente' }, ...gente.map(g => el('li', {}, pfpImg(g.k, 34, nome(g.k)), el('div', {}, el('b', { textContent: nome(g.k) }), el('small', { textContent: `${g.n} nota${g.n > 1 ? 's' : ''}` })), el('span', { className: 'serie__gmedia' }, el('i', { innerHTML: ESTRELA }), nota1(g.m))))) : ''
   const abas = temps.length > 1 ? el('div', { className: 'serie__temps', role: 'tablist' }, ...temps.map(x => {
@@ -3891,14 +3918,23 @@ async function carregaSerie(titulo, temp) {
   const podeDar = !!roomId && !!me.key
   const linha = x => {
     const minha = x.notas[me.key] || 0, quem = Object.entries(x.notas)
-    const li = el('li', { className: 'serie__ep' + (x.vistos.length || x.media != null ? ' visto' : '') + (fav === x ? ' fav' : '') })
+    const li = el('li', { className: 'serie__ep' + (x.vistos.length ? ' visto' : '') + (fav === x ? ' fav' : '') })
     const rot = el('span', { className: 'nota-rotulo' })
     const dar = podeDar ? linhaEstrelas(minha, async n => {
       if (n) x.notas[me.key] = n; else delete x.notas[me.key]
       const vs = Object.values(x.notas); x.media = vs.length ? vs.reduce((a, v) => a + v, 0) / vs.length : null
       if (n && !r.nomes[me.key]) r.nomes[me.key] = me.name
       const res = await api('sala', { method: 'POST', body: { op: 'nota1', r: roomId, pw: roomPw, ti: r.titulo, s: x.s, e: x.e, key: me.key, v: n } })
-      if (!res?.ok) toast('Não deu para salvar a nota agora', 3000)
+      if (!res?.ok) {
+        if(minha)x.notas[me.key]=minha
+        else delete x.notas[me.key]
+        toast('Não deu para salvar a nota agora',3000)
+      } else {
+        if(res.ep?.notas)x.notas=res.ep.notas
+        if(n && x.e)sessaoClube.avaliar({tipo:'serie',titulo:r.titulo,s:x.s,e:x.e})
+      }
+      const salvas=Object.values(x.notas)
+      x.media=salvas.length?salvas.reduce((a,b)=>a+b,0)/salvas.length:null
       const com = r.eps.filter(y => y.media != null); r.media = com.length ? com.reduce((a, y) => a + y.media, 0) / com.length : null
       carregaSerie(r.titulo, t)
     }, rot, true) : ''
@@ -3906,7 +3942,7 @@ async function carregaSerie(titulo, temp) {
       el('div', { className: 'serie__ep-n' }, el('b', { textContent: x.e ? 'E' + x.e : '?' })),
       el('div', { className: 'serie__ep-txt' },
         el('b', { textContent: x.nome || (x.e ? `Episódio ${x.e}` : 'Episódio não identificado') }),
-        el('small', { textContent: [x.vistos.length ? 'visto ' + x.vistos.map(diaCurto).join(', ') : x.media != null ? '' : 'não visto na call', x.imdb ? `IMDb ${x.imdb.toFixed(1)}` : ''].filter(Boolean).join(' · ') }),
+        el('small', { textContent: [x.vistos.length ? 'projetado em ' + x.vistos.map(diaCurto).join(', ') + (x.ms ? ' · '+durTxt(x.ms) : '') : x.media != null ? 'avaliado sem projeção registrada' : 'sem projeção registrada', x.imdb ? `IMDb ${x.imdb.toFixed(1)}` : ''].filter(Boolean).join(' · ') }),
         quem.length ? el('ul', { className: 'serie__ep-quem' }, ...quem.sort((a, b) => b[1] - a[1]).map(([k, n]) => el('li', { title: `${nome(k)}: ${ROTULO_NOTA[n]}` }, pfpImg(k, 20, nome(k)), el('span', { className: 'mini-estrelas', innerHTML: ESTRELA.repeat(n) })))) : ''),
       el('div', { className: 'serie__ep-nota' },
         x.media != null ? el('p', { className: 'serie__ep-media' }, el('i', { innerHTML: ESTRELA }), el('b', { textContent: nota1(x.media) })) : el('p', { className: 'serie__ep-media vazio', textContent: 'sem nota' }),
@@ -4080,6 +4116,14 @@ $('#btnDiary').addEventListener('click', openDiary)
 let chatCh = '', textos = [], textoPoll = 0, textoUltimo = 0
 const textoR = new Map(), naoLidas = new Map()
 const chatR = () => chatCh ? textoR.get(chatCh) || roomId : roomId
+const rascunhos = new Map()
+function guardarTexto(){
+  setTyping(false)
+  const campo=$('#chatInput')
+  if(campo.value)rascunhos.set(chatR(),campo.value)
+  else rascunhos.delete(chatR())
+  campo.value=''
+}
 function chatChegou(m) {
   if (m.edita != null || m.apaga) return aplicaEdicao(m, peers.get(m.from)?.key)
   const ch = typeof m.ch === 'string' ? m.ch.slice(0, 30) : ''
@@ -4091,9 +4135,11 @@ function chatChegou(m) {
 }
 async function abreChat(ch, grande) {
   if (grande) chatGrande(true)
-  if (ch === chatCh && messages.length) { renderLateral(); fechaLateral(); return }
+  if (ch === chatCh && messages.length) { if(!chatVisible())setChat(true); renderLateral(); fechaLateral(); return }
   if (ch && !textoR.has(ch)) textoR.set(ch, 'x' + (await sha('texto:' + roomPw + ':' + ch)).slice(0, 40))
+  guardarTexto()
   chatCh = ch; naoLidas.delete(ch); mencoes.delete(ch)
+  $('#chatInput').value=rascunhos.get(chatR())||''
   clearInterval(textoPoll); textoPoll = 0
   clearChat()
   const t = textos.find(x => x.id === ch)
@@ -4102,12 +4148,18 @@ async function abreChat(ch, grande) {
   $('#chatInput').placeholder = ch ? `Conversar em #${t?.nome || ch}` : 'Mensagem para a sala'
   $('#chat').classList.remove('troca'); void $('#chat').offsetWidth; $('#chat').classList.add('troca')
   await loadHistory()
+  if (chatCh!==ch) return
   textoUltimo = Math.max(0, ...messages.map(m => m.ts || 0))
-  let voltas = 0
+  let ultima=Date.now(), vazias=0, buscando=false
   if (ch) textoPoll = setInterval(async () => {
-    if (document.hidden && ++voltas % 3) return // aba escondida: olha a cada 15 s (ainda avisa das menções)
-    const r = await api(`chat?r=${chatR()}&desde=${textoUltimo + 1}`)
+    const intervalo=document.hidden || !chatVisible() ? 30000 : vazias>=4 ? 15000 : 5000
+    if(buscando || Date.now()-ultima<intervalo-200)return
+    buscando=true
+    ultima=Date.now()
+    const r = await api(`chat?novas=1&r=${chatR()}&desde=${textoUltimo + 1}`)
+    buscando=false
     if (chatCh !== ch) return
+    vazias=r?.list?.length ? 0 : vazias+1
     for (const m of r?.list || []) { if (!seen.has(m.id) && m.key !== me.key && mencionaMe(m.text)) avisaMencao(m, ch); addMsg(m); textoUltimo = Math.max(textoUltimo, m.ts || 0) }
   }, 5000)
   if (!chatVisible()) setChat(true)
@@ -4125,7 +4177,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#chat')
 // No próprio painel do chat: o título vira um seletor de chats
 function renderChatCanais() {
   const h = $('#chat .chat__head')
-  let b = h.querySelector('.chat__trocar')
+  let b = h.querySelector('.chat__trocar:not(.conversa-lupa)')
   if (!b) {
     b = el('button', { type: 'button', className: 'chat__trocar', title: 'Trocar de chat', ariaExpanded: 'false' }, icon('chevron-down'))
     const g = el('button', { type: 'button', className: 'chat__trocar', title: 'Chat grande (duplo clique no título)' }, icon('maximize-2'))
@@ -4211,7 +4263,7 @@ function renderLateral() {
   const salas = ordena([...canais], prefs.ordemSalas)
   if (!salas.some(c => c.id === canal)) salas.push({ id: canal, nome: canalNome(canal), pres: [] })
   const textosOrd = ordena([...textos], prefs.ordemChats)
-  const aqui = new Map([[me.key, me.name], ...[...peers.values()].filter(p => p.key).map(p => [p.key, p.name])])
+  const aqui = new Map([...srvPres,[me.key, me.name], ...[...peers.values()].filter(p => p.key).map(p => [p.key, p.name])])
   const gente = c => c.id === canal ? [...aqui].map(([key, name]) => ({ key, name })) : (c.pres || []).filter(p => p.key !== me.key)
   const totalNaoLidas = [...naoLidas.values()].reduce((a, n) => a + n, 0)
   // ---------- trilho ----------
@@ -4333,10 +4385,10 @@ function aplicaEdicao(d, quem) {
   const li = msgEls.get(d.id)
   if (d.apaga) {
     messages.splice(messages.indexOf(m), 1); msgEls.delete(d.id)
-    if (li) { li.classList.add('msg--sumindo'); setTimeout(() => li.remove(), 260) }
+    if (li) { li.classList.add('msg--sumindo'); setTimeout(() => {const next=li.nextElementSibling;li.remove();regroup(next);painelChat.atualizar()}, 260) }
     return
   }
-  m.text = String(d.edita).slice(0, 500); m.ed = Date.now()
+  m.text = String(d.edita).slice(0, 500); m.ed = Date.now(); painelChat.atualizar()
   if (li) {
     const line = li.querySelector('.msg__line'), velho = line?.querySelector('.msg__text')
     velho?.replaceWith(textoComMencoes(m.text))
@@ -4552,7 +4604,7 @@ function ligaLateral() {
   $('#chat .chat__head h2').textContent = 'Conversa da sala'; setIcon($('#chat .chat__head svg'), 'volume-2')
   renderChatCanais(); moveProjetar()
   loadCanais(); loadTextos()
-  clearInterval(lateralTimer); lateralTimer = setInterval(() => { if (!document.hidden) loadCanais() }, 20000)
+  clearInterval(lateralTimer); lateralTimer = setInterval(() => { if (!document.hidden && $('#canalPop').hidden) loadCanais() }, 40000)
 }
 
 /* ---------- Canais ----------
@@ -4602,7 +4654,7 @@ $('#btnCanal').addEventListener('click', () => {
   p.hidden = !open
   $('#btnCanal').setAttribute('aria-expanded', String(open))
   clearInterval(canalTimer)
-  if (open) { loadCanais(); canalTimer = setInterval(() => $('#canalPop').hidden ? clearInterval(canalTimer) : loadCanais(), 8000) }
+  if (open) { loadCanais(); canalTimer = setInterval(() => $('#canalPop').hidden ? clearInterval(canalTimer) : loadCanais(), 15000) }
 })
 $('#canalForm').addEventListener('submit', async e => {
   e.preventDefault()
@@ -4622,6 +4674,7 @@ async function switchCanal(id, peloAdmin) {
     trocando = false
     return toast('Essa sala já está aberta em outra aba.')
   }
+  guardarTexto()
   // entrou numa call: o chat volta a ser o da call
   if (chatCh) {
     chatCh = ''; clearInterval(textoPoll); textoPoll = 0
@@ -4652,6 +4705,7 @@ async function switchCanal(id, peloAdmin) {
   history.replaceState(null, '', u.pathname + u.search)
   renderCanais()
   try { await start(roomPw) } finally { trocando = false }
+  $('#chatInput').value=rascunhos.get(chatR())||''
   sysMsg(`Você entrou em #${canalNome(id)}`)
   sfx('euEntrei')
 }
@@ -5802,7 +5856,25 @@ const listEl = $('#chatList')
 const msgEls = new Map() // id -> <li>
 const msgReacts = new Map() // id -> Map(emoji -> Set(key))
 const QUICK = ['1f602', '2764_fe0f', '1f631', '1f480']
-const GROUP_MS = 5 * 60e3
+const painelChat=conversa({el,icon,me,lista:listEl,mensagens:messages,elementos:msgEls,
+  rascunho(texto){
+    const campo=$('#chatInput')
+    if(campo.value.trim())return toast('Envie ou apague seu rascunho antes de usar o atalho.')
+    campo.value=texto;campo.focus()
+    if(texto.startsWith('/enquete '))campo.setSelectionRange(9,texto.length)
+  },
+  resultado(){
+    const r=clube.ultimo()
+    if(!r)return toast('Termine uma partida para compartilhar o resultado.')
+    return JOGOS[r.jogo].nome+' · '+r.resultado+' · '+fmtTime(r.ts)
+  },
+  momento(){
+    if(chatCh)return toast('Use a conversa da sala para marcar cenas.')
+    if(!movieNow())return toast('Projete um arquivo para marcar uma cena.')
+    return 'Olha essa cena! '
+  }
+})
+const GROUP_MS = 3 * 60e3
 const fmtTime = ts => new Date(ts).toLocaleString('pt-BR', new Date(ts).toDateString() === new Date().toDateString() ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 const fmtClock = ts => new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 const fmtMt = s => {
@@ -5813,7 +5885,11 @@ const fmtMt = s => {
 function regroup(li) {
   if (!li?.classList.contains('msg')) return
   const prev = li.previousElementSibling
-  const cont = !li.dataset.reply && prev?.classList.contains('msg') && prev.dataset.key === li.dataset.key && +li.dataset.ts - +prev.dataset.ts < GROUP_MS
+  const dia=new Date(+li.dataset.ts)
+  const outroDia=!prev || dia.toDateString()!==new Date(+prev.dataset.ts).toDateString()
+  if(outroDia)li.dataset.dia=dia.toLocaleDateString('pt-BR',{day:'numeric',month:'long'})
+  else delete li.dataset.dia
+  const cont = !outroDia && !li.dataset.reply && prev?.classList.contains('msg') && prev.dataset.key === li.dataset.key && +li.dataset.ts - +prev.dataset.ts < GROUP_MS
   li.classList.toggle('cont', !!cont)
 }
 const actBtn = (art, title, fn) => { const b = el('button', { type: 'button', className: 'msg__act', title }, art); b.addEventListener('click', fn); return b }
@@ -5853,7 +5929,7 @@ function msgNode(m) {
     actBtn(icon('smile-plus'), 'Mais reações', ev => openMsgPick(m.id, ev.currentTarget)),
     actBtn(icon('reply'), 'Responder', () => startReply(m)),
     ...(m.key === me.key && !m.gif && m.text ? [actBtn(icon('pencil'), 'Editar', () => editarMsg(m)), actBtn(icon('trash-2'), 'Apagar', ev => apagarMsg(m, ev.currentTarget))] : []))
-  const li = el('li', { className: 'msg' + (m.from === selfId ? ' mine' : '') + (m.from !== selfId && mencionaMe(m.text) ? ' msg--mencao' : '') },
+  const li = el('li', { className: 'msg' + (m.key === me.key ? ' mine' : '') + (m.from !== selfId && mencionaMe(m.text) ? ' msg--mencao' : '') },
     el('div', { className: 'msg__gutter' }, pfpImg(m.key, 36, m.name), el('time', { className: 'msg__clock', textContent: fmtClock(m.ts) })),
     body, acts)
   li.dataset.key = m.key
@@ -5878,9 +5954,10 @@ function addMsg(m, quiet) {
   listEl.insertBefore(li, after || null)
   regroup(li); regroup(li.nextElementSibling)
   if (!m.sys) { renderMsgReacts(m.id); if (m.poll) renderPoll(m.id) }
-  if (atBottom || m.from === selfId || quiet) listEl.scrollTop = listEl.scrollHeight
+  if (atBottom || m.from === selfId) listEl.scrollTop = listEl.scrollHeight
+  painelChat.atualizar()
   if (!quiet && !m.sys) {
-    if (m.from !== selfId) sfx('chat', m.key)
+    if (m.key !== me.key) sfx('chat', m.key)
     if (!m.ch) showBubble(m) // balão no boneco só para a conversa da call
   }
 }
@@ -5888,16 +5965,21 @@ function sysMsg(text) { addMsg({ id: `${selfId}-s${msgN++}`, sys: 1, text, ts: D
 function sendMsg(fields) {
   const m = { id: `${selfId}-${msgN++}`, from: selfId, key: me.key, name: me.name, text: '', ts: Date.now(), ...fields, ...(chatCh ? { ch: chatCh } : {}) }
   const mv = movieNow()
-  if (mv) m.mt = Math.round(mv.t)
+  if (mv && !chatCh) m.mt = Math.round(mv.t)
   if (replyTo) { m.re = replyTo; cancelReply() }
   addMsg(m)
   actions?.chat.send(m)
   const { from, ...keep } = m
-  api('chat', { method: 'POST', body: { r: chatR(), m: keep } })
+  const origem=chatR()
+  api('chat', { method: 'POST', body: { r: origem, m: keep } }).then(r=>{
+    if(!r?.ok && origem===chatR())msgEls.get(m.id)?.querySelector('.msg__body')?.append(el('small',{className:'chat-falhou',textContent:'Não foi possível salvar no histórico.'}))
+  })
 }
-function clearChat() { messages.length = 0; msgEls.clear(); msgReacts.clear(); listEl.replaceChildren() }
+function clearChat() { painelChat.limpar(); cancelReply(); seen.clear(); messages.length = 0; msgEls.clear(); msgReacts.clear(); listEl.replaceChildren() }
 async function loadHistory() {
-  const r = await api(`chat?r=${chatR()}&n=80`) // histórico permanente (antes: só desde o começo da call)
+  const origem=chatR()
+  const r = await api(`chat?r=${origem}&n=80`)
+  if(origem!==chatR())return
   if (Array.isArray(r?.list)) r.list.forEach(m => addMsg(m, true))
   if (r?.re && typeof r.re === 'object') for (const [id, byE] of Object.entries(r.re)) for (const [e, keys] of Object.entries(byE || {})) (Array.isArray(keys) ? keys : []).forEach(k => setMsgReact(id, e, k, true))
 }
@@ -5975,12 +6057,13 @@ function toggleMsgReact(id, e) {
   if (!me.key) return
   const on = !msgReacts.get(id)?.get(e)?.has(me.key)
   setMsgReact(id, e, me.key, on)
-  actions?.mre.send({ id, e, on })
+  actions?.mre.send({ id, e, on, ch: chatCh })
   api('chat', { method: 'POST', body: { r: chatR(), re: { id, e, k: me.key, on } } })
   closePops()
 }
 const reactsDump = () => [...msgReacts].map(([id, map]) => [id, [...map].map(([e, s]) => [e, [...s]])])
 function gotMsgReact(d, peerId) {
+  if((d?.ch||'')!==chatCh)return
   if (Array.isArray(d?.all)) return d.all.forEach(([id, list]) => Array.isArray(list) && list.forEach(([e, keys]) => Array.isArray(keys) && keys.forEach(k => typeof k === 'string' && setMsgReact(id, e, k, true))))
   setMsgReact(d?.id, d?.e, peers.get(peerId)?.key, !!d?.on)
 }
@@ -6013,6 +6096,7 @@ function cancelReply() { replyTo = null; $('#replyBar').hidden = true }
 $('#replyX').addEventListener('click', cancelReply)
 $('#chatInput').addEventListener('keydown', e => { if (e.key === 'Escape' && replyTo) { e.stopPropagation(); cancelReply() } })
 function jumpTo(id) {
+  painelChat.limpar()
   const li = msgEls.get(id)
   if (!li) return toast('Essa mensagem não está mais no histórico')
   li.scrollIntoView({ block: 'center', behavior: 'smooth' })

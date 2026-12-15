@@ -110,12 +110,18 @@ export function atualizar(c, pedido) {
     c.hoje++
     c.stats.maratona = Math.max(c.stats.maratona || 0, c.hoje)
     if (agora.getUTCHours() < 5) somar('madrugada')
-    if (marcas?.venceu) {
+    const ganhou=marcas?.venceu===true
+    const neutra=!ganhou && marcas?.semVencedor===true
+    c.historico ||= []
+    c.historico.unshift({jogo,ts:Date.now(),resultado:ganhou?'vitória':neutra?'sem vencedor':'derrota'})
+    c.historico.length=Math.min(30,c.historico.length)
+    if (ganhou) {
       somar('vitorias'); c.saldo += 5; somar('ganhas', 5)
       c.seq = (c.seq || 0) + 1
       c.stats.sequencia = Math.max(c.stats.sequencia || 0, c.seq)
       somar('v_' + jogo)
-    } else { c.seq = 0; somar('derrotas') }
+    } else if(neutra){somar('neutras');somar('neutra_'+jogo)}
+    else { c.seq = 0; somar('derrotas') }
     if (jogo === 'im') for (const m of ['blefe','roubo','detetive','limpa','anon']) if (marcas?.[m]) somar(m)
     if (jogo === 'up') {
       if (marcas?.perfeita) somar('perfeita')
@@ -172,6 +178,8 @@ export function resultado(jogo, v, k) {
     marcas.perfeita = certas.length === v.total
     marcas.venceu = certas.length > v.total / 2
   }
+  if (!['im','up','faixa'].includes(jogo) && ![v.vencedor ?? v.vencedores].flat().some(Boolean)) marcas.semVencedor=true
+  if (jogo==='faixa' && !Object.values(v.placar||{}).some(x=>x>0)) marcas.semVencedor=true
   marcas.feitos = feitos(jogo,v,k,marcas.venceu)
   return {tipo:'fim', jogo, id, marcas}
 }

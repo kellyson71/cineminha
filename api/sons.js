@@ -6,7 +6,7 @@
 //   POST {f, n, c}      → conta mais uma vez que a sala tocou esse som
 // A API JSON deles (/api/v1/instants) devolve os uploads mais recentes, não os populares: por isso as
 // listas vêm das páginas HTML (cada som é um <div class="instant"> com play('/media/sounds/…') e o nome).
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 
 const BASE = 'https://www.myinstants.com'
 const UA = { 'user-agent': 'Mozilla/5.0 (Cineminha)', 'accept-language': 'pt-BR,pt;q=0.9' }
@@ -26,7 +26,8 @@ function lerPagina(html) {
 }
 const pagina = url => fetch(url, { headers: UA, signal: AbortSignal.timeout(8000) }).then(r => r.ok ? r.text() : '').catch(() => '')
 
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     const u = new URL(req.url, 'http://x').searchParams
     if (req.method === 'POST') {

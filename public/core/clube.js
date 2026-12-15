@@ -1,3 +1,4 @@
+import { consumo } from './consumo.js'
 import { capas, arteDe } from './desafios.js'
 import { avisos, trilhas } from './avisos.js'
 import { RARIDADES, carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
@@ -26,6 +27,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
     if (janela?.open) render()
   }
   function sincronizar(pedido) {
+    if(sincronizado && pedido?.tipo==='sessao' && c.sessoes?.includes(pedido.modo+':'+pedido.id))return Promise.resolve()
     const k = me.key
     fila = fila.then(async () => {
       if (k !== me.key) return
@@ -212,11 +214,32 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
     return [topo,el('div',{className:'clube-painel'},lateral,el('div',{className:'clube-miolo'},
       el('div',{className:'clube-sub'},t('h3',grupos.find(g=>g[0]===filtro)[1]),tier,seletor),lista))]
   }
+  function dados(){
+    const n=valor=>Number(valor||0).toLocaleString('pt-BR')
+    const bloco=(titulo,...itens)=>el('section',{},t('h3',titulo),...itens)
+    const linha=(rotulo,valor)=>el('div',{className:'dado-linha'},t('span',rotulo),t('strong',valor))
+    const jogos=Object.entries(JOGOS).filter(([id])=>c.stats['n_'+id]).sort(([a],[b])=>c.stats['n_'+b]-c.stats['n_'+a])
+    const grupos=Object.entries(consumo()).sort((a,b)=>b[1]-a[1])
+    const recentes=(c.historico||[]).slice(0,6)
+    return el('div',{className:'clube-dados'},
+      el('div',{className:'dados-resumo'},...['partidas','vitorias','episodios','filmes'].map((k,i)=>
+        el('div',{},t('strong',n(c.stats[k])),t('span',['Partidas','Vitórias','Episódios','Filmes'][i])))),
+      bloco('Desempenho',linha('Derrotas',n(c.stats.derrotas)),linha('Sem vencedor',n(c.stats.neutras)),linha('Jogo','Vitórias / partidas'),
+        ...jogos.map(([id,j])=>linha(j.nome,n(c.stats['v_'+id])+' / '+n(c.stats['n_'+id]))),
+        ...(!jogos.length?[t('p','Termine uma partida para ver o placar.')]:[]),
+        t('p','O Impostor conta por rodada. Partidas sem vencedor agora ficam separadas das derrotas.')),
+      bloco('Últimos resultados',...recentes.map(r=>linha(JOGOS[r.jogo]?.nome||r.jogo,new Date(r.ts).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' · '+r.resultado)),
+        t('p','Os totais incluem seu histórico anterior. A lista detalhada começa nesta atualização e guarda até 30 resultados.')),
+      bloco('Cinema',linha('Séries diferentes',n(c.stats.series)),linha('Episódios avaliados',n(c.stats.criticas)),linha('Projeções',n(c.stats.projecoes)),
+        t('p','O Clube conta cada filme ou episódio identificado após 5 minutos ativos com a aba visível. Usa identificadores sem o título. O diário da sala registra títulos e tempo de projeção separadamente.')),
+      bloco('Redis neste navegador',linha('Comandos neste mês',n(grupos.reduce((a,g)=>a+g[1],0))),...grupos.map(([nome,q])=>linha(nome,n(q))),
+        t('p','Estimativa local desde esta atualização. Soma comandos das respostas da API, sem conteúdo das mensagens. O mês vira em UTC. O uso da turma e a cobrança aparecem no Upstash.')))
+  }
   function render() {
     const topoGrade=janela.querySelector('.vitrine-grade')?.scrollTop || 0
     const atual=janela.querySelector('.clube-grupos')
     const y=atual?.scrollTop||0,x=atual?.scrollLeft||0, pos=janela.querySelector('.clube-lista')?.scrollTop||0
-    const tabs=['Conquistas','Loja','Coleção'].map(nome=>{
+    const tabs=['Conquistas','Loja','Coleção','Dados'].map(nome=>{
       const b=btn(nome,()=>{aba=nome;categoria='';selecionado=null;render();janela.scrollTop=0})
       b.setAttribute('aria-pressed',String(aba===nome))
       return b
@@ -229,10 +252,10 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
       el('header',{},el('nav',{},...tabs),t('strong','🍿 '+c.saldo),config,fechar),
       ...(teste ? [teste.painel()] : []),
       ...(opcoes?[sons()]:[]),
-      ...(aba==='Conquistas'?salaTrofeus():[vitrine()]))
+      ...(aba==='Conquistas'?salaTrofeus():[aba==='Dados'?dados():vitrine()]))
     const lateral=janela.querySelector('.clube-grupos')
     aviso.mover()
-    if(!lateral) janela.querySelector('.vitrine-grade').scrollTop=topoGrade
+    if(!lateral && aba!=='Dados') janela.querySelector('.vitrine-grade').scrollTop=topoGrade
     if(lateral){ lateral.scrollTop=y; lateral.scrollLeft=x; janela.querySelector('.clube-lista').scrollTop=pos }
   }
   function abrir() {
@@ -246,5 +269,5 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
     aviso.mover()
     sincronizar()
   }
-  return { iniciar, abrir, premiar, progresso, sessao: sincronizar, saldo:()=>c.saldo, comemorar }
+  return { iniciar, abrir, premiar, progresso, ultimo:()=>c.historico?.[0], sessao: sincronizar, saldo:()=>c.saldo, comemorar }
 }

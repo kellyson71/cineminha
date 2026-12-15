@@ -1,15 +1,20 @@
 import { createHash } from 'node:crypto'
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 import cfg from '../public/config.js'
 
 // Arrumação da sala (fileiras e poltronas reservadas), por sala. Só o admin muda.
 // Também guarda a presença de cada sala e a lista de canais.
-// quem mandou sinal nos últimos 45 s
+// Janela maior para a renovação espaçada de quem está no LiveKit.
 async function presenca(r, now, comEstado, flat) {
   flat ??= (await redis('HGETALL', `pres:${r}`)) || []
   const out = []
-  for (let i = 0; i < flat.length; i += 2) { try { const v = JSON.parse(flat[i + 1]); if (now - v.ts < 45e3) out.push({ key: flat[i], name: v.name, desde: v.desde || v.ts, ...(comEstado ? { est: v.est || null, ts: v.ts } : {}) }) } catch {} }
+  for (let i = 0; i < flat.length; i += 2) { try { const v = JSON.parse(flat[i + 1]); if (now - v.ts < (v.nuvem ? 75000 : 45000)) out.push({ key: flat[i], name: v.name, nuvem:!!v.nuvem, desde: v.desde || v.ts, ...(comEstado ? { est: v.est || null, ts: v.ts } : {}) }) } catch {} }
   return out
+}
+export function campoProjecao(pj) {
+  const m=pj.m
+  if (m?.tp==='serie' && m.e) return 'x:'+JSON.stringify([m.ti.trim().toLowerCase(), Number(m.s)||0,Number(m.e)])
+  return 'x:'+pj.t.toLowerCase()
 }
 const okCanal = id => typeof id === 'string' && /^[\w-]{0,40}$/.test(id)
 const slugify = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'canal'
@@ -20,7 +25,7 @@ const roomOf = (pw, id) => createHash('sha256').update('sala:' + pw + (id ? ':' 
 const cacheCanais = new Map()
 async function canais(pw, now) {
   const c = cacheCanais.get(pw)
-  if (c && now - c.t < 5000) return c.v
+  if (c && now - c.t < 9000) return c.v
   const v = await canaisDoRedis(pw, now)
   if (cacheCanais.size > 20) cacheCanais.clear()
   cacheCanais.set(pw, { t: now, v })
@@ -39,7 +44,8 @@ async function canaisDoRedis(pw, now) {
 }
 const TEXTOS_PADRAO = [{ id: 'geral', nome: 'geral', fixo: 1 }, { id: 'indicacoes', nome: 'indicações', fixo: 1 }, { id: 'memes', nome: 'memes', fixo: 1 }]
 const okRoom = r => typeof r === 'string' && /^[a-f0-9x]{6,64}$/.test(r)
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const r = new URL(req.url, 'http://x').searchParams.get('r')
@@ -84,9 +90,10 @@ export default async function handler(req, res) {
         if (i >= 0 && i % 2 === 0) try { antes = JSON.parse(flat[i + 1]) } catch {}
         const desde = antes && now - antes.ts < 60e3 && antes.desde ? antes.desde : now
         const est = b.est && typeof b.est === 'object' && JSON.stringify(b.est).length < 6000 ? b.est : null
-        const info = { name: String(b.name || '').slice(0, 24), ts: now, desde, est }
+        const info = { name: String(b.name || '').slice(0, 24), ts: now, desde, est, nuvem:b.nuvem===true }
+        info.ttl = antes?.ttl && now-antes.ttl<600000 ? antes.ttl : now
         await redis('HSET', `pres:${b.r}`, key, JSON.stringify(info))
-        await redis('EXPIRE', `pres:${b.r}`, 3600)
+        if (!antes || !antes.ttl || now-antes.ttl>=600000) await redis('EXPIRE', `pres:${b.r}`, 3600)
         if (i >= 0 && i % 2 === 0) flat[i + 1] = JSON.stringify(info); else flat.push(key, JSON.stringify(info))
         // início da sessão: vale enquanto alguém continuar na sala (some 15 min depois do último sair).
         // GETEX lê e renova o prazo num comando só; só cria quando não existe.
@@ -107,7 +114,7 @@ export default async function handler(req, res) {
           }
           const pj = b.proj && typeof b.proj.t === 'string' && b.proj.t.trim() ? { t: b.proj.t.trim().slice(0, 140), k: String(b.proj.k || 'tela').slice(0, 12), m: metaProj(b.proj.m) } : null
           if (pj) {
-            const campo = `x:${pj.t.toLowerCase()}`
+            const campo = campoProjecao(pj)
             let x = null
             try { x = JSON.parse(await redis('HGET', h, campo)) } catch {}
             // tempo projetado: soma os intervalos entre batidas (15 s), sem contar pausas longas
@@ -121,8 +128,9 @@ export default async function handler(req, res) {
             let x = null
             try { x = JSON.parse(await redis('HGET', h, campo)) } catch {}
             const ms = (x?.ms || 0) + (x && now - x.fim < 60e3 ? now - x.fim : 0)
-            const quem = { ...(x?.quem || {}), [key.slice(0, 40)]: String(info.name || key).slice(0, 24) }
-            await redis('HSET', h, campo, JSON.stringify({ j: jg, ini: x?.ini || now, fim: now, ms, quem }))
+            // O campo por jogador sobrevive mesmo se outros gravarem a mesma mesa em paralelo.
+            const quem = { ...(x?.quem || {}), [key]: info.name || key }
+            await redis('HSET', h, campo, JSON.stringify({ j: jg, ini: x?.ini || now, fim: now, ms, quem }), `jg:${jg}:${key}`, info.name || key)
           }
         }
         // eventos do navegador (entradas, quedas, erros) para o diagnóstico
@@ -271,14 +279,24 @@ export default async function handler(req, res) {
 // histórico de notas por série (não expira): hash serie:<título>, campo "T|E" → { notas: {pessoa: 1..5}, ts }
 async function notaSerie(ti, s, e, novas, now) {
   const h = `serie:${ti.toLowerCase()}`, campo = `${s}|${e}`
-  let x = null
-  try { x = JSON.parse(await redis('HGET', h, campo)) } catch {}
-  const notas = { ...(x?.notas || {}) }
-  for (const [k, v] of Object.entries(novas)) { if (v >= 1) notas[k] = v; else delete notas[k] }
-  const ep = { notas, ts: now }
-  await redis('HSET', h, campo, JSON.stringify(ep), '_ti', ti)
-  await redis('SADD', 'series', ti.toLowerCase())
-  return { s, e, ...ep }
+  // Duas estrelas enviadas ao mesmo tempo não devem apagar a nota da outra pessoa.
+  for(let tentativa=0;tentativa<4;tentativa++){
+    const raw=await redis('HGET',h,campo)
+    const notas={...(raw ? JSON.parse(raw).notas : {})}
+    for(const [k,v] of Object.entries(novas)){
+      if(v>=1)notas[k]=v
+      else delete notas[k]
+    }
+    const ep={notas,ts:now}
+    const ok=await redis('EVAL', `
+      if (redis.call('HGET',KEYS[1],ARGV[1]) or '') ~= ARGV[2] then return 0 end
+      redis.call('HSET',KEYS[1],ARGV[1],ARGV[3],'_ti',ARGV[4])
+      return 1`,1,h,campo,raw||'',JSON.stringify(ep),ti)
+    if(!ok)continue
+    await redis('SADD','series',ti.toLowerCase())
+    return {s,e,...ep}
+  }
+  throw new Error('Tente avaliar novamente')
 }
 // o que estava passando (série/filme reconhecido na projeção): só campos simples, para o diário
 function metaProj(m) {

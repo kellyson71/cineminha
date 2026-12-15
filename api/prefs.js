@@ -1,8 +1,9 @@
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 
 // Preferências por pessoa (volumes, sons, modo de voz…), para valer em qualquer computador
 const okKey = k => typeof k === 'string' && k.length > 0 && k.length <= 40
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const k = new URL(req.url, 'http://x').searchParams.get('k')

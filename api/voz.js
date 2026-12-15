@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { json, readBody, redis } from './_redis.js'
+import { json, readBody, redis, medir } from './_redis.js'
 import VOZES from '../public/live/vozes-ia.json' with { type: 'json' }
 
 // Voz dos pix da live (ElevenLabs). A chave fica só aqui no servidor (ELEVENLABS_API_KEY).
@@ -8,7 +8,8 @@ import VOZES from '../public/live/vozes-ia.json' with { type: 'json' }
 // o estúdio e a página dela pedem o mesmo pix e a ElevenLabs só cobra uma vez.
 const LIMITE_DIA = +(process.env.VOZ_LIMITE_DIA || 6000)
 
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'metodo' })
   const chave = process.env.ELEVENLABS_API_KEY
   if (!chave) return json(res, 503, { error: 'sem-chave' })

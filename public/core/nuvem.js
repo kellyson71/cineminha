@@ -1,6 +1,6 @@
 // A sala de dados continua no Trystero. Só desligamos a cópia direta depois
 // de o destinatário confirmar que recebeu a faixa correspondente no LiveKit.
-export async function conectarNuvem(acesso, aoReceber, aoCair, aviso){
+export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=()=>{}){
   const {Room,RoomEvent,Track,LocalAudioTrack}=await import('../vendor/voz/livekit.js')
   const sala=new Room({dynacast:true,disconnectOnPageLeave:true})
   const fontes=Track.Source
@@ -27,6 +27,23 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso){
     atualizar(p.identity)
     if(!m.size)recebidos.delete(p.identity)
   })
+  let online=true
+  function pessoas(){
+    const lista=new Map()
+    if(!online || fechada)return lista
+    for(const p of sala.remoteParticipants.values()){
+      try{
+        const {key}=JSON.parse(p.metadata)
+        if(typeof key==='string' && key && key.length<=40)lista.set(key,p.name || key)
+      }catch{}
+    }
+    return lista
+  }
+  const mudou=()=>{if(!fechada)presenca(pessoas())}
+  sala.on(RoomEvent.ParticipantConnected,mudou)
+  sala.on(RoomEvent.ParticipantDisconnected,mudou)
+  sala.on(RoomEvent.Reconnecting,()=>{online=false;mudou()})
+  sala.on(RoomEvent.Reconnected,()=>{online=true;mudou()})
   sala.on(RoomEvent.Disconnected,()=>{if(!fechada)aoCair()})
   try { await sala.connect(acesso.url,acesso.jwt) }
   catch(e){fechada=true;await sala.disconnect();throw e}
@@ -67,7 +84,7 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso){
     }
   }
   return {
-    id:acesso.id,atualizar,
+    id:acesso.id,atualizar,pessoas,get online(){return online},
     voz(mic,krisp){
       publicar('voz',mic?.stream.getAudioTracks()[0],{source:fontes.Microphone,dtx:true,red:true},krisp,mic?.ctx)
     },

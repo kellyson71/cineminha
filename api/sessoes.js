@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 import cfg from '../public/config.js'
 import { episodiosImdb } from './_imdb.js'
 
@@ -14,7 +14,8 @@ const slugify = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').to
 const str = (v, n) => (v == null ? undefined : String(v).slice(0, n))
 const clean = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     const u = new URL(req.url, 'http://x').searchParams
     if (req.method === 'GET') {
@@ -43,6 +44,7 @@ export default async function handler(req, res) {
         c.sessao = s.id
         await redis('HSET', 'sessoes', s.id, JSON.stringify(s))
         await redis('HSET', `cham:${c.id}`, 'sessao', s.id)
+        chamadasLidas.delete(c.id)
       }
       return json(res, 200, { list: list.slice(0, 100), chamadas: chamadas.filter(c => c.fim - c.ini >= 5 * 60e3 || c.proj.length || c.jogos.length) })
     }
@@ -100,10 +102,27 @@ export default async function handler(req, res) {
 }
 
 // sessões da call registradas sozinhas (api/sala.js): quando, quem esteve e o que foi projetado
+// Reutiliza leituras na mesma instância. Nunca grava mais uma cópia no Redis.
+const chamadasLidas=new Map()
+async function lerResumo(id){
+  const agora=Date.now()
+  const anterior=chamadasLidas.get(id)
+  if(anterior?.ate>agora)return anterior.dados
+  const dados=redis('HGETALL', 'cham:'+id)
+  const item={dados,ate:agora+15000}
+  if(chamadasLidas.size>=500)chamadasLidas.delete(chamadasLidas.keys().next().value)
+  chamadasLidas.set(id,item)
+  try{
+    const flat=await dados
+    const fim=flat?.indexOf('fim')
+    if(fim>=0 && agora-Number(flat[fim+1])>1200000)item.ate=agora+300000
+    return flat
+  }catch(e){chamadasLidas.delete(id);throw e}
+}
 async function lerChamadas(ids) {
   ids ||= (await redis('ZREVRANGE', 'chamadas', 0, 59)) || []
   const out = []
-  const todos = await Promise.all(ids.map(id => redis('HGETALL', `cham:${id}`).catch(() => [])))
+  const todos = await Promise.all(ids.map(lerResumo))
   for (const [n, id] of ids.entries()) {
     const flat = todos[n] || []
     if (!flat.length) continue
@@ -112,7 +131,14 @@ async function lerChamadas(ids) {
     const presentes = Object.keys(h).filter(k => k.startsWith('p:')).map(k => ({ key: k.slice(2), nome: h[k] }))
     const notas = Object.keys(h).filter(k => k.startsWith('n:')).map(k => { try { return JSON.parse(h[k]) } catch { return null } }).filter(Boolean)
     const proj = Object.keys(h).filter(k => k.startsWith('x:')).map(k => { try { return JSON.parse(h[k]) } catch { return null } }).filter(Boolean).sort((a, b) => b.ms - a.ms)
-    const jogos = Object.keys(h).filter(k => k.startsWith('j:')).map(k => { try { const x = JSON.parse(h[k]); return { j: x.j, ms: x.ms || 0, ini: x.ini, fim: x.fim, quem: Object.values(x.quem || {}) } } catch { return null } }).filter(Boolean).sort((a, b) => b.ms - a.ms)
+    const participantes = new Map()
+    for(const campo of Object.keys(h)){
+      const m=/^jg:([a-z]+):(.+)$/.exec(campo)
+      if(!m)continue
+      if(!participantes.has(m[1]))participantes.set(m[1],new Map())
+      participantes.get(m[1]).set(m[2],h[campo])
+    }
+    const jogos = Object.keys(h).filter(k => k.startsWith('j:')).map(k => { try { const x = JSON.parse(h[k]); return { j: x.j, ms: x.ms || 0, ini: x.ini, fim: x.fim, quem: [...new Map([...Object.entries(x.quem || {}),...(participantes.get(x.j)||[])]).values()] } } catch { return null } }).filter(Boolean).sort((a, b) => b.ms - a.ms)
     out.push({ id, ini: +h.ini || 0, fim: +h.fim || 0, sessao: h.sessao || null, titulo: h.titulo || null, presentes, proj, notas, jogos })
   }
   return out
@@ -188,6 +214,7 @@ async function seriesDasCalls() {
       if (!x.m.e) continue
       const ek = `${x.m.s}|${x.m.e}`, ep = t.eps.get(ek) || { s: x.m.s, e: x.m.e, nome: '', en: null, vistos: [] }
       ep.nome ||= x.m.ep || ''; ep.en ??= x.m.en ?? null
+      ep.ms=(ep.ms||0)+(Number(x.ms)||0)
       if (!ep.vistos.includes(c.ini)) ep.vistos.push(c.ini)
       t.eps.set(ek, ep)
     }
@@ -208,7 +235,7 @@ function juntaEps(t, g) {
   return [...ks].map(k => {
     const [s, e] = k.split('|').map(Number), visto = t?.eps.get(k)
     const notas = g.eps.has(k) ? g.eps.get(k).notas || {} : t?.legado.get(k) || {}
-    return { s, e, nome: visto?.nome || '', en: visto?.en ?? null, vistos: (visto?.vistos || []).sort((a, b) => a - b), notas, media: mediaDe(notas) }
+    return { s, e, ms:visto?.ms||0, nome: visto?.nome || '', en: visto?.en ?? null, vistos: (visto?.vistos || []).sort((a, b) => a - b), notas, media: mediaDe(notas) }
   }).filter(x => x.vistos.length || x.media != null).sort((a, b) => a.s - b.s || a.e - b.e)
 }
 async function listaSeries() {
@@ -216,7 +243,7 @@ async function listaSeries() {
   const ks = new Set([...m.keys(), ...((await redis('SMEMBERS', 'series')) || [])])
   const out = await Promise.all([...ks].map(async k => {
     const t = m.get(k), g = await notasGuardadas(k), eps = juntaEps(t, g), com = eps.filter(x => x.media != null)
-    return { titulo: t?.titulo || g.ti || k, poster: t?.poster || '', nota: t?.nota ?? null, ult: t?.ult || 0, ms: t?.ms || 0, eps: eps.filter(x => x.e).length, notas: com.length, media: com.length ? Math.round(com.reduce((a, x) => a + x.media, 0) / com.length * 10) / 10 : null }
+    return { titulo: t?.titulo || g.ti || k, poster: t?.poster || '', nota: t?.nota ?? null, ult: t?.ult || 0, ms: t?.ms || 0, eps: eps.filter(x => x.e && x.vistos.length).length, notas: com.length, media: com.length ? Math.round(com.reduce((a, x) => a + x.media, 0) / com.length * 10) / 10 : null }
   }))
   return { series: out.filter(x => x.eps || x.notas).sort((a, b) => b.ult - a.ult).slice(0, 60) }
 }
@@ -230,9 +257,9 @@ async function historicoSerie(ti) {
   const porK = new Map(nossos.map(x => [`${x.s}|${x.e}`, x]))
   const eps = imdb.filter(x => temps.has(x.s)).map(x => {
     const n = porK.get(`${x.s}|${x.e}`); porK.delete(`${x.s}|${x.e}`)
-    return { s: x.s, e: x.e, nome: x.nome || n?.nome || '', imdb: x.nota, vistos: n?.vistos || [], notas: n?.notas || {}, media: n?.media ?? null }
+    return { s: x.s, e: x.e, nome: x.nome || n?.nome || '', imdb: x.nota, ms:n?.ms||0, vistos: n?.vistos || [], notas: n?.notas || {}, media: n?.media ?? null }
   })
-  for (const n of porK.values()) eps.push({ s: n.s, e: n.e, nome: n.nome, imdb: n.en, vistos: n.vistos, notas: n.notas, media: n.media })
+  for (const n of porK.values()) eps.push({ s: n.s, e: n.e, nome: n.nome, ms:n.ms, imdb: n.en, vistos: n.vistos, notas: n.notas, media: n.media })
   eps.sort((a, b) => (a.s || 999) - (b.s || 999) || a.e - b.e)
   const pessoas = [...new Set(eps.flatMap(x => Object.keys(x.notas)))]
   const com = eps.filter(x => x.media != null)

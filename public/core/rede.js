@@ -14,15 +14,17 @@ export const roomIdDe = async (pw, canal) => (await sha('sala:' + pw + (canal ? 
 export const guestKey = name => 'g:' + name.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 24)
 
 // API do site (caminho relativo: no app desktop o protocolo cine:// encaminha para o servidor)
+import { contabilizar } from './consumo.js'
 export async function api(path, { method = 'GET', body } = {}) {
   try {
     const r = await fetch('api/' + path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined })
+    contabilizar(path,body,r)
     return r.ok ? await r.json() : null
   } catch { return null }
 }
 // como api(), mas diz o status: para distinguir "token inválido" (404) de "servidor fora do ar agora"
 export async function apiStatus(path) {
-  try { const r = await fetch('api/' + path, { credentials: 'same-origin' }); return { status: r.status, data: r.ok ? await r.json() : null } } catch { return { status: 0, data: null } }
+  try { const r = await fetch('api/' + path, { credentials: 'same-origin' }); contabilizar(path,null,r); return { status: r.status, data: r.ok ? await r.json() : null } } catch { return { status: 0, data: null } }
 }
 
 // credencial da ponte (TURN): busca cedo, guarda 20 h (vale 24 h)

@@ -1,9 +1,10 @@
 // HTML com Open Graph no servidor: previews de WhatsApp/Discord não executam JS.
 import { readFile } from 'node:fs/promises'
-import { redis } from './_redis.js'
+import { redis, medir } from './_redis.js'
 import cfg from '../public/config.js'
 const esc = value => String(value || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   if (!['GET', 'HEAD'].includes(req.method)) { res.statusCode = 405; return res.end() }
   const u = new URL(req.url, 'http://x')
   const slug = u.searchParams.get('s') || u.pathname.split('/').filter(Boolean)[0]

@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 import cfg from '../public/config.js'
 
 // Histórico do chat por sala (as últimas 500 mensagens)
 const MAX = 500
 const okRoom = r => typeof r === 'string' && /^[a-f0-9x]{6,64}$/.test(r)
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const u = new URL(req.url, 'http://x').searchParams, r = u.get('r')
@@ -35,10 +36,11 @@ export default async function handler(req, res) {
       const desde = +u.get('desde') || 0
       const list = raw.map(s => { try { return JSON.parse(s) } catch { return null } }).filter(m => m && (!desde || (m.ts || 0) >= desde)).reverse()
       // reações nas mensagens: hash msgId -> {emoji: [keys]}
-      const flat = (await redis('HGETALL', `chatre:${r}`)) || []
-      const ids = new Set(list.map(m => m.id))
-      const re = {}
-      for (let i = 0; i < flat.length; i += 2) if (ids.has(flat[i])) { try { re[flat[i]] = JSON.parse(flat[i + 1]) } catch {} }
+      if (!list.length || u.get('novas')==='1') return json(res,200,{list})
+      const ids=list.map(m=>m.id)
+      const itens=await redis('HMGET',`chatre:${r}`,...ids)
+      const re=Object.create(null)
+      itens.forEach((raw,i)=>{if(raw)try{re[ids[i]]=JSON.parse(raw)}catch{}})
       return json(res, 200, { list, re })
     }
     const b = await readBody(req)
@@ -79,7 +81,7 @@ export default async function handler(req, res) {
       const list = (await redis('LRANGE', `chat:${b.r}`, 0, MAX - 1)) || []
       const i = list.findIndex(x => { try { const m = JSON.parse(x); return m.id === alvo.id && m.key === alvo.key } catch { return false } })
       if (i < 0) return json(res, 404, { error: 'msg' })
-      if (b.apaga) { await redis('LREM', `chat:${b.r}`, 1, list[i]); return json(res, 200, { ok: true }) }
+      if (b.apaga) { await redis('LREM', `chat:${b.r}`, 1, list[i]); await redis('HDEL', `chatre:${b.r}`, alvo.id); return json(res, 200, { ok: true }) }
       if (typeof alvo.text !== 'string' || !alvo.text.trim() || alvo.text.length > 500) return json(res, 400, { error: 'texto' })
       const m = JSON.parse(list[i]); m.text = alvo.text; m.ed = Date.now()
       await redis('LSET', `chat:${b.r}`, String(i), JSON.stringify(m))
@@ -105,8 +107,8 @@ export default async function handler(req, res) {
         ...(Number.isFinite(+m.mt) && m.mt !== null && m.mt !== '' ? { mt: Math.max(0, Math.round(+m.mt)) } : {}),
         ...(Array.isArray(m.poll) && m.poll.length >= 2 ? { poll: m.poll.slice(0, 6).map(o => String(o).slice(0, 60)) } : {}),
         ...(typeof m.ch === 'string' && m.ch ? { ch: m.ch.slice(0, 30) } : {}) }
-      await redis('LPUSH', `chat:${b.r}`, JSON.stringify(keep))
-      await redis('LTRIM', `chat:${b.r}`, 0, MAX - 1)
+      const tamanho = await redis('LPUSH', `chat:${b.r}`, JSON.stringify(keep))
+      if (tamanho > MAX) await redis('LTRIM', `chat:${b.r}`, 0, MAX - 1)
       return json(res, 200, { ok: true })
     }
     if (req.method === 'DELETE') {

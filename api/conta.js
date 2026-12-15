@@ -1,7 +1,7 @@
 import { entradaLiveKit } from './_livekit.js'
 import { carteira, atualizar } from '../public/core/pipocas.js'
 import { createHash, randomBytes } from 'node:crypto'
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 import cfg from '../public/config.js'
 
 // Contas: quem entra uma vez fica logado neste navegador (token), e cada pessoa fixa tem um perfil (foto e cor).
@@ -34,7 +34,8 @@ async function dono(t) {
   return c && okRoomPw(c.pw) ? c : null
 }
 
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     const u = new URL(req.url, 'http://x').searchParams
     if (req.method === 'GET') {
@@ -79,7 +80,7 @@ export default async function handler(req, res) {
     if (!c) return json(res, 403, { error: 'conta' })
     if (b.op === 'midia') {
       if (b.canal && !await redis('HEXISTS','canais',b.canal)) return json(res,404,{error:'canal'})
-      return json(res,200,{acesso:entradaLiveKit(b.canal),krisp:process.env.LIVEKIT_KRISP==='1'})
+      return json(res,200,{acesso:entradaLiveKit(b.canal,process.env,c),krisp:process.env.LIVEKIT_KRISP==='1'})
     }
     if (b.op === 'pipocas') {
       const chave = 'pipocas:' + c.key

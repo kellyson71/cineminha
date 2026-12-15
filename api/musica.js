@@ -1,4 +1,4 @@
-import { json, redis } from './_redis.js'
+import { json, redis, medir } from './_redis.js'
 
 // Rádio da sala: lê faixa, álbum ou playlist do Spotify pela página pública do player embutido
 // e devolve a fila (nome, artista, duração), a capa e a cor de fundo que o Spotify usa.
@@ -8,7 +8,8 @@ const maior = arr => (arr || []).slice().sort((a, b) => (b.width || 0) - (a.widt
 
 const BUSCAS = new Map() // cache das buscas do palpite (por instância)
 
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     const qs = new URL(req.url, 'http://x').searchParams
     const yt = qs.get('yt') || ''

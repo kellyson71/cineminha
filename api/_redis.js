@@ -1,7 +1,12 @@
 // Upstash Redis via REST (sem SDK): um comando por chamada
+import { AsyncLocalStorage } from 'node:async_hooks'
+const uso = new AsyncLocalStorage()
+export const medir = handler => (req,res) => uso.run({res,total:0},()=>handler(req,res))
 let local
 export function usarRedisLocal(executar) { local = executar }
 export async function redis(...cmd) {
+  const pedido=uso.getStore()
+  if(pedido && !pedido.res.headersSent) pedido.res.setHeader('X-Cine-Redis',String(++pedido.total))
   if (local) return local(...cmd)
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 import { novaConta, poeCookie } from './conta.js'
 import cfg from '../public/config.js'
 
@@ -31,7 +31,8 @@ async function ocupados(s, conv) {
   return [...out]
 }
 
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const u = new URL(req.url, 'http://x').searchParams

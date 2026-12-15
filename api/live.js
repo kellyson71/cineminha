@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { redis, json, readBody } from './_redis.js'
+import { redis, json, readBody, medir } from './_redis.js'
 import cfg from '../public/config.js'
 
 // Live no ar, para o Cineminha mostrar a janelinha. O estúdio avisa a cada 30 s enquanto está ao vivo; se ele
@@ -10,7 +10,8 @@ import cfg from '../public/config.js'
 const CHAVE = 'live:ativa'
 const isAdmin = tok => createHash('sha256').update('admin:' + String(tok || '')).digest('hex') === cfg.adminHash
 
-export default async function handler(req, res) {
+export default medir(handler)
+async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const raw = await redis('GET', CHAVE)
