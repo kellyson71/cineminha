@@ -1,0 +1,140 @@
+/* A mesma célula do atlas acompanha o boneco na vitrine e na fileira. */
+.cine-figura,.distintivo.cine-figura {
+  display:inline-block; aspect-ratio:1; background-image:url(assets/bomboniere.png);
+  background-size:300% 300%; background-repeat:no-repeat; pointer-events:none;
+}
+.vitrine-objeto>.cine-figura {height:76%;filter:drop-shadow(0 6px 6px #0004)}
+.cine-modelo {position:relative;height:72%;aspect-ratio:1}
+.cine-modelo>img {width:100%;height:100%;object-fit:contain}
+.vitrine-objeto:has(.cine-modelo)>.cine-figura {position:absolute;height:26%;bottom:8%;right:8%}
+.vitrine .vitrine-topo {flex-wrap:wrap;gap:12px}
+.vitrine .vitrine-filtros {max-width:100%;overflow-x:auto;scrollbar-width:thin}
+.vitrine .vitrine-filtros button {white-space:nowrap}
+:is(.cine-modelo,.seat__avatar)>.cine-figura {position:absolute;z-index:2;filter:drop-shadow(0 2px 2px #0006)}
+[data-item="milho"],[data-item="refri"] {height:31%;bottom:20%;left:58%}
+[data-item="gato"] {height:40%;bottom:-3%;right:52%}
+[data-item="fantasma"],[data-item="coruja"] {height:34%;top:7%;right:67%}
+[data-item="mago"],[data-item="ouro-real"] {height:42%;bottom:83%;left:49%;translate:-50% 0;rotate:-9deg}
+[data-item="bilhete"],[data-item="direcao"] {height:49%;top:12%;left:56%}
+.cine-particula {position:absolute;left:45%;bottom:55%;color:#ffd687;text-shadow:0 0 8px #ff8b3a;pointer-events:none;font:bold 16px system-ui;z-index:3}
+[data-cochicho] {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pfp[data-cochicho] {pointer-events:auto;touch-action:manipulation}
+.cochicho-alvo {outline:2px solid #9ceede;outline-offset:2px}
+.cine-lugar {display:flex;min-width:0;gap:3px}
+.cine-lugar select {min-width:0}
+.cine-lugar button {cursor:grab;background:none;color:inherit;border:0}
+.cfg-extra {display:grid;gap:5px}
+.cfg-extra summary,.sys summary {cursor:pointer}
+.cfg-extra summary {font-size:13px;padding:12px;color:#bbbac8}
+.cfg-extra button {width:100%}
+.toast.show button {margin-left:12px;color:#ffd397;font-weight:700;background:none;border:0;pointer-events:auto;cursor:pointer}
+.sys details div {padding-top:4px}
+body.lateral-aberta #chat {visibility:hidden}
+.rail-sala:not(.on,.cheia),.rail-sep+.rail-sep {display:none}
+@media(min-width:1000px) {
+  body.com-lateral:not(.locked,.palco-on,.so-jogar) .rail-sair {display:none}
+  body.com-lateral:not(.locked) .rail-convite {display:none}
+  body.com-lateral:not(.locked) .rail-proj:not(.ativo) {display:none}
+}
+@media(hover:hover) {
+  .jogosmenu__card:not(:hover,:focus-visible) .jogos-progresso {visibility:hidden}
+}
+body:not(.so-jogar) .empty__bg {background:radial-gradient(ellipse at 50% 43%,#210f1999,#0b061189 68%,#05040ce6)}
+body:not(.so-jogar) .empty__box {width:min(96%,540px)}
+body:not(.so-jogar) .empty__box h2 {font:700 clamp(20px,3vw,38px)/1.1 'Bricolage Grotesque',system-ui;letter-spacing:-.045em;color:#fff4de}
+body:not(.so-jogar) .empty__box::before {
+  content:'SESSÃO ENTRE AMIGOS';display:block;font:700 10px/1.5 Inter,sans-serif;
+  letter-spacing:.28em;color:#ffc889;margin:0 auto 12px
+}
+body:not(.so-jogar) .empty__acoes {display:flex;justify-content:center;gap:6px;background:#100b13d9;padding:6px;border-radius:19px;box-shadow:0 10px 35px #0803104d,inset 0 0 0 1px #fff2}
+body:not(.so-jogar) .empty__acao {
+  display:flex;justify-content:center;align-items:center;aspect-ratio:auto;gap:9px;
+  min-width:0;padding:16px 6px;box-shadow:none;border:0;border-radius:14px;background:transparent
+}
+body:not(.so-jogar) .empty__acao:hover {background:#fff2}
+body:not(.so-jogar) .empty__acao small {display:none}
+body:not(.so-jogar) .empty__acao svg {width:21px;height:21px;margin:0;flex:none}
+body:not(.so-jogar) .empty__acao b {font:600 14px/1.25 Inter,system-ui}
+body:not(.so-jogar) #emptyJogo {background:#ffcc86;color:#301913;text-shadow:none}
+body:not(.so-jogar) #emptyJogo svg {color:inherit}
+@media(max-width:760px) {
+  body:not(.so-jogar) .empty__acao {flex:1;flex-direction:column;padding:10px 4px;gap:5px}
+  body:not(.so-jogar) .empty__acao b {font-size:11px}
+  body:not(.so-jogar) .empty__box::before {display:none}
+  body:not(.so-jogar) .empty__acoes {margin-top:10px}
+}
+body.madrugada #theater {background:radial-gradient(ellipse at 40% 0,#121327,#05050b 70%)}
+body.madrugada:not(.so-jogar) .empty__box::before {content:'☾   SESSÃO DA MADRUGADA';color:#c7c5ff}
+body.madrugada:not(.so-jogar) .empty__bg {background:linear-gradient(#060620cb,#0d0821a8,#070613de)}
+body.madrugada:not(.so-jogar) #emptyJogo {background:#c4beff;color:#201b41}
+body.madrugada :is(.lat-rail,#chat,.toolbar) {background-color:#090910}
+body.madrugada [data-item="coruja"] {filter:drop-shadow(0 0 6px #ffdc82)}
+@keyframes cine-flutua {50%{translate:0 -12%;rotate:5deg}}
+@keyframes cine-dorme {50%{scale:1 1.06}}
+@keyframes cine-fala {50%{translate:0 -3%;rotate:2deg}}
+@keyframes cine-estreia {0%{opacity:0;transform:scale(.45) rotate(-15deg)}25%,65%{opacity:1;transform:translateY(-20%) rotate(12deg)}100%{opacity:0;transform:translateY(-95%)}}
+@keyframes cine-foco {from{opacity:0;translate:0 7px}}
+@keyframes cine-segura {from{outline-color:transparent;outline-offset:8px}}
+@media(prefers-reduced-motion:no-preference) {
+  .vitrine-objeto>.cine-figura,[data-item="fantasma"],[data-item="coruja"] {animation:cine-flutua 3.8s ease-in-out infinite}
+  [data-item="gato"] {animation:cine-dorme 3s ease-in-out infinite;transform-origin:bottom}
+  [data-item="direcao"],[data-item="bilhete"] {animation:cine-estreia 2s both}
+  .speaking [data-item="refri"],.assistindo [data-item="milho"] {animation:cine-fala .55s ease-in-out infinite}
+  body:not(.plateia-quieta) .seat.online:not(.away,.sus-fala,.speaking) .seat__avatar {rotate:var(--olhar,0deg);transition:rotate .48s,opacity .25s,filter .25s,transform .4s;transform-origin:50% 92%}
+  body:not(.plateia-quieta) .seat.speaking .seat__avatar>img {animation:cine-fala .68s infinite;transform-origin:50% 90%}
+  body:not(.plateia-quieta) .seat.away .seat__avatar>img {animation:cine-dorme 3s infinite;transform-origin:bottom}
+  .cochicho-alvo {animation:cine-segura .42s ease-out}
+  .empty__box,.sus-aviso:not([hidden]),.cfg-g:not([hidden]),.pvol:not([hidden]),.chat:not([hidden]) {animation:cine-foco .24s ease-out}
+  #presencaVolta::before {content:'🎞';display:inline-block;margin-right:8px;animation:cine-flutua 1.4s infinite}
+  .jogosmenu__card,.empty__acao {transition:transform .25s,background-color .25s}
+  .curtain i {transition:transform .85s cubic-bezier(.65,0,.15,1)}
+}
+.plateia-quieta .seat .cine-figura {animation:none}
+.cine-atalhos {font-size:13px;line-height:1.6;color:#bdbdc9}
+.cine-presente summary {cursor:pointer;color:#ffce96;font-weight:600;font-size:13px}
+.cine-presente select {width:100%;background:#13151e;color:white;padding:7px;border-radius:8px;margin:8px 0}
+.cine-presente button {width:100%}
+@media(min-width:1000px) {
+  body.com-lateral:not(.locked,.so-jogar) .rail-voz {display:none}
+  body.com-lateral:not(.locked,.so-jogar) .theater:not(:fullscreen,.palco) .stage>.toolbar .voicectl {display:flex;order:0;padding:0;border:0}
+  body.com-lateral:not(.locked) .lat-painel {position:fixed;left:auto;right:0;top:0;bottom:0;width:clamp(305px,25vw,370px);border:0;clip-path:inset(0 0 0 100%)}
+  body.com-lateral.lateral-aberta:not(.locked) .lat-painel {clip-path:inset(0 0 0 -60px)}
+}
+.volta .volta__card {background:none;border:none;box-shadow:none;flex-direction:column;color:#fbe2b0}
+.volta__card::before {content:'';background:url(assets/bomboniere.png) 0 100%/300% 300%;width:105px;height:105px}
+@media(prefers-reduced-motion:no-preference) {
+  .volta__card::before {animation:cine-flutua 1.6s infinite}
+}
+@media(max-width:999px){
+  .theater:not(:fullscreen,.palco) .stage>.row {margin:9px 0 0}
+}
+.vitrine-topo .cine-tipos {background:#10121c;border:1px solid #fff2;padding:8px 12px;color:#fff;border-radius:10px;font:600 13px Inter,system-ui}
+.vitrine-topo .vitrine-filtros {display:none}
+.cine-figura[data-objeto] {background:none;display:inline-grid;place-items:center;container-type:inline-size}
+.cine-figura[data-objeto]::before {display:grid;place-items:center;content:''}
+.cine-figura[data-objeto=camarote]::before,.cine-figura[data-objeto=orbital]::before {
+ width:92%;height:41%;border-radius:50%;background:repeating-linear-gradient(60deg,#9f1641,#9f1641 7%,#bf2351 7%,#bf2351 14%);border:2px solid #fac367;box-shadow:0 3px #773818,inset 0 0 0 2px #88122d
+}
+.cine-figura[data-objeto=orbital]::before {background:#5f46dd55;border-color:#81f9ff;box-shadow:0 0 8px #00baff,inset 0 0 8px #00baff}
+:is(.seat__avatar,.cine-modelo):has([data-item=camarote],[data-item=orbital])>img {position:relative;z-index:1}
+:is(.seat__avatar,.cine-modelo)>.cine-figura:is([data-item=camarote],[data-item=orbital]) {height:92%;bottom:-30%;left:50%;translate:-50%;z-index:0;clip-path:inset(26% 0 26%)}
+.cine-figura[data-objeto=letreiro]::before,.cine-figura[data-objeto=aplauso]::before {
+ content:'★';font:900 56cqw/1 system-ui;color:#ffdc91;text-shadow:0 0 6px orange;background:#771832;border:2px dotted #ffd482;padding:5%;border-radius:20%;rotate:-9deg
+}
+.cine-figura[data-objeto=aplauso]::before {content:'BIS!';font-size:36cqw}
+[data-item=letreiro] {height:30%;left:18%;bottom:24%}
+.cine-figura[data-objeto=chuva]::before {content:'✦★✦';font:900 32cqw system-ui;color:#ffdd7c;text-shadow:0 0 9px #f59014}
+.cine-figura[data-objeto=fumaca]::before {content:'☁';font:70cqw system-ui;color:#b599ef}
+.cine-figura[data-objeto=cometa]::before {content:'☄';font:72cqw system-ui;color:#90e7ff}
+.seat>.cine-bonus {position:absolute;top:0;width:90%;z-index:5}
+@media(prefers-reduced-motion:no-preference){
+  .cine-figura[data-objeto]::before {animation:cine-reflexo 2.6s infinite}
+}
+@keyframes cine-reflexo {50%{filter:brightness(1.35)}}
+
+.pfp.cine-ouvindo {outline:2px solid #98f7d4;outline-offset:2px;box-shadow:0 0 14px #57dca080}
+@media(min-width:1000px){body:not(.so-jogar) .lat-eu__b:not(:last-child){display:none}}
+@media(prefers-reduced-motion:no-preference){
+ .pfp.cine-ouvindo {animation:cine-ouvido 1.25s ease-in-out infinite}
+}
+@keyframes cine-ouvido {50%{outline-offset:5px;box-shadow:0 0 19px #62e3bcaf}}

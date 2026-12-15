@@ -1,3 +1,4 @@
+import { presentear } from './_presente.js'
 import {lerCotas,ajustar,recibo,limites} from './_cotas.js'
 import { entradaLiveKit } from './_livekit.js'
 import { carteira, atualizar } from '../public/core/pipocas.js'
@@ -105,6 +106,11 @@ async function handler(req, res) {
       return json(res,200,{acesso,krisp:process.env.LIVEKIT_KRISP==='1'})
     }
     if (b.op === 'pipocas') {
+      if(b.pedido?.tipo==='presente'){
+        const {para,id}=b.pedido
+        if(!fixa(para) || !fixa(c.key))return json(res,400,{erro:'Escolha um perfil da turma.'})
+        return json(res,200,await presentear(redis,c.key,para,id))
+      }
       const chave = 'pipocas:' + c.key
       // Evita débito duplicado se dois dispositivos comprarem ao mesmo tempo.
       for (let i = 0; i < 4; i++) {

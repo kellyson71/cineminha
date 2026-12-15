@@ -1,0 +1,114 @@
+// Um único atlas para a loja, a sala e os distintivos.
+export const atlas = ['milho','refri','gato','fantasma','ouro-real','mago','bilhete','direcao','coruja']
+export const extras=['camarote','orbital','aplauso','chuva','fumaca','cometa','letreiro']
+export const objetos=[...atlas,...extras]
+export function figura(id) {
+  const i = atlas.indexOf(id)
+  const f = document.createElement('i')
+  f.className = 'cine-figura'
+  f.ariaHidden = 'true'
+  if(i<0){
+    f.dataset.objeto=id
+    return f
+  }
+  f.style.backgroundPosition = (i%3)*50+'% '+Math.floor(i/3)*50+'%'
+  return f
+}
+export const madrugada = data => {
+  const minutos = data.getHours()*60+data.getMinutes()
+  return minutos>=30 && minutos<360
+}
+const reduz = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const animar = (node, quadros, duracao) => {
+  if (!reduz()) node?.animate(quadros,{duration:duracao,easing:'ease-in-out'})
+}
+export function vestir(node, itens, entrada=false) {
+  if (!node) return
+  const ids = objetos.filter(id=>itens?.includes(id))
+  const chave = ids.join(' ')
+  if (node.dataset.roupa===chave && !entrada) return
+  node.dataset.roupa=chave
+  node.querySelectorAll(':scope > .cine-figura').forEach(n=>n.remove())
+  for(const id of ids) {
+    if(['aplauso','chuva','fumaca','cometa'].includes(id))continue
+    if (['bilhete','direcao'].includes(id) && !entrada) continue
+    const f=figura(id)
+    f.dataset.item=id
+    node.append(f)
+    if(['bilhete','direcao'].includes(id)) setTimeout(()=>f.remove(),2000)
+  }
+}
+export function gesto(node,id) {
+  if(!node || reduz() || document.body.classList.contains("plateia-quieta")) return
+  const av=node.querySelector('.seat__avatar')
+  if(!av) return
+  const riso=id==='1f602' || id==='1f923'
+  const susto=id==='1f631' || id==='toque'
+  const rot=riso?[0,-7,6,-6,5,0]:susto?[0,-8,8,0]:[0,5,-3,0]
+  animar(av,rot.map((r,i)=>({rotate:r+'deg',translate:'0 '+(i%2 && i!==rot.length-1?(susto?-13:-4):0)+'%'})),580)
+  const roupa=av.dataset.roupa?.split(' ')||[]
+  if(id==='ganhou' || id==='perdeu' || id==='saiu' || id==='aplauso'){
+    const especial=({ganhou:'chuva',perdeu:'fumaca',saiu:'cometa',aplauso:'aplauso'})[id]
+    if(roupa.includes(especial)){
+      const f=figura(especial)
+      f.classList.add('cine-bonus')
+      node.append(f)
+      animar(f,[{transform:'scale(.6)',opacity:0},{opacity:1,offset:.28},{transform:'translateY(-55%) scale(1.25)',opacity:0}],id==='saiu'?500:1600)
+      setTimeout(()=>f.remove(),1600)
+    }
+    if(id==='perdeu' || id==='saiu')return
+    id='1f44f'
+  }
+  if(!['1f37f','2764_fe0f','1f44f','toque'].includes(id)) return
+  for(let i=0;i<5;i++) {
+    const part=document.createElement('i')
+    part.className='cine-particula'
+    part.textContent=id==='2764_fe0f'?'♥':id==='1f37f'?'●':id==='toque'?'!':'✦'
+    node.append(part)
+    const x=(i-2)*20
+    animar(part,[{transform:'scale(.3)'},{transform:'translate('+x+'px,-'+(40+Math.random()*27)+'px)',offset:.55},{transform:'translate('+x*1.4+'px,5px)',opacity:0}],900+i*60)
+    setTimeout(()=>part.remove(),900+i*60)
+  }
+}
+
+// Delegação para retratos que os jogos substituem durante uma rodada.
+export function instalarGesto({inicio,fim,pode}) {
+  let atual, bloquear
+  function soltar(e) {
+    if(e.type==='blur' && e.target!==window)return
+    if(!atual || (e.pointerId!=null && e.pointerId!==atual.id)) return
+    const a=atual
+    atual=null
+    clearTimeout(a.timer)
+    a.no.classList.remove('cochicho-alvo')
+    if(a.ativo) {
+      bloquear={x:a.x,y:a.y,key:a.key,ate:performance.now()+450}
+      fim(a.key)
+    }
+  }
+  const alvo=e=>e.target.closest?.('[data-cochicho]')
+  document.addEventListener('pointerdown',e=>{
+    bloquear=null
+    const no=alvo(e), key=no?.dataset.cochicho
+    if(atual || e.button!==0 || !key || !pode(key))return
+    const a=atual={no,key,id:e.pointerId,x:e.clientX,y:e.clientY}
+    no.classList.add('cochicho-alvo')
+    a.timer=setTimeout(()=>{
+      if(!no.isConnected || !pode(key))return soltar(e)
+      a.ativo=true
+      inicio(key)
+    },420)
+  },true)
+  document.addEventListener('pointermove',e=>{
+    if(atual && !atual.ativo && Math.hypot(e.clientX-atual.x,e.clientY-atual.y)>10)soltar(e)
+  },true)
+  for(const ev of ['pointerup','pointercancel','blur','pagehide'])window.addEventListener(ev,soltar,true)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)soltar({})})
+  document.addEventListener('contextmenu',e=>{if(atual && alvo(e))e.preventDefault()},true)
+  document.addEventListener('click',e=>{
+    if(bloquear && performance.now()<bloquear.ate && (alvo(e)?.dataset.cochicho===bloquear.key || Math.hypot(e.clientX-bloquear.x,e.clientY-bloquear.y)<22)){
+      e.preventDefault(); e.stopImmediatePropagation()
+    }
+    bloquear=null
+  },true)
+}

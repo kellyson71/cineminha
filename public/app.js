@@ -1,3 +1,4 @@
+import { objetos, figura, vestir, gesto, instalarGesto, madrugada } from './core/poltronas.js'
 import { cotas } from './core/rede.js'
 import { painelCotas } from './core/painel-cotas.js'
 import { conversa } from './core/conversa.js'
@@ -110,9 +111,12 @@ function pfpImg(key, size, name) {
 }
 
 let toastTimer
-function toast(msg, ms = 2800) {
+function toast(msg, ms = 2800, desfazer) {
   const t = $('#toast')
-  t.textContent = msg
+  t._vezes=t.classList.contains('show') && t._msg===msg?t._vezes+1:1
+  t._msg=msg
+  t.textContent = msg+(t._vezes>1?' ×'+t._vezes:'')
+  if(desfazer)t.append(el('button',{type:'button',textContent:'Desfazer',onclick:()=>{t.classList.remove('show');desfazer()}}))
   t.classList.add('show')
   clearTimeout(toastTimer)
   toastTimer = setTimeout(() => t.classList.remove('show'), ms)
@@ -261,7 +265,12 @@ applyPerfis((await api('conta?perfis=1'))?.perfis)
 const [slug = '', ini = ''] = location.pathname.split('/').filter(Boolean).map(decodeURIComponent)
 let invite = null, inviteMissing = false, linkUsed = false, fromLink = false
 let conta = null
-const clube = criarClube({ me, el, loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name), som:()=>{ const ac = audioCtx(); return [ac, mix.jogo] },
+const clube = criarClube({ me, el,
+  boneco:()=>person(me.key).boneco,
+  amigos:()=>PEOPLE.some(p=>p.id===me.key)?PEOPLE.filter(p=>p.id!==me.key && !p.ausente):[],
+  equipou:ids=>{me.aderecos=ids;sendHello();renderSeats()},
+  resultadoLocal:marcas=>{if(!marcas.semVencedor)gesto(seatNodes.get(me.key),marcas.venceu?'ganhou':'perdeu')},
+ loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name), som:()=>{ const ac = audioCtx(); return [ac, mix.jogo] },
   chamar:pedido=>api('conta',{ method:'POST',body:{ op:'pipocas', t:conta?.token, pedido } }) })
 {
   // login salvo: o token do localStorage ou, se o navegador apagou, o cookie (o servidor lê sozinho).
@@ -815,7 +824,8 @@ function receberNuvem(identidade,voz,video,som){
   const [id,p]=par
   if(!p.key || p.key===me.key || p.saindo)return
   const confirmar=(tipo,ok)=>actions?.ctl.send({op:'recebendo',tipo,ok},{target:id})
-  if(voz && !me.soJogar && !p.soJogar && !sussurros.has(id)){
+  if(p.cochicho && voz)voz=p.vozRemota
+  if(voz && !me.soJogar && !p.soJogar){
     if(p.vozRemota!==voz){
       p.vozRemota=voz
       playVoice(new MediaStream([voz]),id)
@@ -882,7 +892,7 @@ async function iniciarNuvem(ativa){
     $('#perfilKrisp').disabled=!resposta.krisp
     sendHello()
     for(const p of peers.values())if(p.nuvem)nuvem.atualizar(p.nuvem)
-    if(mic && !sus)nuvem.voz(mic,mic.effectiveEngine==='krisp')
+    if(mic)nuvem.voz(mic,mic.effectiveEngine==='krisp')
     if(myShare)nuvem.tela(myShare.stream,perfisVideo[myShare.perfil]||perfisVideo.cinema)
   } catch {if(room===ativa)toast('LiveKit indisponível. A sala segue em conexão direta.')}
 }
@@ -908,7 +918,7 @@ async function start(pw) {
     radio?.onPeerJoin(id)
     faixa?.onPeerJoin(id)
     // A apresentação do participante informa se ele quer receber voz.
-    if (sus) { setTimeout(cortaOutros, 300); if (prefs.susVer !== false) actions.sus.send({ on: true, para: sus.key }, { target: id }) }
+    if (sus) { setTimeout(cortaOutros, 300); if (prefs.susVer !== false) actions.sus.send({ on: true, para: sus.key, id:sus.id }, { target: id }) }
     if (myShare) {
       room.addStream(myShare.stream, { target: id, metadata: { screen: 1 } })
       actions.share.send(shareMsg(), { target: id })
@@ -943,13 +953,14 @@ async function start(pw) {
     const p = peers.get(peerId) || {}
     const isNew = !p.name
     const repetido = h.key === me.key || [...peers].some(([id, outro]) => id !== peerId && outro.key === h.key && !outro.saindo)
-    if (h.sai) { if (p.key === h.key) { p.saindo = true; dropVoice(peerId) }; return }
+    if (h.sai) { if (p.key === h.key) { gesto(seatNodes.get(h.key),'saiu'); p.saindo = true; dropVoice(peerId) }; return }
     if (p.saindo) return
     const name = h.name
     const mudouVoz = isNew || p.soJogar !== h.soJogar
     Object.assign(p, { key: h.key, name, soJogar: h.soJogar, speaking: h.speaking, muted: h.muted, deaf: h.deaf, away: h.away, seat: h.seat, typing: h.typing, hidden: h.hidden, mesa: h.mesa })
     peers.set(peerId, p)
     if(srvPres.has(h.key))pessoasNaSala()
+    p.aderecos=objetos.filter(id=>Array.isArray(d.aderecos) && d.aderecos.slice(0,objetos.length).includes(id))
     p.nuvem=typeof d.nuvem==='string'?d.nuvem:null
     if(!p.nuvem){
       rotaMidia(peerId,'voz',false);rotaMidia(peerId,'tela',false)
@@ -966,7 +977,8 @@ async function start(pw) {
       if (!h.soJogar) enviaMicrofone(peerId)
       else if (!isNew) room.removeStream(mic.stream, { target: peerId })
     }
-    if (sus) { cortaOutros(); if (h.key === sus.key) actions.sus.send({ on: true, para: sus.key }, { target: peerId }) }
+    if(sus?.enviados.has(peerId) && (h.key!==sus.key || h.soJogar))paraSussurro()
+    if (sus) { cortaOutros(); if (h.key === sus?.key) actions.sus.send({ on: true, para: sus.key, id:sus.id }, { target: peerId }) }
     const voltou = sumindo.has(d.key)
     if (voltou) { clearTimeout(sumindo.get(d.key).timer); sumindo.delete(d.key); avisouVolta.delete(d.key) }
     if (voltou) toast(name + ' reconectou', 1800)
@@ -983,7 +995,15 @@ async function start(pw) {
   room.onPeerStream = (stream, peerId, meta) => {
     if (room !== salaAtiva || !peers.has(peerId)) return
     const par=peers.get(peerId)
-    if(meta?.voice && par.vozRemota && !sussurros.has(peerId) && !meta.privada)return
+    if(meta?.voice){
+      if(meta.privada){
+        par.privada={id:meta.privada,stream}
+        if(par.cochicho!==meta.privada)return
+      }else{
+        par.direta=stream
+        if(par.vozRemota || par.cochicho)return
+      }
+    }
     if(!meta?.voice && par.videoRemoto)return
     if (meta?.voice) return me.soJogar || peers.get(peerId)?.soJogar || peers.get(peerId)?.key === me.key ? undefined : playVoice(stream, peerId)
     addTile(peerId, stream)
@@ -1158,7 +1178,7 @@ async function pingLoop(id) {
     await sleep(5000)
   }
 }
-const helloMsg = () => ({...helloDe(me),nuvem:nuvem?.id,entrada:me.since,dispositivo:navegador()})
+const helloMsg = () => ({...helloDe(me),speaking:!sus && me.speaking,aderecos:me.aderecos,nuvem:nuvem?.id,entrada:me.since,dispositivo:navegador()})
 let pedidoCall=null
 function atualizarDispositivos(){
   const outro=[...peers].find(([,p])=>p.key===me.key && !p.soJogar && !p.saindo)
@@ -2006,7 +2026,15 @@ function ctxJogo(id) {
     audioCtx: () => audioCtx(), saida: () => { audioCtx(); return mix.jogo },
     presentes: () => [...new Set([me.key, ...[...peers.values()].map(p => p.key)].filter(Boolean))],
     nomeDe: k => k === me.key ? me.name : [...peers.values()].find(p => p.key === k)?.name || person(k).nome,
-    pfp: (k, s, n) => pfpImg(k, s, n),
+    pfp: (k, s, n) => {
+      const img=pfpImg(k,s,n)
+      if(k && k!==me.key && !me.soJogar) {
+        img.dataset.cochicho=k
+        img.draggable=false
+        img.title='Segure para sussurrar com '+nomeDe(k)
+      }
+      return img
+    },
     boneco: k => person(k).boneco || '',
     poseCartas: k => person(k).cartas || '', // pasta das poses de carta (cadeira de bar), se a pessoa tiver
     falando: k => k === me.key ? (me.speaking && !me.muted) : [...peers.values()].some(p => p.key === k && p.speaking && !p.muted),
@@ -2827,7 +2855,14 @@ function applyTileVols() {
     else myShare.video.volume = volume
   }
 }
+function iluminar(){
+  document.body.classList.toggle('madrugada',prefs.noite!==false && madrugada(new Date()))
+  document.body.classList.toggle('plateia-quieta',prefs.movimento===false)
+}
+setInterval(iluminar,30000)
+iluminar()
 function applyPrefs() {
+  iluminar()
   try { setChatFixo(!!prefs.chatFixo, true) } catch {}
   $('#masterVol').value = prefs.master ?? 1; $('#masterOut').textContent = pct(prefs.master ?? 1)
   $('#vol').value = prefs.vol; $('#volOut').textContent = pct(prefs.vol)
@@ -3205,11 +3240,27 @@ function seatNode(key) {
   left.addEventListener('click', () => moveStep(-1))
   right.addEventListener('click', () => moveStep(1))
   const moveBox = el('div', { className: 'pvol__move' }, el('span', { className: 'pvol__name', textContent: 'Trocar de lugar' }), el('div', { className: 'pvol__row' }, left, el('small', { textContent: 'ou clique numa poltrona vazia' }), right))
+  node.querySelector('.seat__avatar').addEventListener('wheel',e=>{
+    if(!e.shiftKey || !key || key===me.key || !e.deltaY)return
+    e.preventDefault()
+    prefs.pvol[key]=Math.min(2,Math.max(0,(prefs.pvol[key]??1)-Math.sign(e.deltaY)*.05))
+    delete prefs.pmute[key]
+    applyPeerVols();savePrefs()
+    toast(nomeDe(key)+' · '+pct(prefs.pvol[key]),950)
+  },{passive:false})
   const account = el('button', { type: 'button', className: 'btn btn--ghost pvol__account' }, icon('users'), el('span', { textContent: 'Minha conta' }))
   account.addEventListener('click', () => { closePops(); openAccount() })
   const susBtn = el('button', { type: 'button', className: 'btn btn--ghost pvol__sus' }, icon('ear'), el('span'))
   susBtn.addEventListener('click', () => { closePops(); sus?.key === key ? paraSussurro() : sussurrar(key, 'fixo') })
-  const pop = el('div', { className: 'pvol', hidden: true }, account, susBtn, volBox, moveBox, adm)
+  const cutucar=el('button',{type:'button',className:'btn btn--ghost pvol__sus',onclick:()=>{
+    closePops()
+    if(!peersDaKey(key).length)return toast('Aguarde a reconexão')
+    if(!intervaloToque('para:'+key,15000))return toast('Dê um tempinho para a pessoa responder')
+    manda('react',{cutucar:true},peersDaKey(key))
+    gesto(node,'toque')
+    toast('Você cutucou '+nomeDe(key))
+  }}, icon('bell'), 'Cutucar')
+  const pop = el('div', { className: 'pvol', hidden: true }, account, susBtn, cutucar, volBox, moveBox, adm)
   node.append(pop)
   node.querySelector('.seat__avatar').addEventListener('click', () => {
     if (!node.classList.contains('online')) return
@@ -3218,7 +3269,8 @@ function seatNode(key) {
     closePops()
     if (!open) return
     account.hidden = !mine; volBox.hidden = mine; moveBox.hidden = !mine
-    susBtn.hidden = mine || node.classList.contains('ghost')
+    cutucar.hidden=mine || node.classList.contains('ghost')
+    susBtn.hidden = cutucar.hidden || me.soJogar || estadoDe(key).soJogar
     susBtn.lastChild.textContent = sus?.key === key ? 'Parar de sussurrar' : 'Sussurrar'
     susBtn.title = sus?.key === key ? '' : 'Só essa pessoa ouve o que você falar (dica: segure na poltrona para sussurrar só enquanto segura)'
     if (!mine) { renderPersonAudio(key, volBox); renderAdmButtons(key, adm) }
@@ -3230,7 +3282,7 @@ function seatNode(key) {
     else if (rect.right > innerWidth - 8) pop.style.marginLeft = (innerWidth - 8 - rect.right) + 'px'
   })
   node.addEventListener('contextmenu', e => { if (e.target.closest('.pvol')) return; e.preventDefault(); if (node._segurou) return; node.querySelector('.seat__avatar').click() })
-  seguraParaSussurrar(node, key)
+  node.querySelector('.seat__avatar').dataset.cochicho=key
   seatNodes.set(key, node)
   return node
 }
@@ -3259,9 +3311,11 @@ function moveTo(i) {
   const owner = plan.slots[i]
   if (plan.taken.has(i) && plan.taken.get(i) !== me.key) return toast('Esse lugar já está ocupado')
   if (!canSitIn(plan.slots, new Map([...plan.taken].filter(([, k]) => k !== me.key)), i, me.key)) return toast(owner === 'guest' ? 'Esse lugar é dos convidados' : `Esse lugar é de ${person(owner).nome}`)
+  const antes=me.seat,onde=roomId,quem=me.key
   me.seat = i
   store.set('seat', i)
   sendHello(); renderSeats(); closePops()
+  toast('Lugar alterado',5000,()=>{if(onde!==roomId || quem!==me.key)return;me.seat=antes;store.set('seat',antes);sendHello();renderSeats()})
 }
 function moveStep(d) {
   const cur = plan.placed.get(me.key) ?? 0
@@ -3286,6 +3340,12 @@ function renderSeats() {
   seatNodes.forEach((node, key) => {
     const here = people.filter(x => x.key === key)
     const was = node.classList.contains('online')
+    const roupa=here.find(x=>x.aderecos)?.aderecos || []
+    const chegando=!was && here.length && !here[0].ghost
+    if(here.length || !was)vestir(node.querySelector('.seat__avatar'),roupa,chegando)
+    if(chegando && roupa.includes('direcao') && intervaloToque('entrada:'+key,15000))toque(key)
+    node.classList.toggle('digitando',here.some(x=>x.typing))
+    node.classList.toggle('assistindo',!!tiles.size && !here.some(x=>tiles.has(x.id)))
     // animação de sentar (entrou) e levantar (saiu)
     if (!was && here.length) { node.classList.remove('leaving'); node.classList.add('arriving'); setTimeout(() => node.classList.remove('arriving'), 700) }
     if (was && !here.length && node.isConnected) { node.classList.add('leaving'); setTimeout(() => { node.classList.remove('leaving'); renderSeats() }, 600) }
@@ -3324,11 +3384,17 @@ function renderSeats() {
     } else selo?.remove()
     applyPose(node)
     node.title = !here.length ? `${nm} · fora` : here.every(x => x.volta) ? `${nm} · reconectando…` : node.classList.contains('ghost') ? `${nm} · sem conexão direta (só chat)` : here.some(x => tiles.has(x.id)) ? `${nm} · projetando` : node.classList.contains('away') ? `${nm} · ausente` : node.classList.contains('deaf') ? `${nm} · som cortado` : nm
+    if(here.length && key!==me.key)node.title+=' · Segure para sussurrar · Shift + roda para volume'
   })
   // planta da sala
   const uniq = new Map()
   people.forEach(x => { if (!uniq.has(x.key)) uniq.set(x.key, { key: x.key, seat: x.id === selfId ? me.seat : x.seat }) })
   plan = seatPlan([...uniq.values()])
+  const falante=people.find(x=>x.speaking)
+  for(const [k,i] of plan.placed){
+    const av=seatNodes.get(k)?.querySelector('.seat__avatar')
+    if(av)av.style.setProperty('--olhar',falante && falante.key!==k?(plan.placed.get(falante.key)>i?'4deg':'-4deg'):'0deg')
+  }
   const cells = []
   plan.placed.forEach((i, key) => { const n = seatNodes.get(key); if (n) { n.dataset.slot = i; cells[i] = n } })
   seatNodes.forEach(n => { if (n.classList.contains('leaving') && n.dataset.slot && !cells[+n.dataset.slot]) cells[+n.dataset.slot] = n })
@@ -3410,7 +3476,20 @@ function layoutForm() {
     const s = el('select', { 'aria-label': `Poltrona ${i + 1}` }, ...opts.map(([v, t]) => el('option', { value: v, textContent: t })))
     s.value = cur[i] ?? ''
     s.addEventListener('change', () => { if (s.value && s.value !== 'guest') $('#salaGrid').querySelectorAll('select').forEach(o => { if (o !== s && o.value === s.value) o.value = '' }) })
-    return s
+    const alca=el('button',{type:'button',draggable:true,title:'Arraste para trocar de lugar',textContent:'⠿'})
+    const casa=el('div',{className:'cine-lugar'},alca,s)
+    alca.ondragstart=e=>e.dataTransfer.setData('application/x-poltrona',String(i))
+    casa.ondragover=e=>e.preventDefault()
+    casa.ondrop=e=>{
+      e.preventDefault()
+      const n=e.dataTransfer.getData('application/x-poltrona')
+      const outro=n!=='' && sels[Number(n)]?.querySelector('select')
+      if(!outro)return
+      const antes=s.value
+      s.value=outro.value
+      outro.value=antes
+    }
+    return casa
   })
   const rows = []
   for (let i = 0; i < sels.length; i += per) rows.push(el('div', { className: 'salagrid__row' }, el('span', { textContent: `Fileira ${rows.length + 1}${rows.length ? '' : ' · frente'}` }), el('div', { className: 'salagrid__seats' }, ...sels.slice(i, i + per))))
@@ -4305,7 +4384,9 @@ function renderLateral() {
     return b
   }
   const mic = bolinha(icon(me.muted ? 'mic-off' : 'mic'), me.muted ? 'off' : '', me.muted ? 'Ligar microfone (M)' : 'Mutar (M) · botão direito: voz e áudio', () => $('#btnMic').click(), true)
+  mic.classList.add('rail-voz')
   const som = bolinha(icon(me.deaf ? 'headphone-off' : 'headphones'), me.deaf ? 'off' : '', me.deaf ? 'Ligar o som (D)' : 'Cortar o som (D) · botão direito: voz e áudio', () => $('#btnDeaf').click(), true)
+  som.classList.add("rail-voz")
   for (const b of [mic, som]) b.addEventListener('contextmenu', e => { e.preventDefault(); openAudioMenu(b, e.clientX, e.clientY) })
   trocaSeMudou(rail, [
     bolinha(el('img', { src: 'assets/icon.svg', alt: '' }), 'rail-logo', 'Abrir salas e chats'),
@@ -4705,6 +4786,7 @@ async function switchCanal(id, peloAdmin) {
     trocando = false
     return toast('Essa sala já está aberta em outra aba.')
   }
+  paraSussurro();sussurros.clear();renderSussurro()
   guardarTexto()
   // entrou numa call: o chat volta a ser o da call
   if (chatCh) {
@@ -5205,13 +5287,16 @@ function montaAjustes() {
     admin: grupo('admin', el('h2', { textContent: 'Admin' }), $('#admLogin'), $('#admTools')),
   }
   $('#admHeading')?.remove()
-  const NAV = [['conta', 'Minha conta', 'user'], ['voz', 'Voz', 'mic'], ['Som', 'Som', 'volume-2'], ['Tela', 'Tela', 'monitor'], ['Netflix', 'Netflix', 'film'], ['Rádio', 'Rádio', 'music'], ['admin', 'Admin', 'lock']]
+  const NAV = [['conta', 'Minha conta', 'user'], ['voz', 'Voz', 'mic'], ['Som', 'Som', 'volume-2'], ['Sala','Sala','armchair'], ['Tela', 'Tela', 'monitor'], ['Netflix', 'Netflix', 'film'], ['Rádio', 'Rádio', 'music'], ['admin', 'Admin', 'lock']]
   const nav = el('aside', { className: 'cfg-nav' }, el('small', { textContent: 'Configurações' }), ...NAV.map(([id, nome, ic]) => {
     const b = el('button', { type: 'button', className: 'cfg-nav__b' }, icon(ic), el('span', { textContent: nome }))
     b.dataset.aj = id
     b.addEventListener('click', () => mostraAjuste(id))
     return b
   }))
+  const mais=el('details',{className:'cfg-extra',open:['Netflix','Rádio','admin'].includes(ajusteAtual)},el('summary',{textContent:'Avançado'}))
+  for(const b of nav.querySelectorAll('button'))if(['Netflix','Rádio','admin'].includes(b.dataset.aj))mais.append(b)
+  nav.append(mais)
   const x = el('button', { type: 'button', className: 'cfg-x', title: 'Fechar (Esc)', ariaLabel: 'Fechar' }, icon('x'))
   x.addEventListener('click', () => closePops())
   st.replaceChildren(nav, el('div', { className: 'cfg-corpo' }, ...Object.values(g)), x)
@@ -5219,7 +5304,7 @@ function montaAjustes() {
 }
 function mostraAjuste(id) {
   ajusteAtual = id
-  const sub = ['Som', 'Tela', 'Netflix', 'Rádio'].includes(id)
+  const sub = ['Sala','Som', 'Tela', 'Netflix', 'Rádio'].includes(id)
   if (sub) { abaAjustes = id; renderSetPrefs(); $('#cfg-ajustes .cfg-titulo').textContent = id }
   document.querySelectorAll('#settings .cfg-g').forEach(g => { g.hidden = g.id !== 'cfg-' + (sub ? 'ajustes' : id) })
   document.querySelectorAll('#settings .cfg-nav__b').forEach(b => {
@@ -5251,6 +5336,13 @@ let abaAjustes = 'Som'
 function renderSetPrefs() {
   const box = $('#setPrefs')
   const ABAS = [
+    ['Sala',()=>[
+      el('p',{className:'cine-atalhos',textContent:'M microfone · D som · R reações · C chat · F tela cheia · T teatro · G palco · ? atalhos. Segure um retrato para sussurrar. Shift + roda na poltrona ajusta o volume.'}),
+      setToggle('Sessão da madrugada','Luz baixa das 00h30 às 6h, no seu horário local',()=>prefs.noite!==false,v=>{prefs.noite=v;iluminar()}),
+      setToggle('Receber cutucadas','Toque e aviso pessoal na sala',()=>prefs.cutucadas!==false,v=>prefs.cutucadas=v),
+      setToggle('Avisar quando falo no mudo','O medidor do microfone identifica atividade localmente',()=>prefs.avisoMudo!==false,v=>prefs.avisoMudo=v),
+      setToggle('Mostrar movimentos da plateia','Inclinar, respirar e reagir',()=>prefs.movimento!==false,v=>{prefs.movimento=v;iluminar()}),
+    ]],
     ['Som', () => [
   setVol('Volume geral', () => prefs.master ?? 1, v => { prefs.master = v; applyPrefs(); savePrefs() }),
   setToggle('Entrar com o microfone mutado', '', () => prefs.entryMuted, v => { prefs.entryMuted = v; const c = $('#prefMuted'); if (c) c.checked = v }),
@@ -5286,6 +5378,7 @@ const naGaleria = () => me.soJogar && !theater.classList.contains('curtain-open'
 const chatVisible = () => naGaleria() ? theater.classList.contains('galeria-chat') : !theater.classList.contains('no-chat')
 // Chat escondido = modo teatro (a tela ocupa a largura); chat à mostra = layout normal. Não há mais botão de teatro.
 function setChat(show, quiet) {
+  if(show && !quiet)fechaLateral()
   if (!quiet && naGaleria()) {
     theater.classList.toggle('galeria-chat', show)
     $('#galeriaChat').ariaExpanded = String(show)
@@ -5294,7 +5387,7 @@ function setChat(show, quiet) {
     return
   }
   theater.classList.toggle('no-chat', !show)
-  setTeatro(!show, true)
+  setTeatro(prefs.teatro ?? !show, true)
   setIcon(iconOf($('#btnChat')), show ? 'message-square' : 'message-square-off')
   if (!quiet) { prefs.chat = show; savePrefs() }
 }
@@ -5463,6 +5556,7 @@ document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') { prefs.pttKey = e.code; prefs.pttLabel = e.key.length === 1 ? e.key.toUpperCase() : e.key; savePrefs() }
     return applyPrefs()
   }
+  if(e.target.closest('dialog[open]') || e.target.isContentEditable)return
   if (e.target.matches('input:not([type=range]), textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return
   if (prefs.vmode === 'ptt' && e.code === prefs.pttKey) { e.preventDefault(); if (!pttDown) { pttDown = true; renderMic() } return }
   // ← → voltam/avançam 5 s no vídeo controlável (o em foco, ou o único arquivo/Netflix na sala)
@@ -5476,7 +5570,8 @@ document.addEventListener('keydown', e => {
   const k = e.key.toLowerCase()
   if (k === 'f') toggleFs()
   else if (k === 'c') setChat(!chatVisible())
-  else if (k === 't') setChat(!chatVisible()) // T: esconde o chat e a tela vira teatro
+  else if(k==='t')$('#btnTeatro').click()
+  else if(k==='?' && !document.querySelector('dialog[open]')){abreAjustes();mostraAjuste('Sala')}
   else if (k === 'g') setPalco(!theater.classList.contains('palco'))
   else if (/^[1-9]$/.test(k)) react(REACTS[+k - 1]?.id)
   else if (k === 'r') toggleReactGrid()
@@ -5494,10 +5589,16 @@ window.addEventListener('blur', () => { if (pttDown) { pttDown = false; renderMi
    Item: { e: código Noto } = emoji animado, ou { k: ícone Lucide, c: cor } (temas antigos). */
 const REACTS = (CFG.reacoes || EMOJI).map(r => ({ ...r, id: r.e || r.k }))
 const REACT_BY = Object.fromEntries(REACTS.map(r => [r.id, r]))
+REACT_BY.aplauso={id:'aplauso',label:'Bis!'}
 const EMO_BY = Object.fromEntries(EMOJI.map(r => [r.e, { ...r, id: r.e }]))
 const MEME_LIST = CFG.memes || MEMES
 const MEME_BY = Object.fromEntries(MEME_LIST.map(m => [m.id, m]))
 function reactArt(def, size, still) {
+  if(def.id==='aplauso'){
+    const f=figura(def.id)
+    f.style.width=size+'px'
+    return f
+  }
   if (def.e) {
     const img = el('img', { className: 'remoji', src: `reacoes/emoji/${def.e}.${still ? 'png' : 'webp'}`, alt: def.label, width: size, height: size, draggable: false })
     if (still) img.onerror = () => { img.onerror = null; img.src = `reacoes/emoji/${def.e}.webp` }
@@ -5526,8 +5627,9 @@ const clapAt = new Map()
 function showReact(id, key) {
   const def = REACT_BY[id]
   if (!def) return
+  gesto(seatNodes.get(key),id)
   reactCount++
-  if (def.e === '1f44f') {
+  if (def.e === '1f44f' || id==='aplauso') {
     setPose(key, 'palmas', 2600)
     // som de aplauso: um por pessoa a cada 2,5 s (segurar a tecla não vira metralhadora)
     if (Date.now() - (clapAt.get(key) || 0) > 2500) { clapAt.set(key, Date.now()); sfx('palmas', key) }
@@ -5574,8 +5676,33 @@ function sendMeme(id) {
   actions?.react.send({ m: id })
   toggleReactGrid(false)
 }
+const ultimosToques=new Map()
+function intervaloToque(id,ms){
+  if(Date.now()-(ultimosToques.get(id)||0)<ms)return false
+  ultimosToques.set(id,Date.now())
+  return true
+}
+function toque(key){
+  const ac=mix.ac
+  if(!ac || me.deaf || !prefs.sfx)return
+  for(const [i,hz] of [587,880].entries()){
+    const t=ac.currentTime+i*.11, o=ac.createOscillator(), g=ac.createGain()
+    o.frequency.value=hz
+    g.gain.setValueAtTime(.0001,t)
+    g.gain.exponentialRampToValueAtTime(Math.max(.0001,.085*personGain(key,'effects')),t+.009)
+    g.gain.exponentialRampToValueAtTime(.0001,t+.22)
+    o.connect(g).connect(mix.sfx)
+    o.start(t);o.stop(t+.23)
+  }
+}
 function gotReact(d, peerId) {
   const key = peers.get(peerId)?.key
+  if(d?.cutucar){
+    if(!key || prefs.cutucadas===false || !intervaloToque('de:'+key,15000) || !intervaloToque('geral',3000))return
+    gesto(seatNodes.get(me.key),'toque')
+    if(personGain(key,'effects'))toque(key)
+    return toast(nomeDe(key)+' cutucou você',3500)
+  }
   if (d?.stop) { if (liveSounds.size) { stopSounds(); toast(`${peers.get(peerId)?.name || 'Alguém'} parou o som`, 1800) } return }
   if (typeof d?.s === 'string') {
     if (Date.now() - (soundFrom.get(peerId) || 0) < 2500) return
@@ -5587,6 +5714,7 @@ function gotReact(d, peerId) {
     memeFrom.set(peerId, Date.now())
     return showMeme(d.m, key)
   }
+  if(d?.k==='aplauso' && !peers.get(peerId)?.aderecos?.includes('aplauso'))return
   showReact(d?.k, key)
 }
 const rgrid = $('#reactGrid')
@@ -5697,7 +5825,10 @@ document.querySelectorAll('.reactgrid__tab').forEach(t => t.addEventListener('cl
   $('#reactSons').hidden = t.dataset.tab !== 'sons'
   if (t.dataset.tab === 'sons') { loadSons(); $('#sonsQ').focus() }
 }))
+const bis=el('button',{type:'button',title:'Bis!',className:'reactgrid__item',onclick:()=>react('aplauso'),hidden:true},reactArt(REACT_BY.aplauso,34),el('span',{textContent:'Bis!'}))
+$('#reactEmoji').append(bis)
 function toggleReactGrid(open = rgrid.hidden) {
+  bis.hidden=!me.aderecos?.includes('aplauso')
   closePops(open ? rgrid : null)
   rgrid.hidden = !open
   $('#btnReact').setAttribute('aria-expanded', String(open))
@@ -5977,6 +6108,18 @@ function addMsg(m, quiet) {
   if (m.poll != null) { if (Array.isArray(m.poll) && m.poll.length >= 2) m.poll = m.poll.slice(0, 6).map(o => String(o).slice(0, 60)); else delete m.poll }
   seen.add(m.id)
   messages.push(m)
+  const prev=listEl.lastElementChild
+  if(m.sys && prev?.classList.contains('sys') && m.ts>=+prev.dataset.ts && m.ts-Number(prev.dataset.ts)<90000){
+    if(!prev.querySelector('details')){
+      const first=prev.textContent
+      prev.replaceChildren(el('details',{},el('summary'),el('div',{textContent:first})))
+    }
+    const grupo=prev.firstChild
+    grupo.append(el('div',{textContent:m.text}))
+    grupo.firstChild.textContent=(grupo.childElementCount-1)+' eventos da sala'
+    prev.dataset.ts=m.ts
+    return
+  }
   const li = m.sys ? el('li', { className: 'sys', textContent: m.text }) : msgNode(m)
   li.dataset.ts = m.ts
   if (!m.sys) msgEls.set(m.id, li)
@@ -6284,8 +6427,8 @@ function dropVoice(id) {
 let rnWasm = null, gtWasm = null
 function enviaMicrofone(id) {
   const p = peers.get(id)
-  if (!mic || me.soJogar || !p?.key || p.soJogar || p.key === me.key || (sus && sus.key!==p.key) || p.recebeVoz) return
-  room?.addStream(mic.stream, { target: id, metadata: { voice: 1, privada: !!sus } })
+  if (!mic || me.soJogar || !p?.key || p.soJogar || p.key === me.key || p.recebeVoz) return
+  room?.addStream(mic.stream, { target: id, metadata: { voice: 1 } })
 }
 async function micOn(fromEntry, preserveMute = false) {
   if (!me.key || me.soJogar || document.querySelector('.escolhe:not(.sai)')) return
@@ -6371,6 +6514,7 @@ async function micOn(fromEntry, preserveMute = false) {
   const an = new AnalyserNode(ac, { fftSize: 1024 })
   clean.connect(bp1).connect(bp2).connect(an)
   const buf = new Float32Array(an.fftSize)
+  let noMudo=0
   let voiced = 0, lastLoud = -Infinity, lastVoice = -Infinity, open = false
   const timer = setInterval(() => {
     an.getFloatTimeDomainData(buf)
@@ -6387,6 +6531,8 @@ async function micOn(fromEntry, preserveMute = false) {
       previewGate.gain.setTargetAtTime(previewOpen ? 1 : 0, ac.currentTime, previewOpen ? .005 : .12)
     }
     const ia=mic?.ultimaAnalise && now-mic.ultimaAnalise<350
+    noMudo=me.muted && !me.deaf && !micTest && !sus && prefs.avisoMudo!==false && (ia ? now-mic.falaIA<150 : db>Math.max(-32,settings.threshold+8)) ? noMudo+1 : 0
+    if(noMudo===30 && intervaloToque('mudo',45000))toast('Seu microfone está mudo · M para falar',3300)
     const loud = live && (ia ? now-mic.falaIA<180 : db>settings.threshold)
     if (loud) lastLoud = now
     voiced = loud ? voiced + 1 : 0
@@ -6402,7 +6548,7 @@ async function micOn(fromEntry, preserveMute = false) {
   }, 20)
   const [out] = dest.stream.getAudioTracks()
   if ('contentHint' in out) out.contentHint = 'speech'
-  out.enabled = !(preserveMute || (fromEntry && !!prefs.entryMuted))
+  out.enabled = !sus && !(preserveMute || (fromEntry && !!prefs.entryMuted))
   mic = { stream: dest.stream, raw, ctx: ac, timer, settings, effectiveEngine, analyser: an, gate, processor, testStream: previewDest.stream }
   mic.porta=porta
   if (prefs.vad !== false && settings.engine!=='off') {
@@ -6418,7 +6564,7 @@ async function micOn(fromEntry, preserveMute = false) {
     setTimeout(recuperarAudio,1200)
     toast('Microfone desconectado. Escolha uma entrada ou aperte M para reconectar.', 6500)
   }, { once:true })
-  if(!sus)nuvem?.voz(mic.effectiveEngine==='krisp')
+  nuvem?.voz(mic,mic.effectiveEngine==='krisp')
   for (const [id,p] of peers){p.recebeVoz=false;enviaMicrofone(id)}
   cortaOutros() // sussurrando: o microfone novo também só vai para quem ouve
   setTimeout(tuneSenders, 1500)
@@ -6430,12 +6576,12 @@ function micOff() {
   recuperandoMic=''
   stopMicTest(false)
   micGeneration++
-  if (!mic) return
+  if (!mic) { if(sus)paraSussurro(); return }
   clearInterval(mic.timer)
   nuvem?.voz(null)
   mic.detector?.destroy().catch(()=>{})
   mic.porta?.disconnect()
-  devolveEnvio(sus?.cortados) // o Trystero só acha (e tira) as faixas que estão no lugar
+  if(sus) { sus.mutado=true; paraSussurro() }
   try { room?.removeStream(mic.stream) } catch {}
   mic.raw.getTracks().forEach(t => t.stop())
   mic.stream.getTracks().forEach(t => t.stop())
@@ -6448,7 +6594,8 @@ function setMuted(m, quiet) {
   const changed = me.muted !== m
   me.muted = m
   setTimeout(renderLateral, 0)
-  mic?.stream.getAudioTracks().forEach(t => { t.enabled = !m })
+  mic?.stream.getAudioTracks().forEach(t => { t.enabled = !m && !sus })
+  if(sus?.privada)sus.privada.enabled=!m
   nuvem?.habilitar(!m && !sus)
   if (m && me.speaking) { me.speaking = false; actions?.spk.send(false) }
   if (changed && !quiet) sfx(m ? 'mutar' : 'desmutar')
@@ -6476,29 +6623,36 @@ function renderMic() {
   b.title = !on ? 'Microfone mudo (M para ligar)' : ptt ? `Segure ${prefs.pttLabel} para falar · M muta` : 'Microfone ligado (M para mutar)'
 }
 /* ---------- Sussurrar: a voz vai só para uma pessoa ----------
-   Quem sussurra tira o microfone (replaceTrack(null)) das conexões com todo mundo menos quem ouve, e o "falando" (spk)
+   Quem sussurra silencia a faixa pública e envia um clone privado só para o alvo, e o "falando" (spk)
    vai só para quem ouve. A sala vê a animação (mão em concha e orelha), a menos que a pessoa desligue nos ajustes.
    Botão direito na poltrona > Sussurrar: fica ligado até parar (Esc ou o aviso). Segurar na poltrona: só enquanto segura. */
 function peersDaKey(key) { return [...peers].filter(([, p]) => p.key === key).map(([id]) => id) }
 function nomeDe(key) { return [...peers.values()].find(p => p.key === key)?.name || person(key)?.nome || 'Alguém' }
 function micTrack() { return mic?.stream.getAudioTracks()[0] || null }
 function manda(acao, d, ids) { for (const id of ids) try { actions?.[acao].send(d, { target: id }) } catch {} }
-// tira o microfone de quem não é o alvo; devolve para o alvo se ele reconectou e foi cortado antes do hello chegar
+// A faixa comum permanece conectada e muda. Nunca reativar um envio privado antigo.
 function cortaOutros() {
-  if (!sus) return
-  const t = micTrack()
-  if (!t) return
-  const ok = new Set(peersDaKey(sus.key))
-  for (const [id, pc] of pcsOf()) for (const s of pc.getSenders()) {
-    if (ok.has(id)) { if (sus.cortados.has(s) && !s.track) { s.replaceTrack(t).catch(() => {}); sus.cortados.delete(s) } continue }
-    if (s.track === t) { s.replaceTrack(null).catch(() => {}); sus.cortados.set(s, id) }
+  if(!sus || !mic)return
+  const t=micTrack()
+  if(!t)return
+  t.enabled=false
+  nuvem?.habilitar(false)
+  if(!sus.privada){
+    sus.privada=t.clone()
+    sus.privada.enabled=!me.muted
+    sus.stream=new MediaStream([sus.privada])
   }
-}
-function devolveEnvio(cortados) {
-  const t = micTrack()
-  if (!cortados) return
-  for (const s of cortados.keys()) if (t && !s.track) s.replaceTrack(t).catch(() => {})
-  cortados.clear()
+  for(const id of peersDaKey(sus.key)){
+    if(sus.enviados.has(id) || peers.get(id)?.soJogar)continue
+    sus.enviados.add(id)
+    const atual=sus
+    const falhou=()=>{
+      if(sus===atual){sus.mutado=true;paraSussurro();toast('Falha no sussurro. Seu microfone ficou mudo.')}
+    }
+    try{
+      Promise.resolve(room?.addStream(atual.stream,{target:id,metadata:{voice:1,privada:atual.id}})).catch(falhou)
+    }catch{falhou();return}
+  }
 }
 // "falando": sussurrando, só quem ouve fica sabendo
 function enviaFala(v) {
@@ -6508,47 +6662,52 @@ function enviaFala(v) {
 }
 function avisaSala() {
   if (!sus || !actions) return
-  const alvo = peersDaKey(sus.key), d = { on: true, para: sus.key }
+  const alvo = peersDaKey(sus.key), d = { on: true, para: sus.key, id:sus.id }
   if (prefs.susVer !== false) return actions.sus.send(d)
   manda('sus', d, alvo)
   manda('sus', { on: false }, [...peers.keys()].filter(id => !alvo.includes(id)))
 }
 async function sussurrar(key, modo = 'fixo') {
-  if (me.soJogar || [...peers.values()].some(p => p.key === key && p.soJogar)) return toast('Sussurros só estão disponíveis na call')
+  if (me.soJogar || ![...peers.values()].some(p => p.key === key && !p.soJogar)) return toast('Sussurros só estão disponíveis na call')
   if (!key || key === me.key) return
   if (sus?.key === key) { if (modo === 'fixo') sus.modo = 'fixo'; return renderSussurro() }
   if (!peersDaKey(key).length) return toast(`${nomeDe(key)} não está conectado agora`)
-  if (sus) paraSussurro(true)
-  if (me.deaf) setDeaf(false, true)
+  if(me.deaf)return toast('Ligue o som antes de sussurrar')
+  if (sus) paraSussurro()
   // Uma faixa privada nunca passa pelo servidor de mídia.
-  nuvem?.voz(null)
-  sus = { key, nome: nomeDe(key), modo, cortados: new Map(), mutado: me.muted || !mic, timer: setInterval(cortaOutros, 1000) }
-  for (const id of peersDaKey(key))rotaMidia(id,'voz',false)
+  const atual=sus={ key, nome:nomeDe(key), modo, id:crypto.randomUUID(), enviados:new Set(), mutado:me.muted || !mic }
+  renderSussurro()
   // quem já me via falando para de ver; quem ouve passa a ver
   if (me.speaking) { actions?.spk.send(false); enviaFala(true) }
   cortaOutros()
-  if (!mic) { await micOn(); if (!sus) return; cortaOutros() }
+  if(!mic){
+    try{await micOn(false,true)}catch{if(sus===atual)paraSussurro();return}
+    if(sus!==atual)return
+    if(!mic)return paraSussurro()
+    cortaOutros()
+  }
+  if(sus!==atual)return
   if (me.muted) setMuted(false, true)
   avisaSala()
   renderSussurro(); renderSeats()
 }
-function paraSussurro(trocando) {
+function paraSussurro() {
   if (!sus) return
-  const s = sus
-  clearInterval(s.timer)
+  const s=sus, atual=mic
   if (me.speaking) enviaFala(false)
-  sus = null
-  if (s.mutado && !trocando) setMuted(true, true)
-  // espera o portão fechar (~250 ms) antes de devolver a voz para a sala: o fim do sussurro não vaza
-  setTimeout(() => { devolveEnvio(s.cortados); if (sus) cortaOutros(); else if (me.speaking) actions?.spk.send(true) }, s.mutado || trocando ? 0 : 250)
-  if (!trocando) {
-    actions?.sus.send({ on: false })
-    const atual=mic
-    setTimeout(()=>{if(!sus && atual && mic===atual)nuvem?.voz(mic,mic.effectiveEngine==='krisp')},300)
-  }
+  s.privada?.stop()
+  if(s.stream)for(const target of s.enviados)try{room?.removeStream(s.stream,{target})}catch{}
+  sus=null
+  if(s.mutado)setMuted(true,true)
+  actions?.sus.send({ on:false })
+  setTimeout(()=>{
+    if(sus || !atual || mic!==atual || me.muted)return
+    micTrack().enabled=true
+    nuvem?.habilitar(true)
+    if(me.speaking)actions?.spk.send(true)
+  },280)
   renderSussurro(); renderSeats()
 }
-
 // quem ouve
 function sussurraPraMim(id) { return sussurros.get(id) === me.key }
 function susChegando() { try { return [...sussurros].some(([id, k]) => k === me.key && peers.get(id)?.speaking) } catch { return false } } // o mixer pode chamar antes de peers existir
@@ -6558,6 +6717,19 @@ function gotSussurro(d, peerId) {
   if (d?.on && typeof d.para === 'string') sussurros.set(peerId, d.para.slice(0, 60))
   else sussurros.delete(peerId)
   const agora = sussurros.get(peerId)
+  const p=peers.get(peerId)
+  if(p && !p.soJogar && p.key!==me.key){
+    const anterior=p.cochicho
+    p.cochicho=agora===me.key && typeof d.id==='string'?d.id:null
+    if(p.cochicho && p.privada?.id===p.cochicho && anterior!==p.cochicho)playVoice(p.privada.stream,peerId)
+    if(anterior && !p.cochicho){
+      p.privada=null
+      if(p.vozRemota)playVoice(new MediaStream([p.vozRemota]),peerId)
+      else if(p.direta?.active)playVoice(p.direta,peerId)
+      else dropVoice(peerId)
+      if(p.nuvem)nuvem?.atualizar(p.nuvem)
+    }
+  }
   if (agora === me.key && antes !== me.key) psst(peers.get(peerId)?.key)
   atualizaOuvir(); renderSussurro(); renderSeats()
 }
@@ -6583,10 +6755,11 @@ function psst(key) {
 
 // aviso no canto
 const susAviso = el('div', { className: 'sus-aviso', hidden: true, role: 'status', ariaLive: 'polite' })
-document.body.append(susAviso)
+theater.append(susAviso)
 function renderSussurro() {
   const pramim = [...sussurros].filter(([, k]) => k === me.key).map(([id]) => peers.get(id)?.key).filter(Boolean)
   const de = [...new Set(pramim)]
+  for(const img of theater.querySelectorAll('.pfp[data-cochicho]'))img.classList.toggle('cine-ouvindo',img.dataset.cochicho===sus?.key || de.includes(img.dataset.cochicho))
   if (!sus && !de.length) { susAviso.hidden = true; susAviso.replaceChildren(); return }
   const b = (txt, ic, fn, cls = '') => { const x = el('button', { type: 'button', className: 'sus-aviso__btn ' + cls }, icon(ic), el('span', { textContent: txt })); x.addEventListener('click', fn); return x }
   const linhas = []
@@ -6637,29 +6810,11 @@ function pintaSussurros() {
   })
 }
 // segurar na poltrona de alguém: sussurra enquanto segura (o clique que vem depois não abre o menu)
-function seguraParaSussurrar(node, key) {
-  const av = node.querySelector('.seat__avatar')
-  av.querySelectorAll('img').forEach(i => { i.draggable = false })
-  let t = null
-  av.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || node.classList.contains('mine') || !node.classList.contains('online') || node.classList.contains('ghost')) return
-    node._segurou = false
-    clearTimeout(t)
-    t = setTimeout(() => {
-      node._segurou = true
-      closePops()
-      try { av.setPointerCapture(e.pointerId) } catch {}
-      if (sus?.key !== key) sussurrar(key, 'segura')
-    }, 450)
-  })
-  const solta = () => {
-    clearTimeout(t)
-    if (node._segurou && sus?.key === key && sus.modo === 'segura') paraSussurro()
-    setTimeout(() => { node._segurou = false }, 0)
-  }
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) av.addEventListener(ev, solta)
-  av.addEventListener('click', e => { if (node._segurou) e.stopImmediatePropagation() }, true)
-}
+instalarGesto({
+  pode:key=>!me.soJogar && key!==me.key && !sus && [...peers.values()].some(p=>p.key===key && !p.soJogar),
+  inicio:key=>{closePops(); sussurrar(key,'segura')},
+  fim:key=>{if(sus?.key===key && sus.modo==='segura')paraSussurro()}
+})
 
 const toggleMute = () => { if (me.soJogar) return toast('Entre na call para usar o microfone'); if (micTest) stopMicTest(false); if (me.deaf) setDeaf(false); return mic ? setMuted(!me.muted) : micOn() }
 

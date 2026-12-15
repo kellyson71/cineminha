@@ -1,10 +1,11 @@
+import {objetos, figura, vestir} from './poltronas.js'
 import { consumo } from './consumo.js'
 import { capas, arteDe } from './desafios.js'
 import { avisos, trilhas } from './avisos.js'
 import { RARIDADES, carteira, categorias, itens, nivel, resultado, trofeus } from './pipocas.js'
 import { JOGOS } from './jogos.js'
 
-export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
+export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste, boneco, amigos, equipou, resultadoLocal }) {
   let c = carteira(), chave, fila = Promise.resolve(), janela, aba = 'Conquistas', filtro = '', sincronizado = false
   const t = (tag, textContent) => el(tag, { textContent })
   const btn = (textContent, onclick, disabled = false) => el('button', { type:'button', textContent, onclick, disabled })
@@ -17,7 +18,10 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
     const lista=trofeus.filter(t=>t.jogo===id)
     return lista.filter(t=>c.ganhos[t.id]).length+'/'+lista.length
   }
+  let visual=''
   function pintar() {
+    const ids=Object.values(c.usando).filter(id=>objetos.includes(id))
+    if(visual!==ids.join(' ')){visual=ids.join(' ');equipou?.(ids)}
     document.querySelectorAll('.jogos-progresso span').forEach(s=>{ s.textContent=progresso(s.closest('[data-jogo]').dataset.jogo) })
     const g = ativo('Galeria'), m = ativo('Moldura')
     document.body.style.setProperty('--clube-fundo', g ? 'linear-gradient(#09091955,#090919dd),'+fundo(g) : '#0e0e12')
@@ -33,6 +37,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
       if (k !== me.key) return
       const res = await chamar(pedido)
       if (k !== me.key) return
+      if(res?.erro){if(res.clube){c=res.clube;pintar()}return toast(res.erro)}
       sincronizado = !!res?.clube
       if (!sincronizado) {
         if (['fim','sessao'].includes(pedido?.tipo)) loja.set(cache()+'.fila', [...(loja.get(cache()+'.fila') || []), pedido].slice(-100))
@@ -49,6 +54,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
         if (!['fim','sessao'].includes(pedido.tipo)) toast('Saldo ou coleção atualizados. Confira e tente de novo.')
         return
       }
+      if(pedido.tipo==='presente')toast('Presente entregue na coleção!')
       const novos = trofeus.filter(t => c.ganhos[t.id] && !antes.ganhos[t.id])
       if (novos.length) comemorar(novos)
       else if (pedido.tipo === 'fim' && c.saldo > antes.saldo) toast('+' + (c.saldo - antes.saldo) + ' 🍿', 2600)
@@ -72,11 +78,22 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
     const k = me.key + ':' + jogo + ':' + p.id
     if (enviados.has(k)) return
     enviados.add(k)
+    resultadoLocal?.(p.marcas)
     sincronizar(p)
   }
   let categoria='', selecionado
-  const rotulos={'':'Tudo',Moldura:'Molduras',Galeria:'Fundos'}
-  function amostra(i) {
+  const rotulos={'':'Tudo',Moldura:'Molduras',Galeria:'Fundos',Companhia:'Bichos',Lanche:'Lanches',Acessório:'Chapéus',Entrada:'Entradas',Poltrona:'Poltronas',Placa:'Placas',Reação:'Reações',Vitória:'Vitórias',Derrota:'Derrotas',Saída:'Saídas'}
+  function amostra(i,previa=false) {
+    if(objetos.includes(i.id)){
+      const arte=el('div',{className:'vitrine-arte vitrine-objeto'})
+      if(!previa)return el('div',{className:'vitrine-arte vitrine-objeto'},figura(i.id))
+      const base=boneco?.()
+      const modelo=el('div',{className:'cine-modelo'},base?el('img',{src:base,alt:''}):rosto())
+      vestir(modelo,[...Object.entries(c.usando).filter(([tipo])=>tipo!==i.tipo && tipo!=='Entrada').map(([,id])=>id),i.id],true)
+      if(['Entrada','Vitória','Derrota','Saída','Reação'].includes(i.tipo))arte.append(figura(i.id))
+      arte.append(modelo)
+      return arte
+    }
     if(i.tipo==='Galeria') return el('div',{className:'vitrine-arte paisagem',style:'background:'+fundo(i)})
     const foto=rosto()
     foto.classList.remove('clube-eu')
@@ -86,16 +103,16 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
   function vitrine() {
     const acervo=aba==='Coleção'
     const todos=itens.filter(i=>!acervo || c.compras.includes(i.id))
-    const lista=todos.filter(i=>!categoria || categoria===i.tipo)
-    const filtros=el('div',{className:'vitrine-filtros'},...Object.entries(rotulos).map(([tipo,nome])=>{
-      const b=btn(nome,()=>{categoria=tipo;selecionado=null;render()})
-      b.setAttribute('aria-pressed',String(tipo===categoria))
-      return b
-    }))
+    const semana=Math.floor(Date.now()/604800000)
+    const destaques=[0,1,2].map(n=>itens[(semana*3+n)%itens.length])
+    const lista=categoria==='semana'?destaques:todos.filter(i=>!categoria || categoria===i.tipo)
+    const tipos=el('select',{ariaLabel:'Filtrar itens',className:'cine-tipos',onchange:e=>{categoria=e.target.value;selecionado=null;render()}})
+    for(const [tipo,nome] of Object.entries(rotulos))tipos.append(el('option',{value:tipo,textContent:nome,selected:categoria===tipo}))
+    if(!acervo)tipos.append(el('option',{value:'semana',textContent:'Da semana',selected:categoria==='semana'}))
     const grade=el('div',{className:'vitrine-grade'})
     const painel=el('aside',{className:'vitrine-previa'})
     const layout=el('div',{className:'vitrine'},
-      el('div',{className:'vitrine-topo'},t('h3',acervo?'Minha coleção':'Loja de pipocas'),filtros),
+      el('div',{className:'vitrine-topo'},t('h3',acervo?'Minha coleção':'Loja de pipocas'),tipos),
       grade,painel)
     if (!lista.length) {
       const mensagem=categoria==='Moldura'?'Você ainda não tem molduras.':categoria==='Galeria'?'Você ainda não tem fundos.':'Sua coleção ainda está vazia.'
@@ -104,7 +121,7 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
         el('div',{className:'vitrine-cartazes',ariaHidden:'true'},
           ...['azul','saturno','templo'].map(id=>el('i',{style:'background:'+fundo({id})}))),
         t('h4',mensagem),
-        t('p','Troque pipocas por molduras e fundos animados na loja.'),
+        t('p','Escolha uma companhia, um lanche ou um acessório para a sessão.'),
         btn('Explorar loja',()=>{aba='Loja';selecionado=null;render()}))
       painel.hidden=true
       return layout
@@ -120,11 +137,21 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
       },!sincronizado || (!possui && falta>0))
       const detalhe=!sincronizado?'Conectando à loja…':possui?'Na sua coleção':falta>0?'Desbloqueie conquistas para ganhar pipocas.':'Após a compra você terá '+(-falta)+' pipocas.'
       painel.style.setProperty('--tinta',i.a)
-      painel.replaceChildren(amostra(i),el('div',{className:'vitrine-info'},
-        t('small',i.tipo==='Galeria'?'Fundo animado da galeria':'Moldura animada de perfil'),
+      painel.replaceChildren(amostra(i,true),el('div',{className:'vitrine-info'},
+        t('small',objetos.includes(i.id)?i.tipo:i.tipo==='Galeria'?'Fundo animado da galeria':'Moldura animada de perfil'),
         t('h3',i.nome),
         t('p',i.efeito),
         acao,t('small',detalhe)))
+      const turma=amigos?.()||[]
+      if(c.presentes?.[i.id])painel.lastChild.append(t('small','Presente de '+(turma.find(p=>p.id===c.presentes[i.id])?.nome || 'um amigo')))
+      if(!acervo && turma.length && sincronizado && falta<=0){
+        const quem=el('select',{ariaLabel:'Quem vai receber?'},...turma.map(p=>el('option',{value:p.id,textContent:p.nome})))
+        const enviar=btn('Enviar · '+i.preco+' 🍿',()=>{
+          enviar.disabled=true
+          sincronizar({tipo:'presente',para:quem.value,id:i.id}).finally(()=>{enviar.disabled=false})
+        })
+        painel.lastChild.append(el('details',{className:'cine-presente'},t('summary','Dar de presente'),quem,enviar))
+      }
     }
     for (const i of lista) {
       const estado=ativo(i.tipo)===i?'✓ Em uso':c.compras.includes(i.id)?'Na coleção':i.preco+' 🍿'
@@ -137,6 +164,12 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
   }
   const prog = lista => lista.filter(tr=>c.ganhos[tr.id]).length
   function arte(tr, visivel) {
+    const especial=({presentes:'bilhete',turno:'coruja',camaleao:'mago',panelinha:'milho',virada:'ouro-real',festival:'bilhete',projecoes:'direcao',empates:'fantasma',seguidos:'gato',sextou:'refri'})[tr.stat]
+    if(especial && (visivel || !tr.secreto)){
+      const arte=figura(especial)
+      arte.classList.add('distintivo')
+      return arte
+    }
     const n = !visivel && tr.secreto ? 34 : arteDe(tr)
     return el('i',{className:'distintivo'+(tr.teste?' especial':''),ariaHidden:'true',style:'background-position:'+(n%6)*20+'% '+Math.floor(n/6)*20+'%'})
   }

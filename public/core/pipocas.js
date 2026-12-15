@@ -2,6 +2,22 @@ import { desafios, feitos, cinema, registrarSessao } from './desafios.js'
 import { JOGOS } from './jogos.js'
 // Catálogo compartilhado entre a vitrine e a conta. Somente o servidor debita o saldo.
 export const itens = [
+  ['milho','Lanche','Pipoca de estreia',15,'#ffb060','Um balde listrado no braço da sua poltrona.'],
+  ['refri','Lanche','Gelo e limão',20,'#51dad1','Um copo com canudo que balança quando você fala.'],
+  ['gato','Companhia','Fubá',55,'#ffab58','Um gato ruivo que cochila aos seus pés.'],
+  ['fantasma','Companhia','Penadinho',70,'#b2befd','Um fantasma flutua ao seu lado.'],
+  ['coruja','Companhia','Insônia',95,'#ffd27a','Uma lua de bolso que brilha na madrugada.'],
+  ['ouro-real','Acessório','Sua majestade',85,'#ffc74f','Uma coroa dourada acompanha sua cabeça.'],
+  ['mago','Acessório','Abracadabra',60,'#cf85fe','Chapéu estrelado de mágico.'],
+  ['bilhete','Entrada','Sessão VIP',35,'#ffa34b','Um ingresso dourado salta quando você chega.'],
+  ['direcao','Entrada','Luz, câmera!',45,'#ff7870','Um megafone anuncia sua entrada com um toque duplo.'],
+  ['camarote','Poltrona','Camarote',50,'#f8c564','Um pequeno tapete de veludo com borda dourada.'],
+  ['orbital','Poltrona','Antigravidade',65,'#84dfff','Um anel de luz flutua sob a cadeira.'],
+  ['letreiro','Placa','Em cartaz',45,'#ffcc82','Uma estrela iluminada na lateral da poltrona.'],
+  ['aplauso','Reação','Bis!',40,'#ff959e','Libere a reação Bis! no menu de reações para pedir mais uma.'],
+  ['chuva','Vitória','Pódio',80,'#ffda6d','Três estrelas de ouro aparecem quando você vence.'],
+  ['fumaca','Derrota','Até a próxima',20,'#baa1ff','Uma nuvem de suspiros depois de perder.'],
+  ['cometa','Saída','Fui!',35,'#8decff','Uma estrela cadente na despedida da call.'],
   ['mel','Moldura','Caramelo',30,'#ffbc4a','Fios de ouro e reflexos em sentidos opostos.'],
   ['neon','Moldura','Neon rosa',60,'#ff4774','Luz de neon pulsante com dois rastros brancos.'],
   ['gelo','Moldura','Aurora',80,'#36f8c9','Cristais de gelo com reflexos de luz verde.'],
@@ -30,6 +46,14 @@ export const categorias = [
   ['jogos','Por jogo','🎮'], ['im','Impostor','🕵️'], ['up','Uma Palavra','💬'], ['colecao','Coleção','💎'], ['mestre','Mestre','👑'],
 ].map(([id,nome,icone])=>({id,nome,icone}))
 const familias = [
+  ['social','presentes','🎁',[[1,'É por minha conta','Dê um presente a alguém da turma',10]]],
+  ['maratona','turno','🌙',[[1,'Cadê o sol?','Termine uma partida entre 4h e 5h',35,true]]],
+  ['im','camaleao','🎩',[[3,'Método de atuação','Vença três vezes como impostor sem precisar roubar a palavra',75]]],
+  ['social','panelinha','🍿',[[10,'Os de sempre','Complete dez partidas seguidas com a mesma turma de três ou mais',100]]],
+  ['vitoria','virada','👑',[[1,'A redenção','Vença depois de três derrotas seguidas',40,true]]],
+  ['explorar','festival','🎟️',[[4,'Festival de bolso','Jogue quatro títulos diferentes no mesmo dia',45]]],
+  ['cinema','projecoes','📣',[[10,'Corta!','Projete dez filmes ou episódios diferentes',55]]],
+  ['sessao','empates','👻',[[2,'Créditos sem protagonista','Termine duas partidas seguidas sem vencedor',30,true]]],
   ['sessao','partidas','🎟️',[[1,'Estreia','Termine uma partida',10],[10,'Sessão dupla','Termine 10 partidas',30],[50,'Dono da sala','Termine 50 partidas',80],[200,'Lenda do Cineminha','Termine 200 partidas',200]]],
   ['vitoria','vitorias','🏆',[[1,'Papel principal','Vença pela primeira vez',15],[10,'Estrela da noite','Vença 10 vezes',45],[50,'Oscar da galera','Vença 50 vezes',150]]],
   ['sessao','derrotas','🫠',[[10,'Faz parte','Perca 10 partidas e continue jogando',15],[50,'Perder é uma arte','Perca 50 partidas',50]]],
@@ -112,6 +136,20 @@ export function atualizar(c, pedido) {
     if (agora.getUTCHours() < 5) somar('madrugada')
     const ganhou=marcas?.venceu===true
     const neutra=!ganhou && marcas?.semVencedor===true
+    if(agora.getUTCHours()===4)somar('turno')
+    if(jogo==='im' && ganhou && marcas?.blefe && !marcas.roubo)somar('camaleao')
+    const turma=JSON.stringify([...new Set(com)].sort())
+    c.reencontros=new Set(com).size<2 ? 0 : turma===c.turma ? (c.reencontros||0)+1 : 1
+    c.turma=turma
+    c.stats.panelinha=Math.max(c.stats.panelinha||0,c.reencontros)
+    if(ganhou && c.quedas>=3)somar('virada')
+    c.quedas=ganhou || neutra ? 0 : (c.quedas||0)+1
+    c.semGanhador=neutra ? (c.semGanhador||0)+1 : 0
+    c.stats.empates=Math.max(c.stats.empates||0,c.semGanhador)
+    if(c.hoje===1)c.cartaz=[]
+    c.cartaz ||= []
+    if(!c.cartaz.includes(jogo))c.cartaz.push(jogo)
+    c.stats.festival=Math.max(c.stats.festival||0,c.cartaz.length)
     c.historico ||= []
     c.historico.unshift({jogo,ts:Date.now(),resultado:ganhou?'vitória':neutra?'sem vencedor':'derrota'})
     c.historico.length=Math.min(30,c.historico.length)
@@ -139,6 +177,10 @@ export function atualizar(c, pedido) {
     } else if (tipo !== 'equipar' || !c.compras.includes(id)) return false
     c.usando[item.tipo] = c.usando[item.tipo] === id ? '' : id
   }
+  premiar(c)
+  return true
+}
+export function premiar(c){
   // Repete porque um troféu pode completar outro (pipocas ganhas, total de troféus).
   for (let novo = true; novo;) {
     novo = false
