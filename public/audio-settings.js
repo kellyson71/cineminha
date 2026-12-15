@@ -3,7 +3,8 @@
 // apagar a voz (STOI 0,92 contra 0,89 do RNNoise com vento forte). Corta acima de 8 kHz.
 export const VOICE_PROFILES = {
   balanced: { label: 'Preservar minha voz', engine: 'rnnoise', echo: true, agc: true, highpass: 70, gate: false, threshold: -55, hold: 800, gain: 0 },
-  strong: { label: 'Ambiente ruidoso', engine: 'gtcrn', echo: true, agc: true, highpass: 100, gate: true, threshold: -55, hold: 800, gain: 0 },
+  strong: { label: 'Ambiente ruidoso', engine: 'gtcrn', echo: true, agc: false, highpass: 100, gate: true, threshold: -52, hold: 450, gain: 0 },
+  native: { label:'Nativo', engine:'browser', echo:true, agc:true, highpass:0, gate:false, threshold:-55, hold:800, gain:0 },
   raw: { label: 'Sem filtros', engine: 'off', echo: false, agc: false, highpass: 0, gate: false, threshold: -55, hold: 800, gain: 0 },
 }
 export const DEFAULT_VOICE = VOICE_PROFILES.balanced
@@ -51,4 +52,32 @@ export function createCenteredPlayback(ac, buffer, destination = ac.destination)
   source.connect(merger, 0, 0); source.connect(merger, 0, 1)
   merger.connect(destination)
   return { source, disconnect() { source.disconnect(); merger.disconnect() } }
+}
+
+// Uma saída por identidade. Mantém os outros grafos disponíveis para uma reconexão.
+export function audiblePeers(peers, sources, self) {
+  const active = new Map()
+  for (const [id, audio] of sources) {
+    const p = peers.get(id)
+    const track = audio.srcObject?.getAudioTracks()[0]
+    if (!p?.key || p.key === self || p.soJogar || p.saindo || p.muted ||
+        !track || track.readyState === 'ended' || track.muted) continue
+    const previous = peers.get(active.get(p.key))
+    if (!previous || !previous.speaking || p.speaking) active.set(p.key, id)
+  }
+  return new Set(active.values())
+}
+
+// No modo automático, uma tela parada ou a ausência de estatísticas de FPS
+// não deve rebaixar a resolução por si só.
+export function streamHealth(a, b, game) {
+  const received = b.recv - a.recv
+  const lost = Math.max(0, b.lost - a.lost)
+  const loss = received + lost > 0 ? lost / (received + lost) : 0
+  const frozen = b.freeze > a.freeze
+  const lowFps = game && Number.isFinite(b.fps) && b.fps < 30 && received > 0
+  return {
+    poor: loss > .04 || frozen || lowFps,
+    good: received > 0 && loss < .01 && !frozen && (!game || !Number.isFinite(b.fps) || b.fps >= 50),
+  }
 }

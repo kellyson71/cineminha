@@ -3762,3 +3762,20 @@ body.so-jogar #theater:is(:fullscreen,.palco):has(#empty:not([hidden],[inert])) 
 .clube .vitrine-vazia p {margin:0 0 10px;font-size:13px}
 .clube .vitrine-vazia button {background:#ffcf77;color:#261622;padding:11px 20px}
 .clube .vitrine-vazia button:hover {background:#ffe1a8}
+
+/* A troca de pose não deve recalcular a largura a partir do WebP anterior. */
+.seat:not(.seat--pfp) .seat__avatar > img {
+  display:block; width:100%; min-width:0; height:100%; flex:none;
+  object-fit:contain; object-position:50% 100%;
+}
+@supports (-webkit-hyphens:none) {
+  /* Evita filtros aninhados sobre a imagem transparente no WebKit. */
+  .row .seat:not(.seat--pfp) .seat__avatar > img {filter:none;transition:none}
+  .row .seat.online:not(.seat--pfp) .seat__avatar {filter:none}
+  .row .seat.speaking:not(.seat--pfp) .seat__avatar {
+    background:radial-gradient(ellipse,var(--speak-glow),transparent 72%);
+  }
+}
+.row .seat.online:not(.away,.ghost,.deaf,.speaking) .seat__avatar {opacity:.88}
+.row .seat.online:is(.muted,.deaf) .seat__name {gap:3px}
+.row .seat.online:is(.muted,.deaf):not(.speaking) .seat__name::before {display:none}

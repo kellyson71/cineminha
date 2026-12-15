@@ -4,7 +4,7 @@ import { joinRoom, selfId } from './vendor/trystero.js'
 import { FONTES, JOGOS, jogoDaMsg } from './core/jogos.js'
 import { defaultLayout as coreDefaultLayout, cleanLayout as coreCleanLayout, canSitIn, seatPlan as coreSeatPlan } from './core/plateia.js'
 import { ACOES, sha, roomIdDe, guestKey, api, apiStatus, turnServers, lerHello, helloDe, lerShare, criaFilmPC } from './core/rede.js'
-import { VOICE_PROFILES, DEFAULT_VOICE, cleanVoice, normalizeAudioPrefs, spatialPosition, gateIsOpen, createSpatialVoice, createCenteredPlayback } from './audio-settings.js'
+import { audiblePeers, streamHealth, VOICE_PROFILES, DEFAULT_VOICE, cleanVoice, normalizeAudioPrefs, spatialPosition, gateIsOpen, createSpatialVoice, createCenteredPlayback } from './audio-settings.js'
 import BASE from './config.js'
 import { ICONS } from './icons.js'
 import { criaCompanheiro } from './companheiro.js'
@@ -144,12 +144,9 @@ function audioCtx() {
     mix.master = mix.ac.createGain(); mix.master.gain.value = prefs.master ?? 1; mix.master.connect(mix.ac.destination)
     mix.movie = mix.ac.createGain(); mix.movie.connect(mix.master)
     mix.voice = mix.ac.createGain()
-    // canal de vozes: compressor + ganho de compensação. Iguala quem fala baixo com quem fala alto e deixa as vozes
-    // na frente dos sons e da música (antes as vozes entravam cruas e ficavam baixas perto dos efeitos).
-    mix.voiceComp = new DynamicsCompressorNode(mix.ac, { threshold: -28, knee: 10, ratio: 3.5, attack: .004, release: .22 })
-    mix.voiceMakeup = mix.ac.createGain(); mix.voiceMakeup.gain.value = 1.9
+    // Só conter picos da soma das vozes. Não comprimir toda a conversa a cada fala.
     mix.voiceLim = new DynamicsCompressorNode(mix.ac, { threshold: -2, knee: 0, ratio: 20, attack: .001, release: .1 })
-    mix.voice.connect(mix.voiceComp).connect(mix.voiceMakeup).connect(mix.voiceLim).connect(mix.master)
+    mix.voice.connect(mix.voiceLim).connect(mix.master)
     mix.sfx = mix.ac.createGain(); mix.sfx.connect(mix.master)
     mix.jogo = mix.ac.createGain(); mix.jogo.gain.value = somJogo(); mix.jogo.connect(mix.master) // tudo que os jogos tocam passa por aqui
     mix.board = mix.ac.createGain(); mix.board.gain.value = prefs.board
@@ -168,12 +165,18 @@ function audioCtx() {
   return mix.ac
 }
 document.addEventListener('pointerdown', () => {
-  if (mix.ac?.state === 'suspended') { mix.ac.resume(); $('#toast').classList.remove('show') }
+  if (mic?.ctx.state === 'suspended' || mic?.ctx.state === 'interrupted') mic.ctx.resume().catch(() => {})
+  if (mix.ac?.state === 'suspended' || mix.ac?.state === 'interrupted') { mix.ac.resume(); $('#toast').classList.remove('show') }
   if (needGesture) { needGesture = false; document.querySelectorAll('video, audio').forEach(v => v.play().catch(() => {})) }
 })
 function applyPeerVols() {
   const chega = susChegando()
-  mix.peer.forEach(({ g }, id) => { g.gain.value = personGain(peers.get(id)?.key, 'voice') * (sussurraPraMim(id) ? 1.4 : chega ? .45 : 1) })
+  if (mix.peer.size) {
+    const ativos = audiblePeers(peers, voices, me.key)
+    mix.peer.forEach(({ g }, id) => {
+      g.gain.value = ativos.has(id) ? personGain(peers.get(id).key, 'voice') * (sussurraPraMim(id) ? 1.4 : chega ? .45 : 1) : 0
+    })
+  }
   mix.userSounds.forEach(({ g, key, kind }) => { g.gain.value = personGain(key, kind) })
 }
 
@@ -415,6 +418,14 @@ async function enter(pw, key, name) {
   } else if (!ESTADO && params.get('modo') !== 'jogar') {
     voltaFim()
     await escolheModo()
+  }
+  if (!await reservarSala(canal)) {
+    voltaFim()
+    $('#kickedTit').textContent = 'Sala aberta em outra aba'
+    $('#kickedMsg').textContent = 'Para evitar eco, saia da sala na outra aba antes de entrar aqui.'
+    $('#kicked').hidden = false
+    document.body.classList.add('locked')
+    return
   }
   clube.iniciar()
   aplicaModo()
@@ -739,6 +750,20 @@ const seen = new Set()
 let msgN = 0
 let banner = null // último aviso do admin (reenviado a quem chega)
 
+// Uma sessão por canal no mesmo perfil de navegador, inclusive se a outra aba
+// entrou como convidado. Não comparar apelidos de pessoas em dispositivos distintos.
+let liberarSala
+async function reservarSala(id) {
+  if (!navigator.locks) return true
+  return new Promise(resolve => {
+    navigator.locks.request('cineminha:sala:'+id, { ifAvailable:true }, lock => {
+      if (!lock) return resolve(false)
+      liberarSala?.()
+      return new Promise(fim => { liberarSala=fim; resolve(true) })
+    }).catch(() => resolve(true))
+  })
+}
+
 async function start(pw) {
   const extra = canal
   roomId = await roomIdDe(pw, extra)
@@ -749,7 +774,9 @@ async function start(pw) {
   actions = Object.fromEntries(ACOES.map(n => [n, mk(n)]))
   actions.cena.onMessage = (d, { peerId }) => companheiro.recebe(d, peerId)
 
+  const salaAtiva = room
   room.onPeerJoin = id => {
+    if (room !== salaAtiva) return
     peers.set(id, { key: '', name: '', speaking: false })
     companheiro.onPeerJoin(id)
     actions.hello.send(helloMsg(), { target: id })
@@ -770,7 +797,6 @@ async function start(pw) {
     renderAll()
     pingLoop(id)
   }
-  const salaAtiva = room
   room.onPeerLeave = id => {
     if (room !== salaAtiva) return
     const p = peers.get(id)
@@ -785,13 +811,15 @@ async function start(pw) {
   }
 
   actions.hello.onMessage = (d, { peerId }) => {
+    if (room !== salaAtiva || !peers.has(peerId)) return
     const h = lerHello(d, PEOPLE)
     if (!h) return
     if (h.volta) avisouVolta.set(h.key, Date.now() + RECARGA_MS)
     if (d.perfilAtualizado) api('conta?perfis=1').then(r => { if (r?.perfis) { applyPerfis(r.perfis); refreshProfileUI() } })
     const p = peers.get(peerId) || {}
     const isNew = !p.name
-    if (h.sai) { if (p.key === h.key) p.saindo = true; return }
+    const repetido = h.key === me.key || [...peers].some(([id, outro]) => id !== peerId && outro.key === h.key && !outro.saindo)
+    if (h.sai) { if (p.key === h.key) { p.saindo = true; dropVoice(peerId) }; return }
     if (p.saindo) return
     const name = h.name
     const mudouVoz = isNew || p.soJogar !== h.soJogar
@@ -811,12 +839,13 @@ async function start(pw) {
       sysMsg(name + (h.soJogar ? ' saiu da call e continua na sala' : ' entrou na call'))
       sfx(h.soJogar ? 'saiu' : 'entrou', h.key)
     }
-    if (isNew) { if (!voltou && !voltandoAgora()) { sysMsg(`${name} entrou`); sfx('entrou', d.key) }; evento('entrou', voltou ? `${name} voltou` : `conectou com ${name}`); conectadoDesde.set(peerId, Date.now()); faixa?.entrouAlguem(d.key, name); coup?.entrouAlguem(d.key); descarte?.entrouAlguem(d.key); parPerfeito?.entrouAlguem(d.key); amigosDeBosta?.entrouAlguem(d.key); dobradinha?.entrouAlguem(d.key); douLheUma?.entrouAlguem(d.key); naTesta?.entrouAlguem(d.key); quadro?.entrouAlguem(d.key); agentes?.entrouAlguem(d.key); impostor?.entrouAlguem(d.key); umaPalavra?.entrouAlguem(d.key) }
+    if (isNew) { if (!repetido && !voltou && !voltandoAgora()) { sysMsg(`${name} entrou`); sfx('entrou', d.key) }; evento('entrou', voltou ? `${name} voltou` : `conectou com ${name}`); conectadoDesde.set(peerId, Date.now()); faixa?.entrouAlguem(d.key, name); coup?.entrouAlguem(d.key); descarte?.entrouAlguem(d.key); parPerfeito?.entrouAlguem(d.key); amigosDeBosta?.entrouAlguem(d.key); dobradinha?.entrouAlguem(d.key); douLheUma?.entrouAlguem(d.key); naTesta?.entrouAlguem(d.key); quadro?.entrouAlguem(d.key); agentes?.entrouAlguem(d.key); impostor?.entrouAlguem(d.key); umaPalavra?.entrouAlguem(d.key) }
     applyPeerVols(); applyTileVols()
     renderAll()
   }
 
   room.onPeerStream = (stream, peerId, meta) => {
+    if (room !== salaAtiva || !peers.has(peerId)) return
     if (meta?.voice) return me.soJogar || peers.get(peerId)?.soJogar || peers.get(peerId)?.key === me.key ? undefined : playVoice(stream, peerId)
     addTile(peerId, stream)
   }
@@ -851,7 +880,7 @@ async function start(pw) {
   }
   actions.chat.onMessage = (m, { peerId }) => chatChegou({ ...m, from: peerId })
   actions.hist.onMessage = list => Array.isArray(list) && list.forEach(m => !m.sys && addMsg(m, true))
-  actions.spk.onMessage = (d, { peerId }) => { const p = peers.get(peerId); if (p) { p.speaking = !!d; if (sussurros.has(peerId)) atualizaOuvir(); renderSeats() } }
+  actions.spk.onMessage = (d, { peerId }) => { const p = peers.get(peerId); if (p) { p.speaking = !!d; if (sussurros.has(peerId)) atualizaOuvir(); else applyPeerVols(); renderSeats() } }
   actions.sus.onMessage = (d, { peerId }) => gotSussurro(d, peerId)
   actions.pausa.onMessage = (_, { peerId }) => gotPause(peers.get(peerId)?.name || 'Alguém')
   actions.leg.onMessage = (d, { peerId }) => showSub(peerId, typeof d?.t === 'string' ? d.t.slice(0, 400) : '')
@@ -928,9 +957,11 @@ try { const por = sessionStorage.getItem('cine.reconectado'); if (por) { session
 let beats = 0
 async function heartbeat() {
   if (!room || !me.key || !roomPw) return
+  const ativa = room
   // atualiza quem está em cada canal a cada 30 s (com a barra lateral, ela já faz isso sozinha)
   if (++beats % 2 === 0 && $('#canalPop').hidden && !document.body.classList.contains('com-lateral') && !document.hidden) loadCanais()
   const est = await coletaEstado().catch(() => null)
+  if (ativa !== room) return
   ultimoEst = est
   const ev = evBuf.splice(0)
   const md = myShare?.midia
@@ -938,6 +969,7 @@ async function heartbeat() {
   // em que mesa estou jogando (para o diário saber quanto tempo a call ficou em cada jogo); jogo sem lista de jogadores vale pela mesa em foco
   const jogando = ativos().filter(id => jogos[id]?.jogadores ? joga(id) : id === foco)
   const r = await api('sala', { method: 'POST', body: { op: 'aqui', r: roomId, pw: roomPw, key: me.key, name: me.name, slug, filme: invite?.filme || CFG.subtitulo || '', est, ev, proj, jogos: jogando, registra: !/^teste/i.test(canal || '') } })
+  if (ativa !== room) return
   if (!Array.isArray(r?.pres)) { evBuf.unshift(...ev.slice(-20)); return }
   if (!r.pres.some(x => x.key !== me.key)) voltaFim() // ninguém mais na sala: não há o que esperar
   if (r.callIni) callIni = r.callIni
@@ -964,8 +996,8 @@ async function pollChat() {
   if (Array.isArray(r?.list)) r.list.forEach(m => addMsg(m))
 }
 addEventListener('pagehide', () => {
-  if (me.key) guardaEstado() // se for F5, a volta restaura daqui
-  if (roomId && me.key) navigator.sendBeacon('/api/sala', new Blob([JSON.stringify({ op: 'saiu', r: roomId, key: me.key })], { type: 'application/json' }))
+  if (room && me.key) guardaEstado() // se for F5, a volta restaura daqui
+  if (room && roomId && me.key) navigator.sendBeacon('/api/sala', new Blob([JSON.stringify({ op: 'saiu', r: roomId, key: me.key })], { type: 'application/json' }))
 })
 async function pingLoop(id) {
   while (peers.has(id)) {
@@ -2811,8 +2843,9 @@ async function tuneSenders() {
     const scale = video && quality !== 'auto' ? Math.max(1, height / +quality) : 1
     const want = video ? ({'480': 1400000, '720': 3500000, '1080': 6000000}[quality] || (game ? 8000000 : 6000000)) : s.track === voiceTrack ? 64000 : 192000
     const fps = game ? 60 : 30
+    const priority = video ? 'medium' : 'high'
     if (p.encodings[0].maxBitrate === want && (!video || p.encodings[0].maxFramerate === fps && p.encodings[0].scaleResolutionDownBy === scale)) continue
-    Object.assign(p.encodings[0], { maxBitrate: want, priority: 'high', networkPriority: 'high' }, video ? { maxFramerate: fps, scaleResolutionDownBy: scale } : {})
+    Object.assign(p.encodings[0], { maxBitrate: want, priority, networkPriority: priority }, video ? { maxFramerate: fps, scaleResolutionDownBy: scale } : {})
     if (video) p.degradationPreference = game ? 'maintain-framerate' : 'balanced'
     try { await s.setParameters(p) } catch {
       delete p.degradationPreference
@@ -2841,9 +2874,7 @@ function qualidadeAuto(id, t, info) {
   if (!t.player || t.player.quality.value !== 'auto' || info2?.paused) { t.aqAnt = info; return }
   const a = t.aqAnt; t.aqAnt = info
   if (!a) return
-  const dRecv = info.recv - a.recv, dLost = Math.max(0, info.lost - a.lost), perda = dRecv + dLost ? dLost / (dRecv + dLost) : 0
-  const ruim = perda > .04 || info.freeze > a.freeze || (dRecv > 0 && (info.fps || 0) < (info2?.game ? 30 : 15))
-  const bom = perda < .01 && info.freeze === a.freeze && (info.fps || 0) >= (info2?.game ? 50 : 24)
+  const { poor:ruim, good:bom } = streamHealth(a, info, info2?.game)
   t.aqRuim = ruim ? (t.aqRuim || 0) + 1 : 0
   t.aqBom = bom ? (t.aqBom || 0) + 1 : 0
   t.aqNivel ||= 0
@@ -4369,6 +4400,10 @@ async function switchCanal(id, peloAdmin) {
   if (trocando || id === canal || !roomPw) return
   if (myShare && !peloAdmin && !confirm('Você está projetando. Trocar de canal encerra a projeção. Continuar?')) return
   trocando = true
+  if (!await reservarSala(id)) {
+    trocando = false
+    return toast('Essa sala já está aberta em outra aba.')
+  }
   // entrou numa call: o chat volta a ser o da call
   if (chatCh) {
     chatCh = ''; clearInterval(textoPoll); textoPoll = 0
@@ -4468,7 +4503,11 @@ async function leave(msg) {
   await envio
   const anterior = room
   room = null; actions = null
+  for (const id of [...voices.keys()]) dropVoice(id)
+  for (const id of [...tiles.keys()]) removeTile(id,true)
+  peers.clear(); srvPres.clear(); shareInfo.clear()
   try { anterior?.leave() } catch {}
+  liberarSala?.(); liberarSala = null
 }
 $('#logout').addEventListener('click', logout)
 async function logout() {
@@ -4604,8 +4643,9 @@ audioMenu.innerHTML = `<header class="audio-menu__head"><span class="audio-menu_
 <label class="audio-menu__field" title="Escolha o microfone usado na sala"><span><svg data-icon="mic"></svg>Entrada</span><select id="audioInput" aria-label="Entrada de som"></select></label>
 <div class="audio-menu__output"><label class="audio-menu__field" title="Escolha o fone ou a caixa de som"><span><svg data-icon="headphones"></svg>Saída</span><select id="audioOutput" aria-label="Saída de som"></select></label><button type="button" class="audio-menu__test" id="testOutput" title="Testar saída" aria-label="Testar saída"><svg data-icon="volume-2"></svg></button></div>
 <label class="check" title="A posição de cada pessoa na sala dá direção à voz"><svg data-icon="headphones"></svg><span><b>Espacial</b></span><input id="audioSpatial" type="checkbox"></label>
-<label class="audio-menu__field" title="Preservar voz evita cortar falas baixas"><span><svg data-icon="mic"></svg>Perfil</span><select id="voiceProfile"><option value="balanced">Preservar voz</option><option value="strong">Ruído intenso · vento</option><option value="raw">Sem filtros</option><option value="custom">Manual</option></select></label>
+<label class="audio-menu__field" title="Preservar voz evita cortar falas baixas"><span><svg data-icon="mic"></svg>Perfil</span><select id="voiceProfile"><option value="balanced">Preservar voz</option><option value="strong">Ruído intenso · vento</option><option value="native">Nativo · navegador</option><option value="raw">Sem filtros</option><option value="custom">Manual</option></select></label>
 <label class="audio-menu__field" id="noiseEngineField" title="Escolha o processador de supressão de ruído"><span><svg data-icon="sliders-horizontal"></svg>Ruído</span><select id="noiseEngine"><option value="rnnoise">RNNoise</option><option value="gtcrn">GTCRN · mais forte</option><option value="browser">Navegador</option><option value="off">Desligado</option></select></label>
+<small id="vozAtiva" role="status" hidden></small>
 <div class="audio-menu__meter" title="Nível do sinal do microfone"><svg data-icon="mic"></svg><meter id="micLevel" aria-label="Nível do microfone" min="-75" max="0" low="-45" high="-10" optimum="-20" value="-75"></meter><small id="micLevelText">Mudo</small></div>
 <div class="mic-test"><button type="button" id="testMic" data-state="idle" title="Gravar 3 segundos com os filtros atuais e ouvir só neste fone" aria-label="Testar microfone">
 <span class="mic-test__dial"><svg class="mic-test__ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" pathLength="100"/></svg><span id="micTestGlyph"></span></span>
@@ -5836,15 +5876,27 @@ function playVoice(stream, peerId) {
   src.connect(g)
   const spatialGraph = createSpatialVoice(ac, g, mix.voice)
   g.connect(an)
+  const track = stream.getAudioTracks()[0]
+  const atualizar = () => { if (voices.get(peerId) === a) applyPeerVols() }
+  track?.addEventListener('mute', atualizar)
+  track?.addEventListener('unmute', atualizar)
+  const fim = () => { if (voices.get(peerId) === a) dropVoice(peerId) }
+  track?.addEventListener('ended', fim)
+  a.limpar = () => {
+    track?.removeEventListener('mute', atualizar)
+    track?.removeEventListener('unmute', atualizar)
+    track?.removeEventListener('ended', fim)
+    a.pause(); a.srcObject = null; a.remove()
+  }
   voices.set(peerId, a)
   mix.peer.set(peerId, { src, g, an, spatialGraph })
   applyPeerVols(); updatePans()
   setTimeout(tuneReceivers, 500)
 }
 function dropVoice(id) {
-  voices.get(id)?.remove(); voices.delete(id)
+  voices.get(id)?.limpar(); voices.delete(id)
   const p = mix.peer.get(id)
-  if (p) { p.src.disconnect(); p.g.disconnect(); p.an?.disconnect(); p.spatialGraph?.disconnect(); mix.peer.delete(id) }
+  if (p) { p.src.disconnect(); p.g.disconnect(); p.an?.disconnect(); p.spatialGraph?.disconnect(); mix.peer.delete(id); applyPeerVols() }
 }
 let rnWasm = null, gtWasm = null
 function enviaMicrofone(id) {
@@ -5872,6 +5924,7 @@ async function micOn(fromEntry, preserveMute = false) {
   }
   if (generation !== micGeneration) { raw.getTracks().forEach(t => t.stop()); return }
   const ac = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' })
+  if (ac.state === 'suspended') ac.resume().catch(() => {})
   const src = ac.createMediaStreamSource(raw)
   const settings = cleanVoice(prefs.voiceSettings)
   const inputGain = ac.createGain(); inputGain.gain.value = 10 ** (settings.gain / 20)
@@ -5886,7 +5939,7 @@ async function micOn(fromEntry, preserveMute = false) {
       await ac.audioWorklet.addModule('vendor/nsup/gtcrnWorklet.js')
       processor = new GtcrnWorkletNode(ac, { maxChannels: 1, wasmBinary: gtWasm })
       clean.connect(processor); clean = processor
-    } catch { effectiveEngine = 'rnnoise' }
+    } catch { effectiveEngine = 'rnnoise'; toast('GTCRN indisponível. Tentando RNNoise.') }
   }
   if (effectiveEngine === 'rnnoise') {
     try {
@@ -5901,19 +5954,31 @@ async function micOn(fromEntry, preserveMute = false) {
     }
   }
   if (generation !== micGeneration) { raw.getTracks().forEach(t => t.stop()); processor?.disconnect(); await ac.close(); return }
-  // nivelador no envio: quem fala baixo (ou tem microfone fraco) chega mais perto de quem fala alto
-  const nivel = new DynamicsCompressorNode(ac, { threshold: -32, knee: 12, ratio: 4, attack: .004, release: .25 })
-  const compensa = ac.createGain(); compensa.gain.value = 2.2
-  const teto = new DynamicsCompressorNode(ac, { threshold: -3, knee: 0, ratio: 20, attack: .001, release: .1 })
+  // O detector lê a voz antes da espera. Assim o início da sílaba chega
+  // ao portão depois da leitura periódica, só nos perfis com portão.
+  // A prévia privada e o envio compartilham o sinal até os portões.
+  // Com ganho automático, deixar a dinâmica a cargo do dispositivo.
+  let sinal = clean
+  if (!settings.agc && settings.engine !== 'off') {
+    const nivel = new DynamicsCompressorNode(ac, { threshold:-18, knee:8, ratio:2, attack:.012, release:.18 })
+    sinal = clean.connect(nivel)
+  }
+  if (settings.gate && prefs.vmode !== 'ptt') {
+    const espera = ac.createDelay(.05)
+    espera.delayTime.value = .025
+    sinal = sinal.connect(espera)
+  }
   const gate = ac.createGain()
   gate.gain.value = 0
   const dest = ac.createMediaStreamDestination()
-  clean.connect(nivel).connect(compensa).connect(teto).connect(gate).connect(dest)
+  dest.channelCount = 1; dest.channelCountMode = 'explicit'
+  sinal.connect(gate).connect(dest)
   const previewGate = ac.createGain(), previewDest = ac.createMediaStreamDestination()
   previewGate.channelCount = 1; previewGate.channelCountMode = 'explicit'
   previewDest.channelCount = 1; previewDest.channelCountMode = 'explicit'
-  clean.connect(previewGate).connect(previewDest)
-  let previewLastLoud = -Infinity
+  previewGate.gain.value = 0
+  sinal.connect(previewGate).connect(previewDest)
+  let previewLastLoud = -Infinity, previewAberto = false
   const bp1 = new BiquadFilterNode(ac, { type: 'highpass', frequency: 150 })
   const bp2 = new BiquadFilterNode(ac, { type: 'lowpass', frequency: 3400 })
   const an = new AnalyserNode(ac, { fftSize: 1024 })
@@ -5929,13 +5994,16 @@ async function micOn(fromEntry, preserveMute = false) {
     const ptt = prefs.vmode === 'ptt'
     const live = !me.muted && (!ptt || pttDown || !!sus) // sussurrando, o aperte-para-falar não precisa da tecla
     if (db > settings.threshold) previewLastLoud = now
-    const previewOpen = gateIsOpen({ live: true, pushToTalk: false, enabled: settings.gate, db, threshold: settings.threshold, now, lastLoud: previewLastLoud, hold: settings.hold })
-    previewGate.gain.setTargetAtTime(previewOpen ? 1 : 0, ac.currentTime, previewOpen ? .005 : .12)
+    const previewOpen = gateIsOpen({ live: true, pushToTalk: ptt, enabled: settings.gate, db, threshold: settings.threshold, now, lastLoud: previewLastLoud, hold: settings.hold })
+    if (previewOpen !== previewAberto) {
+      previewAberto = previewOpen
+      previewGate.gain.setTargetAtTime(previewOpen ? 1 : 0, ac.currentTime, previewOpen ? .005 : .12)
+    }
     const loud = live && db > settings.threshold
     if (loud) lastLoud = now
     voiced = loud ? voiced + 1 : 0
     if (voiced >= 6) lastVoice = now
-    // aperte-para-falar: abre enquanto a tecla estiver apertada; aberto: abre com som e fecha 350 ms depois
+    // No modo aberto, o perfil define o tempo de espera.
     const shouldOpen = gateIsOpen({ live, pushToTalk: ptt, enabled: settings.gate, db, threshold: settings.threshold, now, lastLoud, hold: settings.hold })
     if (shouldOpen !== open) {
       open = shouldOpen
@@ -5948,6 +6016,13 @@ async function micOn(fromEntry, preserveMute = false) {
   if ('contentHint' in out) out.contentHint = 'speech'
   out.enabled = !(preserveMute || (fromEntry && !!prefs.entryMuted))
   mic = { stream: dest.stream, raw, ctx: ac, timer, settings, effectiveEngine, analyser: an, gate, processor, testStream: previewDest.stream }
+  const faixaMic = raw.getAudioTracks()[0]
+  faixaMic.addEventListener('ended', () => {
+    if (mic?.raw !== raw) return
+    micOff()
+    setMuted(true, true)
+    toast('Microfone desconectado. Escolha uma entrada ou aperte M para reconectar.', 6500)
+  }, { once:true })
   for (const id of peers.keys()) enviaMicrofone(id)
   cortaOutros() // sussurrando: o microfone novo também só vai para quem ouve
   setTimeout(tuneSenders, 1500)
@@ -5963,9 +6038,11 @@ function micOff() {
   devolveEnvio(sus?.cortados) // o Trystero só acha (e tira) as faixas que estão no lugar
   try { room?.removeStream(mic.stream) } catch {}
   mic.raw.getTracks().forEach(t => t.stop())
+  mic.stream.getTracks().forEach(t => t.stop())
   mic.testStream?.getTracks().forEach(t => t.stop())
   mic.ctx.close()
   mic = null
+  renderMic()
 }
 function setMuted(m, quiet) {
   const changed = me.muted !== m
@@ -5977,6 +6054,16 @@ function setMuted(m, quiet) {
   sendHello(); renderSeats(); renderMic()
 }
 function renderMic() {
+  const status = $('#vozAtiva')
+  if (status) {
+    status.hidden = !mic
+    if (mic) {
+      const nomes = { rnnoise:'RNNoise', gtcrn:'GTCRN', browser:'Navegador', off:'Desligada' }
+      const captura = mic.raw.getAudioTracks()[0]?.getSettings()
+      const ativo = mic.effectiveEngine === 'browser' && captura?.noiseSuppression === false ? 'Indisponível' : nomes[mic.effectiveEngine]
+      status.textContent = 'Supressão · ' + ativo + (mic.settings.engine !== mic.effectiveEngine ? ' (alternativa)' : '')
+    }
+  }
   const b = $('#btnMic')
   const on = !!mic && !me.muted
   const ptt = prefs.vmode === 'ptt'
