@@ -8,6 +8,17 @@ const root = new URL('..', import.meta.url).pathname
 if (existsSync(join(root, '.env.local'))) for (const l of readFileSync(join(root, '.env.local'), 'utf8').split('\n')) {
   const m = l.match(/^([A-Z_]+)="?(.*?)"?$/); if (m) process.env[m[1]] ??= m[2]
 }
+// A API continua validando sessões e compras. Só o armazenamento muda.
+if (!process.env.KV_REST_API_URL && !process.env.UPSTASH_REDIS_REST_URL) {
+  const { default: Redis } = await import('ioredis-mock')
+  const { usarRedisLocal } = await import('../api/_redis.js')
+  const banco = new Redis()
+  usarRedisLocal(async (nome, ...args) => {
+    const resultado = await banco[nome.toLowerCase()](...args)
+    return nome === 'HGETALL' ? Object.entries(resultado).flat() : resultado
+  })
+  console.log('Banco local em memória. Os dados são descartados ao parar o servidor.')
+}
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.avif': 'image/avif', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wasm': 'application/wasm' }
 const port = +process.env.PORT || 8790
 http.createServer(async (req, res) => {

@@ -74,9 +74,12 @@ docs/          marca, prints e documentação dos jogos
 ## Desenvolvimento
 
 ```sh
+npm install                  # dependências de desenvolvimento
 node tools/dev.mjs           # site em http://localhost:8790 (use ?sala=teste-algo)
 cd app && npm run dev        # app desktop
 ```
+
+Sem URL do Redis configurada, o servidor local usa um banco em memória. As contas e as compras locais duram até o servidor parar. Para testar conquistas com uma carteira separada por aba, abra `/teste-conquistas`.
 
 ### Lançar uma versão do app
 

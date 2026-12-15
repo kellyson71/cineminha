@@ -7,6 +7,7 @@
  "devDependencies": {
   "@sapphi-red/web-noise-suppressor": "^0.4.1",
   "esbuild": "^0.28.2",
+  "ioredis-mock": "^9.0.0",
   "trystero": "^0.26.0"
  },
  "type": "module"

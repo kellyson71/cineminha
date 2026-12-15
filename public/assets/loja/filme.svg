@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<style>
+g[style] {transform-origin:50px 50px}
+@keyframes giro {to{transform:rotate(360deg)}}
+@keyframes pulso {from{opacity:.14}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){g{animation:none!important}}
+</style>
+<defs><linearGradient id="c" x2="1" y2="1"><stop stop-color="#37354a"/><stop offset="1" stop-color="#090913"/></linearGradient></defs>
+<circle cx="50" cy="50" r="45" fill="none" stroke="url(#c)" stroke-width="10" stroke-dasharray="none"/>
+<g style="animation:giro 16s steps(64) infinite normal"><circle cx="50" cy="50" r="47" fill="none" stroke="#fff0c2" stroke-width="3" stroke-dasharray="5 5.542"/><circle cx="50" cy="50" r="42" fill="none" stroke="#fff0c2" stroke-width="2" stroke-dasharray="4 5.425"/></g><g style="animation:pulso 1s ease-in-out infinite alternate"><circle cx="50" cy="50" r="45" fill="none" stroke="#f86b46" stroke-width="2" stroke-dasharray="none"/></g>
+<circle cx="50" cy="50" r="40" fill="none" stroke="#121222" stroke-width="1" stroke-dasharray="none"/>
+</svg>

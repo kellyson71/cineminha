@@ -3451,8 +3451,9 @@ dialog.jogosmenu { width: min(1180px,95vw,144dvh); }
 @media (hover: none) { .galeria-dica { display: none; } }
 
 /* Clube da Pipoca */
-.clube-aro .clube-eu:not(.pfp--txt) { background:var(--clube-aro); padding:2px; border-radius:50% }
-.clube-aro .clube-eu.pfp--txt { border:2px solid transparent;background:linear-gradient(#262637,#262637) padding-box,var(--clube-aro) border-box!important;color:white }
+.clube-aro .clube-eu:is([width="18"],[width="20"],[width="22"],[width="24"]) {border-width:2px!important}
+.clube-aro .clube-eu:not(.pfp--txt) { background:var(--clube-aro); padding:0; border:3px solid transparent; background-origin:border-box; border-radius:50% }
+.clube-aro .clube-eu.pfp--txt { border:3px solid transparent;background:linear-gradient(#262637,#262637) padding-box,var(--clube-aro) border-box!important;color:white }
 .galeria-acoes .clube-saldo { color:#ffda88; background:#ffc25314 }
 dialog.clube { width:min(760px,95vw); max-height:90dvh; padding:clamp(16px,3vw,30px); margin:auto; background:radial-gradient(ellipse at top right,#402535,transparent 48%),#15151d; color:#f9f6f2; border:1px solid #ffffff20; border-radius:22px; font:500 14px/1.4 Inter,system-ui,sans-serif; overflow:auto; overscroll-behavior:contain }
 .clube::backdrop { background:#050408ce; backdrop-filter:blur(8px) }
@@ -3687,7 +3688,7 @@ body.so-jogar #theater:is(:fullscreen,.palco):has(#empty:not([hidden],[inert])) 
 .retrato::before {content:'';position:absolute;inset:0;background:radial-gradient(circle,var(--tinta) 1px,transparent 1.5px) 0 0/51px 53px,radial-gradient(circle,#fff 1px,transparent 1.5px) 7px 9px/77px 63px;opacity:.36;z-index:-1}
 .vitrine-aro {height:65%;aspect-ratio:1;position:absolute;display:grid;place-items:center;isolation:isolate;border-radius:50%;box-shadow:0 0 28px color-mix(in srgb,var(--tinta) 45%,transparent)}
 .vitrine-aro::before {content:'';position:absolute;inset:0;background:var(--aro);border-radius:50%;z-index:-1}
-.vitrine-aro .pfp {width:86%!important;height:86%!important;box-shadow:0 0 0 2px #14111d;margin:0;color:white}
+.vitrine-aro .pfp {width:81%!important;height:81%!important;box-shadow:0 0 0 2px #14111d;margin:0;color:white}
 .vitrine-previa {background:#1a1b25;border-radius:18px;overflow:auto;align-self:start;max-height:100%;border:1px solid #ffffff12}
 .vitrine-previa .vitrine-arte {height:clamp(160px,28dvh,265px);border-radius:0}
 .vitrine-info {padding:22px}
@@ -3699,20 +3700,19 @@ body.so-jogar #theater:is(:fullscreen,.palco):has(#empty:not([hidden],[inert])) 
 .vitrine-info small:last-child {display:block;text-align:center;color:#b8b9c7;margin-top:11px}
 @media(prefers-reduced-motion:no-preference){
  .vitrine-previa .vitrine-arte {animation:vitrine-foco .42s ease-out}
- .vitrine-previa .vitrine-aro::before,.vitrine-card:hover .vitrine-aro::before {animation:vitrine-giro 8s linear infinite}
  @keyframes vitrine-foco {from{opacity:.5;transform:scale(1.08)}}
- @keyframes vitrine-giro {to{transform:rotate(360deg)}}
 }
 @media(max-width:900px){.vitrine-grade{grid-template-columns:repeat(2,minmax(0,1fr))}.vitrine{grid-template-columns:minmax(0,1fr) 38%}}
 @media(max-width:680px){
  .vitrine {padding:12px;gap:12px;grid-template-columns:100%;grid-template-rows:auto auto minmax(130px,1fr)}
- .vitrine-topo h3,.vitrine-info p,.vitrine-info small:last-child {display:none}
+ .vitrine-topo h3,.vitrine-info small:last-child {display:none}
  .vitrine-filtros {width:100%}
  .vitrine-filtros button {flex:1}
  .vitrine-previa {grid-row:2;max-height:none}
  .vitrine-previa:not([hidden]) {display:grid;grid-template-columns:40% 1fr}
  .vitrine-previa .vitrine-arte {height:100%;min-height:118px}
  .vitrine-info {padding:10px}
+ .vitrine-info p {font-size:11px;line-height:1.25;margin:0 0 9px;min-height:0}
  .vitrine-info h3 {font-size:18px;margin:3px 0 8px}
  .clube .vitrine-info button {padding:7px 3px;font-size:11px;min-height:36px}
  .vitrine-grade {gap:8px;padding-right:2px}

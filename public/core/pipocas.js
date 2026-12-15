@@ -2,17 +2,27 @@ import { desafios, feitos, cinema, registrarSessao } from './desafios.js'
 import { JOGOS } from './jogos.js'
 // Catálogo compartilhado entre a vitrine e a conta. Somente o servidor debita o saldo.
 export const itens = [
-  ['mel','Moldura','Caramelo',30,'#ffbc4a','#fff6af'],
-  ['neon','Moldura','Neon rosa',60,'#ff4774','#bc78ff'],
-  ['gelo','Moldura','Aurora',80,'#36f8c9','#478aff'],
-  ['eclipse','Moldura','Eclipse',90,'#fd7540','#ffe875'],
-  ['cosmos','Moldura','Órbita',120,'#9972ff','#95dfff'],
-  ['rubi','Galeria','Veludo',50,'#822945','#190d18'],
-  ['azul','Galeria','Meia-noite',70,'#224ba1','#0e1123'],
-  ['lilas','Galeria','Ultravioleta',100,'#7749b9','#140d1f'],
-  ['mata','Galeria','Bosque mágico',80,'#43dca9','#08383d'],
-  ['sol','Galeria','Última sessão',120,'#ff8d62','#592e79'],
-].map(([id,tipo,nome,preco,a,b])=>({id,tipo,nome,preco,a,b}))
+  ['mel','Moldura','Caramelo',30,'#ffbc4a','Fios de ouro e reflexos em sentidos opostos.'],
+  ['neon','Moldura','Neon rosa',60,'#ff4774','Luz de neon pulsante com dois rastros brancos.'],
+  ['gelo','Moldura','Aurora',80,'#36f8c9','Cristais de gelo com reflexos de luz verde.'],
+  ['eclipse','Moldura','Eclipse',90,'#fd7540','Chamas solares em torno de um anel de luz.'],
+  ['cosmos','Moldura','Órbita',120,'#9972ff','Dois grupos de satélites em órbitas opostas.'],
+  ['filme','Moldura','35 mm',20,'#f7d5a7','Uma tira de filme que avança quadro a quadro.'],
+  ['sakura','Moldura','Flor de cerejeira',75,'#ffa8cf','Uma guirlanda de pétalas com pontos de brilho.'],
+  ['mar','Moldura','Maré alta',65,'#42dffc','Ondas e bolhas giram em direções opostas.'],
+  ['radar','Moldura','Sinal secreto',85,'#54fd97','Um feixe verde varre os doze pontos do radar.'],
+  ['pixel','Moldura','Arcade',95,'#ee77ea','Blocos coloridos avançam em passos de 8 bits.'],
+  ['raio','Moldura','Alta tensão',110,'#8eb5ff','Raios azulados percorrem a borda em saltos.'],
+  ['coroa','Moldura','Realeza',150,'#ffca55','Coroas cravejadas de rubis e reflexos dourados.'],
+  ['rubi','Galeria','Veludo',50,'#ce425a','Poeira de ouro sobre a cortina do cinema.'],
+  ['azul','Galeria','Meia-noite',70,'#7288fe','Estrelas cintilam sobre a floresta ao luar.'],
+  ['lilas','Galeria','Ultravioleta',100,'#ce86ff','Janelas que acendem na cidade neon.'],
+  ['mata','Galeria','Bosque mágico',80,'#43dca9','Vagalumes sobem entre as árvores.'],
+  ['sol','Galeria','Última sessão',120,'#ff8d62','Reflexos do pôr do sol dançam sobre as ondas.'],
+  ['saturno','Galeria','Além dos anéis',145,'#ff9464','Um planeta flutua entre as estrelas.'],
+  ['templo','Galeria','Primavera',125,'#ff8198','Pétalas de cerejeira atravessam o portal.'],
+  ['abismo','Galeria','Águas-vivas',130,'#8297ff','Águas-vivas flutuam entre bolhas no fundo do mar.'],
+].map(([id,tipo,nome,preco,a,efeito])=>({id,tipo,nome,preco,a,efeito}))
 
 // Cada linha é uma família: a mesma estatística com metas crescentes (bronze, prata, ouro, platina).
 export const categorias = [

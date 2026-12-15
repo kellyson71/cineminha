@@ -1,5 +1,8 @@
 // Upstash Redis via REST (sem SDK): um comando por chamada
+let local
+export function usarRedisLocal(executar) { local = executar }
 export async function redis(...cmd) {
+  if (local) return local(...cmd)
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN
   const r = await fetch(url, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(cmd) })

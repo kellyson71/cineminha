@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<style>
+g[style] {transform-origin:50px 50px}
+@keyframes giro {to{transform:rotate(360deg)}}
+@keyframes pulso {from{opacity:.14}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){g{animation:none!important}}
+</style>
+<defs><linearGradient id="c" x2="1" y2="1"><stop stop-color="#00408b"/><stop offset="1" stop-color="#009cbd"/></linearGradient></defs>
+<circle cx="50" cy="50" r="45" fill="none" stroke="url(#c)" stroke-width="10" stroke-dasharray="none"/>
+<g style="animation:giro 10s linear infinite normal"><g transform="rotate(0 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(30 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(60 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(90 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(120 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(150 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(180 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(210 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(240 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(270 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(300 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g><g transform="rotate(330 50 50)"><path d="M38 7Q48 -3 57 5Q47 4 53 9Z" fill="#6fffee"/></g></g><g style="animation:giro 6s linear infinite reverse"><g transform="rotate(0 50 50)"><circle cx="50" cy="5" r="2" fill="white"/></g><g transform="rotate(51.4286 50 50)"><circle cx="50" cy="5" r="2" fill="white"/></g><g transform="rotate(102.857 50 50)"><circle cx="50" cy="5" r="2" fill="white"/></g><g transform="rotate(154.286 50 50)"><circle cx="50" cy="5" r="2" fill="white"/></g><g transform="rotate(205.714 50 50)"><circle cx="50" cy="5" r="2" fill="white"/></g><g transform="rotate(257.143 50 50)"><circle cx="50" cy="5" r="2" fill="white"/></g><g transform="rotate(308.571 50 50)"><circle cx="50" cy="5" r="2" fill="white"/></g></g>
+<circle cx="50" cy="50" r="40" fill="none" stroke="#121222" stroke-width="1" stroke-dasharray="none"/>
+</svg>

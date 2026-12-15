@@ -15,7 +15,7 @@ body {display:grid;place-items:center;min-height:100dvh}
 .clube .local button:nth-of-type(2) {color:#ffda86;background:#f8a82830}
 @media(max-width:680px){
  .local {gap:4px;padding:7px 10px}
- .local span {flex-basis:100%}
+ .local span {flex-basis:calc(100% - 50px)}
  .clube .local button {font-size:11px;padding:6px 5px}
 }
 #abrir {padding:14px 24px;background:#ffcf77;color:#231a10;border-radius:12px}
@@ -67,6 +67,7 @@ function sortear(raridade) {
 }
 const teste={
   painel:()=>el('div',{className:'local'},
+    el('img',{className:'pfp clube-eu',width:38,height:38,alt:'Seu avatar de teste',src:'/assets/pfp1.png'}),
     el('span',{textContent:'Teste local · Progresso só nesta aba'}),
     botao('Épica',()=>sortear('epica')),
     botao('Lendária',()=>sortear('lendaria')),

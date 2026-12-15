@@ -8,17 +8,9 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
   const t = (tag, textContent) => el(tag, { textContent })
   const btn = (textContent, onclick, disabled = false) => el('button', { type:'button', textContent, onclick, disabled })
   const cache = () => 'pipocas.' + me.key
-  const fundo = i => 'url("'+new URL('../assets/loja/'+i.id+'.svg',import.meta.url)+'") center/cover'
-  function aro(i) {
-    const cores={
-      mel:'#ffe295,#b86620,#ffdf82,#fffae3,#e68d26,#ffe295',
-      neon:'#fe3bc6 0 16%,#371034 16% 18%,#ffc3ef 18% 20%,#fd2376 20% 40%,#64136d 40% 43%,#fe3bc6 43% 50%',
-      gelo:'#d4ffff,#03dbff,#576dff,#edbefd,#4fffd5,#d4ffff',
-      eclipse:'#ff5723,#ffcd42 5%,#ff7122 8%,#951635 11%,#ff5723 14.2857%',
-      cosmos:'#cbccff 0 2%,#8853ff 2% 9%,#392388 9% 11%,#89efff 11% 12.5%',
-    }
-    return 'repeating-conic-gradient(from 24deg,'+cores[i.id]+')'
-  }
+  const imagem = i => 'url("'+new URL('../assets/loja/'+i.id+'.svg',import.meta.url)+'")'
+  const fundo = i => imagem(i)+' center/cover'
+  const aro = i => imagem(i)+' center/100% 100% no-repeat'
   const ativo = tipo => itens.find(i => i.id === c.usando[tipo])
   const progresso = id => {
     const lista=trofeus.filter(t=>t.jogo===id)
@@ -120,9 +112,9 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
       const detalhe=!sincronizado?'Conectando à loja…':possui?'Na sua coleção':falta>0?'Desbloqueie conquistas para ganhar pipocas.':'Após a compra você terá '+(-falta)+' pipocas.'
       painel.style.setProperty('--tinta',i.a)
       painel.replaceChildren(amostra(i),el('div',{className:'vitrine-info'},
-        t('small',i.tipo==='Galeria'?'Fundo da galeria':'Moldura de perfil'),
+        t('small',i.tipo==='Galeria'?'Fundo animado da galeria':'Moldura animada de perfil'),
         t('h3',i.nome),
-        t('p',i.tipo==='Galeria'?'Personalize o fundo da sua página de jogos.':'Dê um toque de cor ao seu avatar no Cineminha.'),
+        t('p',i.efeito),
         acao,t('small',detalhe)))
     }
     for (const i of lista) {
