@@ -11,6 +11,13 @@ body {display:grid;place-items:center;min-height:100dvh}
 .clube .local button,.clube article.feito button {padding:6px 11px;font-size:12px;border-radius:7px}
 .clube article.feito button {align-self:flex-start}
 .clube article.obtida button {background:#ffffff14;color:#ffcf77}
+.clube .local button:first-of-type {color:#e7bdff;background:#6632b16b}
+.clube .local button:nth-of-type(2) {color:#ffda86;background:#f8a82830}
+@media(max-width:680px){
+ .local {gap:4px;padding:7px 10px}
+ .local span {flex-basis:100%}
+ .clube .local button {font-size:11px;padding:6px 5px}
+}
 #abrir {padding:14px 24px;background:#ffcf77;color:#231a10;border-radius:12px}
 </style>
 <button id="abrir">Abrir conquistas de teste</button>
@@ -52,16 +59,24 @@ function liberar(lista) {
   const alvo=novas.at(-1) || lista.at(-1)
   if(alvo) clube.comemorar([alvo])
 }
+function sortear(raridade) {
+  const todas=trofeus.filter(t=>t.raridade===raridade)
+  const novas=todas.filter(t=>!conta.ganhos[t.id])
+  const grupo=novas.length?novas:todas
+  liberar([grupo[Math.floor(Math.random()*grupo.length)]])
+}
 const teste={
   painel:()=>el('div',{className:'local'},
     el('span',{textContent:'Teste local · Progresso só nesta aba'}),
+    botao('Épica',()=>sortear('epica')),
+    botao('Lendária',()=>sortear('lendaria')),
     botao('Liberar todas',()=>liberar(trofeus)),
     botao('Zerar teste',()=>{loja.del(chave);location.reload()})),
   controle:(tr,ganhou)=>botao(ganhou?'Repetir aviso':'Liberar',()=>liberar([tr]))
 }
 const clube=criarClube({
   me:{key:'teste-local'}, el, loja, som, teste,
-  rosto:()=>el('span',{textContent:'🍿'}), toast:msg=>alert(msg),
+  rosto:()=>el('img',{className:'pfp',alt:'',src:'/assets/pfp1.png'}), toast:msg=>alert(msg),
   chamar:async pedido=>{
     const aplicado=pedido && atualizar(conta,pedido)
     return {clube:structuredClone(conta),aplicado}

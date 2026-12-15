@@ -61,12 +61,23 @@ export function avisos({el, som, arte, loja, cache}) {
     const id=previa || sortearSom(tr.raridade,loja.get(chave))
     if (!previa) loja.set(chave,id)
     const {estilo,nome,duracao}=trilhas[id]
+    const ouro=tr.raridade==='lendaria', especial=ouro || tr.raridade==='epica'
+    const tempo=Math.max(ouro?5500:especial?4500:previa?2600:3900,(duracao||0)*1000+250)
     const canvas = el('canvas',{width:470,height:230, ariaHidden:'true'})
     const fechar = el('button',{type:'button',ariaLabel:'Dispensar conquista',textContent:'×',onclick:proximo})
-    const box = el('div',{className:'premio '+estilo+' '+tr.raridade,role:'status'},canvas,
-      el('div',{className:'premio-corpo'},arte(tr,true),
-        el('div',{},el('small',{textContent:previa?'Prévia · '+nome:'Conquista desbloqueada'}),
-          el('strong',{textContent:tr.nome}),el('span',{textContent:'+'+tr.premio+' pipocas · '+RARIDADES[tr.raridade]})),fechar))
+    const selo=el('div',{className:'premio-selo'},arte(tr,true))
+    const texto=el('div',{className:'premio-texto'},
+      el('small',{textContent:previa?'Prévia · '+nome:especial?'Conquista '+RARIDADES[tr.raridade].toLowerCase():'Conquista desbloqueada'}),
+      el('strong',{textContent:tr.nome}),
+      el('span',{textContent:'+'+tr.premio+' pipocas · '+(especial && !previa?'+'+tr.premio+' XP':RARIDADES[tr.raridade])}))
+    const box = el('div',{className:'premio '+estilo+' '+tr.raridade,role:'status',style:'--tempo:'+tempo+'ms'},canvas,
+      el('div',{className:'premio-corpo'},selo,texto,fechar))
+    if(especial) {
+      box.prepend(el('i',{className:'premio-halo',ariaHidden:'true'}))
+      for (let i=0;i<(ouro?8:4);i++) {
+        selo.append(el('i',{className:'premio-faisca',ariaHidden:'true',style:'--angulo:'+i*45+'deg;--atraso:'+(440+i*95)+'ms'}))
+      }
+    }
     atual=box
     mover()
     if (loja.get(cache()+'.som')!==false) {
@@ -75,12 +86,22 @@ export function avisos({el, som, arte, loja, cache}) {
     if (!reduz.matches) import('../vendor/premios.js').then(({animate,confetti})=>{
       if (atual!==box) return
       const alvo = box.querySelector('.distintivo')
-      animate(alvo,{rotate:estilo==='orbita'?[-100,0]:[-10,0],scale:[.42,1],duration:650,ease:'outBack'})
-      confetti.create(canvas,{resize:false})({particleCount:estilo==='vapor'?16:40,origin:{x:.34,y:.85},spread:100,
-        colors:estilo==='orbita'?['#73f9a3','#30ddaf','#fcffd8']:estilo==='prisma'?['#7a90ff','#55dafa','#ffffff']:['#ffcb6c','#fca567','#fff7d4'],
-        startVelocity:15,gravity:.75,scalar:.65,ticks:72,disableForReducedMotion:true})
+      animate(alvo,{rotate:especial?[ouro?-175:-65,0]:[-14,0],scale:[.25,1],duration:especial?940:590,ease:'outBack'})
+      const disparar=confetti.create(canvas,{resize:false})
+      const colors=ouro?['#fff7db','#ffdc73','#ff9c28','#fff']:especial?['#a885ff','#ecaeff','#fff','#77f6ff']:
+        estilo==='orbita'?['#73f9a3','#30ddaf','#fcffd8']:estilo==='prisma'?['#7a90ff','#55dafa','#ffffff']:['#ffcb6c','#fca567','#fff7d4']
+      function rajada(x,quantidade,velocidade) {
+        if(atual!==box || reduz.matches) return
+        disparar({particleCount:quantidade,origin:{x,y:.8},spread:105,colors,
+          shapes:especial?['star','circle']:['square','circle'],startVelocity:velocidade,
+          gravity:.72,scalar:especial ? .82 : .62,ticks:especial?112:70,disableForReducedMotion:true})
+      }
+      if(especial) {
+        setTimeout(()=>rajada(.35,ouro?52:34,17),340)
+        if(ouro) setTimeout(()=>rajada(.78,38,18),1050)
+      } else rajada(.35,20,13)
     }).catch(()=>{})
-    timer=setTimeout(()=>{box.classList.add('fim');timer=setTimeout(proximo,260)},Math.max(previa?2600:3900,(duracao||0)*1000+250))
+    timer=setTimeout(()=>{box.classList.add('fim');timer=setTimeout(proximo,260)},tempo)
   }
   function mostrar(novos,previa) {
     if (previa && previaAtiva && atual) proximo()

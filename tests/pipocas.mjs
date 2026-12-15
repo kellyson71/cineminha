@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { carteira, atualizar, resultado } from '../public/core/pipocas.js'
+import { carteira, atualizar, resultado, itens } from '../public/core/pipocas.js'
 
 // Meio-dia em Brasília: a conquista da madrugada não interfere nos saldos.
 Date.now = () => Date.parse('2026-12-15T15:00:00Z')
@@ -107,4 +107,20 @@ test('conquistas gerais: turma, mesa cheia, por jogo e contagem de troféus', ()
   assert.ok(atualizar(c, { tipo:'fim', jogo:'coup', id:'m2', marcas:{ com:['a', 'x'.repeat(99), 3] } }))
   assert.equal(c.stats.amigos, 7)
   assert.equal(c.stats.derrotas, 1)
+})
+
+test('a loja conserva compras antigas e permite combinar moldura e fundo', () => {
+  const c=carteira()
+  c.saldo=1000
+  c.compras=['mel','neon','gelo','rubi','azul']
+  c.stats.compras=5
+  c.usando={Moldura:'mel',Galeria:'azul'}
+  assert.equal(new Set(itens.map(i=>i.id)).size,itens.length)
+  assert.ok(atualizar(c,{tipo:'comprar',id:'mata'}))
+  assert.ok(c.ganhos.compras6)
+  assert.deepEqual(c.usando,{Moldura:'mel',Galeria:'mata'})
+  assert.ok(atualizar(c,{tipo:'comprar',id:'cosmos'}))
+  assert.deepEqual(c.usando,{Moldura:'cosmos',Galeria:'mata'})
+  assert.ok(atualizar(c,{tipo:'equipar',id:'rubi'}))
+  assert.equal(c.usando.Galeria,'rubi')
 })

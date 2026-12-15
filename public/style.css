@@ -3452,7 +3452,7 @@ dialog.jogosmenu { width: min(1180px,95vw,144dvh); }
 
 /* Clube da Pipoca */
 .clube-aro .clube-eu:not(.pfp--txt) { background:var(--clube-aro); padding:2px; border-radius:50% }
-.clube-aro .clube-eu.pfp--txt { border:2px solid #ffce72 }
+.clube-aro .clube-eu.pfp--txt { border:2px solid transparent;background:linear-gradient(#262637,#262637) padding-box,var(--clube-aro) border-box!important;color:white }
 .galeria-acoes .clube-saldo { color:#ffda88; background:#ffc25314 }
 dialog.clube { width:min(760px,95vw); max-height:90dvh; padding:clamp(16px,3vw,30px); margin:auto; background:radial-gradient(ellipse at top right,#402535,transparent 48%),#15151d; color:#f9f6f2; border:1px solid #ffffff20; border-radius:22px; font:500 14px/1.4 Inter,system-ui,sans-serif; overflow:auto; overscroll-behavior:contain }
 .clube::backdrop { background:#050408ce; backdrop-filter:blur(8px) }
@@ -3468,11 +3468,6 @@ dialog.clube { width:min(760px,95vw); max-height:90dvh; padding:clamp(16px,3vw,3
 .clube article { display:flex; flex-direction:column; gap:5px; background:#ffffff08; padding:13px; border:1px solid #ffffff12; border-radius:15px }
 .clube article small { font-size:12px; color:#c3bfce }
 .clube article b { font-size:16px; margin-bottom:5px }
-.clube-arte { height:94px; display:grid; place-items:center; background:#101015; border-radius:10px; margin-bottom:7px }
-.clube-arte>i { display:grid; place-items:center; border-radius:50%; background:var(--cor); padding:5px }
-.clube-arte .pfp { padding:0!important; border-radius:50% }
-.clube-mini { background:var(--cor); width:100%; height:100%; display:grid; gap:5px; grid-template-columns:repeat(3,1fr); padding:15px; border-radius:10px }
-.clube-mini i { border-radius:4px; background:#fff3 }
 .clube-trofeu strong { font-size:30px; line-height:1.4 }
 .clube-trofeu.ganho { background:#ffcc6312; border-color:#ffcc6366 }
 .clube progress { width:100%; margin-top:auto; accent-color:#ffcf77 }
@@ -3639,7 +3634,7 @@ dialog.clube[open] {display:flex; flex-direction:column}
 .premio {position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:2147483646;width:min(355px,calc(100vw - 36px));pointer-events:none;--tom:#ffca74;--fundo:#252535; animation:premio-entra .38s cubic-bezier(.2,.85,.3,1.15) both}
 .premio-corpo {display:flex;align-items:center;gap:13px;padding:13px 12px 13px 15px; background:linear-gradient(115deg,color-mix(in srgb,var(--tom) 17%,var(--fundo)),var(--fundo) 62%);border-radius:14px;border:1px solid #fff3;box-shadow:0 8px 35px #0008; color:white;font:500 12px Inter,system-ui;position:relative;overflow:hidden;text-align:left}
 .premio-corpo::after {content:'';position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#ffffff25,transparent 66%);animation:premio-luz 1.15s .2s both;pointer-events:none}
-.premio canvas {position:absolute;right:0;bottom:0;width:135%;height:auto;z-index:3;pointer-events:none}
+.premio canvas {position:absolute;right:0;bottom:0;width:135%;height:auto;pointer-events:none}
 .premio .distintivo {width:61px;border-radius:12px;box-shadow:0 0 17px color-mix(in srgb,var(--tom) 38%,transparent)}
 .premio small {font:750 10px system-ui;letter-spacing:.1em;color:var(--tom);text-transform:uppercase}
 .premio strong {display:block;font-size:16px;line-height:1.13;margin:5px 0}
@@ -3672,3 +3667,87 @@ body.so-jogar #theater:is(:fullscreen,.palco):has(#empty:not([hidden],[inert])) 
   .galeria-acoes button {padding:0 8px}
   .so-jogar .empty__box {column-gap:6px}
 }
+
+/* Loja e coleção */
+.vitrine {display:grid;grid-template-columns:minmax(0,1fr) 31%;gap:18px 22px;padding:22px;min-height:0;grid-template-rows:auto minmax(0,1fr)}
+.vitrine-topo,.vitrine-filtros,.vitrine-card>div:last-child {display:flex;align-items:center;justify-content:space-between;gap:5px}
+.vitrine-topo {grid-column:1/-1;flex-wrap:wrap;gap:12px}
+.vitrine h3 {font:780 24px/1.15 Inter,system-ui;letter-spacing:-.045em;margin:0}
+.vitrine-filtros {padding:4px;background:#08090e;border-radius:12px}
+.clube .vitrine-filtros button {background:none;color:#adafbc;font-size:12px;padding:8px 12px}
+.clube .vitrine-filtros [aria-pressed=true] {background:#2c2d37;color:white}
+.vitrine-grade {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;overflow:auto;align-content:start;padding:2px 6px 4px 2px;scrollbar-width:thin;scrollbar-color:#454652 transparent;max-height:65dvh}
+.clube button.vitrine-card {display:block;text-align:left;border:1px solid #ffffff12;background:#1b1c26;color:white;padding:5px;border-radius:15px;transition:border-color .2s}
+.clube button.vitrine-card:is(:hover,[aria-pressed=true]) {border-color:var(--tinta)}
+.clube button.vitrine-card[aria-pressed=true] {background:color-mix(in srgb,var(--tinta) 12%,#15151e);box-shadow:0 0 0 1px var(--tinta)}
+.vitrine-card>div:last-child {padding:10px 6px 6px;flex-wrap:wrap}
+.vitrine-card small {font-size:11px;color:#ffcf77}
+.vitrine-arte {position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate;height:clamp(95px,14dvh,140px);border-radius:10px}
+.retrato {background:radial-gradient(ellipse at 50% 85%,color-mix(in srgb,var(--tinta) 33%,transparent),transparent 76%),#0b0b15}
+.retrato::before {content:'';position:absolute;inset:0;background:radial-gradient(circle,var(--tinta) 1px,transparent 1.5px) 0 0/51px 53px,radial-gradient(circle,#fff 1px,transparent 1.5px) 7px 9px/77px 63px;opacity:.36;z-index:-1}
+.vitrine-aro {height:65%;aspect-ratio:1;position:absolute;display:grid;place-items:center;isolation:isolate;border-radius:50%;box-shadow:0 0 28px color-mix(in srgb,var(--tinta) 45%,transparent)}
+.vitrine-aro::before {content:'';position:absolute;inset:0;background:var(--aro);border-radius:50%;z-index:-1}
+.vitrine-aro .pfp {width:86%!important;height:86%!important;box-shadow:0 0 0 2px #14111d;margin:0;color:white}
+.vitrine-previa {background:#1a1b25;border-radius:18px;overflow:auto;align-self:start;max-height:100%;border:1px solid #ffffff12}
+.vitrine-previa .vitrine-arte {height:clamp(160px,28dvh,265px);border-radius:0}
+.vitrine-info {padding:22px}
+.vitrine-info small:first-child {text-transform:uppercase;font-size:10px;letter-spacing:.13em;font-weight:750;color:#ffdc98}
+.vitrine-info h3 {margin-top:6px;font-size:29px}
+.vitrine-info p {font-size:13px;line-height:1.5;min-height:3em}
+.clube .vitrine-info button {width:100%;background:#ffcf77;color:#261622;min-height:44px}
+.clube .vitrine-info button:enabled:hover {background:#ffe1a8}
+.vitrine-info small:last-child {display:block;text-align:center;color:#b8b9c7;margin-top:11px}
+@media(prefers-reduced-motion:no-preference){
+ .vitrine-previa .vitrine-arte {animation:vitrine-foco .42s ease-out}
+ .vitrine-previa .vitrine-aro::before,.vitrine-card:hover .vitrine-aro::before {animation:vitrine-giro 8s linear infinite}
+ @keyframes vitrine-foco {from{opacity:.5;transform:scale(1.08)}}
+ @keyframes vitrine-giro {to{transform:rotate(360deg)}}
+}
+@media(max-width:900px){.vitrine-grade{grid-template-columns:repeat(2,minmax(0,1fr))}.vitrine{grid-template-columns:minmax(0,1fr) 38%}}
+@media(max-width:680px){
+ .vitrine {padding:12px;gap:12px;grid-template-columns:100%;grid-template-rows:auto auto minmax(130px,1fr)}
+ .vitrine-topo h3,.vitrine-info p,.vitrine-info small:last-child {display:none}
+ .vitrine-filtros {width:100%}
+ .vitrine-filtros button {flex:1}
+ .vitrine-previa {grid-row:2;max-height:none}
+ .vitrine-previa:not([hidden]) {display:grid;grid-template-columns:40% 1fr}
+ .vitrine-previa .vitrine-arte {height:100%;min-height:118px}
+ .vitrine-info {padding:10px}
+ .vitrine-info h3 {font-size:18px;margin:3px 0 8px}
+ .clube .vitrine-info button {padding:7px 3px;font-size:11px;min-height:36px}
+ .vitrine-grade {gap:8px;padding-right:2px}
+ .vitrine-card>div:last-child {padding:7px 3px 3px;font-size:12px}
+}
+
+/* Revelação do troféu */
+.premio-selo {position:relative;display:grid;place-items:center;flex:none}
+.premio-texto {min-width:0;overflow-wrap:anywhere}
+.premio:is(.epica,.lendaria) {width:min(385px,calc(100vw - 36px));--tom:var(--raridade)}
+.premio:is(.epica,.lendaria) .premio-corpo {padding:17px 9px 17px 18px;gap:18px;border-radius:19px;background:radial-gradient(ellipse at 12% 120%,color-mix(in srgb,var(--tom) 30%,transparent),transparent 64%),linear-gradient(116deg,var(--fundo),#100f19)}
+.premio:is(.epica,.lendaria) .distintivo {width:66px;border-radius:50%;box-shadow:0 0 0 3px var(--fundo),0 0 0 4px var(--tom),0 0 26px var(--tom)}
+.premio:is(.epica,.lendaria) strong {font-size:18px;letter-spacing:-.025em}
+.premio:is(.epica,.lendaria) small {letter-spacing:.14em;font-weight:800}
+.premio.lendaria small::before {content:'✦  '}
+.premio.epica small::before {content:'◆  '}
+.premio-halo {position:absolute;top:50%;left:51px;translate:-50% -50%;width:260px;aspect-ratio:1;border-radius:50%;opacity:0}
+.premio-faisca {position:absolute;inset:-7px;transform:rotate(var(--angulo));opacity:0}
+.premio-faisca::before {content:'';display:block;width:14px;height:17px;margin:-5px auto;background:white;clip-path:polygon(50% 0,62% 37%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 37%)}
+@media(prefers-reduced-motion:no-preference){
+ .premio:is(.epica,.lendaria):not(.fim) {animation:medalha-entrada .52s cubic-bezier(.21,.89,.28,1.16) both}
+ .premio:is(.epica,.lendaria) .premio-corpo {animation:medalha-abrir .64s .25s cubic-bezier(.25,.8,.24,1) both}
+ .premio:is(.epica,.lendaria) .premio-corpo::after {animation:premio-luz 1.45s .68s both}
+ .premio .premio-corpo::before {content:'';position:absolute;inset:auto 0 0;height:2px;transform-origin:left;background:var(--tom);animation:medalha-tempo var(--tempo) linear forwards}
+ .premio-texto {animation:medalha-texto .36s .15s both}
+ .premio:is(.epica,.lendaria) .premio-texto {animation-delay:.58s}
+ .premio-faisca {animation:medalha-faisca 1.85s var(--atraso) 3 both}
+ .epica .premio-halo {border:3px solid var(--tom);box-shadow:inset 0 0 30px var(--tom),0 0 32px var(--tom);animation:medalha-pulso 1.32s .24s 2}
+ .lendaria .premio-halo {background:repeating-conic-gradient(transparent 0deg 10deg,#ffd27399 11deg 13deg,transparent 16deg 20deg);mask-image:radial-gradient(black 20%,transparent 70%);animation:medalha-raios 2.3s .2s 2}
+ @keyframes medalha-entrada {from{transform:translateY(50px) scale(.68);opacity:0;transform-origin:13% 50%}to{transform-origin:13% 50%}}
+ @keyframes medalha-abrir {from{clip-path:inset(0 calc(100% - 101px) 0 0 round 54px)}to{clip-path:inset(-50px -50px -50px -50px round 19px)}}
+ @keyframes medalha-texto {from{opacity:0;translate:-12px 0}}
+ @keyframes medalha-faisca {0%,65%,100%{opacity:0;scale:.8}25%{opacity:1;scale:1.06}}
+ @keyframes medalha-tempo {to{transform:scaleX(0)}}
+ @keyframes medalha-pulso {from{scale:.25;opacity:1}to{scale:1;opacity:0}}
+ @keyframes medalha-raios {0%{opacity:0;scale:.35}22%{opacity:1;scale:1.25}100%{opacity:0;scale:1.6;rotate:70deg}}
+}
+@media(prefers-reduced-motion:reduce){.premio:is(.orbita,.prisma,.fim){animation:none}}

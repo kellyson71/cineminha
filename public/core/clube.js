@@ -8,7 +8,17 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
   const t = (tag, textContent) => el(tag, { textContent })
   const btn = (textContent, onclick, disabled = false) => el('button', { type:'button', textContent, onclick, disabled })
   const cache = () => 'pipocas.' + me.key
-  const gradiente = i => 'linear-gradient(120deg,' + i.a + ',' + i.b + ')'
+  const fundo = i => 'url("'+new URL('../assets/loja/'+i.id+'.svg',import.meta.url)+'") center/cover'
+  function aro(i) {
+    const cores={
+      mel:'#ffe295,#b86620,#ffdf82,#fffae3,#e68d26,#ffe295',
+      neon:'#fe3bc6 0 16%,#371034 16% 18%,#ffc3ef 18% 20%,#fd2376 20% 40%,#64136d 40% 43%,#fe3bc6 43% 50%',
+      gelo:'#d4ffff,#03dbff,#576dff,#edbefd,#4fffd5,#d4ffff',
+      eclipse:'#ff5723,#ffcd42 5%,#ff7122 8%,#951635 11%,#ff5723 14.2857%',
+      cosmos:'#cbccff 0 2%,#8853ff 2% 9%,#392388 9% 11%,#89efff 11% 12.5%',
+    }
+    return 'repeating-conic-gradient(from 24deg,'+cores[i.id]+')'
+  }
   const ativo = tipo => itens.find(i => i.id === c.usando[tipo])
   const progresso = id => {
     const lista=trofeus.filter(t=>t.jogo===id)
@@ -17,8 +27,8 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
   function pintar() {
     document.querySelectorAll('.jogos-progresso span').forEach(s=>{ s.textContent=progresso(s.closest('[data-jogo]').dataset.jogo) })
     const g = ativo('Galeria'), m = ativo('Moldura')
-    document.body.style.setProperty('--clube-fundo', g ? 'radial-gradient(ellipse at top left,' + g.a + ',' + g.b + ' 78%)' : '#0e0e12')
-    document.body.style.setProperty('--clube-aro', m ? gradiente(m) : 'none')
+    document.body.style.setProperty('--clube-fundo', g ? 'linear-gradient(#09091955,#090919dd),'+fundo(g) : '#0e0e12')
+    document.body.style.setProperty('--clube-aro', m ? aro(m) : 'none')
     document.body.classList.toggle('clube-aro', !!m)
     document.querySelectorAll('.clube-saldo').forEach(b => b.textContent = '🍿 ' + c.saldo)
     if (janela?.open) render()
@@ -70,13 +80,59 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
     enviados.add(k)
     sincronizar(p)
   }
-  function produto(i) {
-    const possui = c.compras.includes(i.id), equipado = c.usando[i.tipo] === i.id
-    const comprar = () => sincronizar({ tipo: possui ? 'equipar' : 'comprar', id: i.id })
-    const arte = el('div', { className:'clube-arte', style:'--cor:' + gradiente(i) },
-      i.tipo === 'Moldura' ? el('i', {}, rosto()) : el('div', { className:'clube-mini' }, ...Array.from({length:6},()=>el('i'))))
-    return el('article', {}, arte, t('small', i.tipo), t('b', i.nome),
-      btn(equipado ? 'Remover' : possui ? 'Equipar' : 'Comprar · ' + i.preco + ' 🍿', comprar, !sincronizado || (!possui && c.saldo < i.preco)))
+  let categoria='', selecionado
+  const rotulos={'':'Tudo',Moldura:'Molduras',Galeria:'Fundos'}
+  function amostra(i) {
+    if(i.tipo==='Galeria') return el('div',{className:'vitrine-arte paisagem',style:'background:'+fundo(i)})
+    const foto=rosto()
+    foto.classList.remove('clube-eu')
+    return el('div',{className:'vitrine-arte retrato'},
+      el('div',{className:'vitrine-aro',style:'--aro:'+aro(i)},foto))
+  }
+  function vitrine() {
+    const acervo=aba==='Coleção'
+    const todos=itens.filter(i=>!acervo || c.compras.includes(i.id))
+    const lista=todos.filter(i=>!categoria || categoria===i.tipo)
+    const filtros=el('div',{className:'vitrine-filtros'},...Object.entries(rotulos).map(([tipo,nome])=>{
+      const b=btn(nome,()=>{categoria=tipo;selecionado=null;render()})
+      b.setAttribute('aria-pressed',String(tipo===categoria))
+      return b
+    }))
+    const grade=el('div',{className:'vitrine-grade'})
+    const painel=el('aside',{className:'vitrine-previa'})
+    const layout=el('div',{className:'vitrine'},
+      el('div',{className:'vitrine-topo'},t('h3',acervo?'Minha coleção':'Loja de pipocas'),filtros),
+      grade,painel)
+    if (!lista.length) {
+      grade.append(t('p','Nenhum item na coleção com esse filtro.'),btn('Explorar loja',()=>{aba='Loja';render()}))
+      painel.hidden=true
+      return layout
+    }
+    function escolher(i) {
+      selecionado=i.id
+      for(const b of grade.children) b.setAttribute('aria-pressed',String(b.dataset.id===i.id))
+      const possui=c.compras.includes(i.id), usando=ativo(i.tipo)===i
+      const falta=i.preco-c.saldo
+      const acao=btn(possui?(usando?'Remover':'Equipar'):falta>0?'Faltam '+falta+' pipocas':'Comprar e equipar · '+i.preco+' 🍿',()=>{
+        acao.disabled=true
+        sincronizar({tipo:possui?'equipar':'comprar',id:i.id}).finally(()=>{acao.disabled=false})
+      },!sincronizado || (!possui && falta>0))
+      const detalhe=!sincronizado?'Conectando à loja…':possui?'Na sua coleção':falta>0?'Desbloqueie conquistas para ganhar pipocas.':'Após a compra você terá '+(-falta)+' pipocas.'
+      painel.style.setProperty('--tinta',i.a)
+      painel.replaceChildren(amostra(i),el('div',{className:'vitrine-info'},
+        t('small',i.tipo==='Galeria'?'Fundo da galeria':'Moldura de perfil'),
+        t('h3',i.nome),
+        t('p',i.tipo==='Galeria'?'Personalize o fundo da sua página de jogos.':'Dê um toque de cor ao seu avatar no Cineminha.'),
+        acao,t('small',detalhe)))
+    }
+    for (const i of lista) {
+      const estado=ativo(i.tipo)===i?'✓ Em uso':c.compras.includes(i.id)?'Na coleção':i.preco+' 🍿'
+      grade.append(el('button',{type:'button',className:'vitrine-card',style:'--tinta:'+i.a,onclick:()=>escolher(i)},
+        amostra(i),el('div',{},t('b',i.nome),t('small',estado))))
+      grade.lastChild.dataset.id=i.id
+    }
+    escolher(lista.find(i=>i.id===selecionado)||lista[0])
+    return layout
   }
   const prog = lista => lista.filter(tr=>c.ganhos[tr.id]).length
   function arte(tr, visivel) {
@@ -158,14 +214,14 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
       el('div',{className:'clube-sub'},t('h3',grupos.find(g=>g[0]===filtro)[1]),tier,seletor),lista))]
   }
   function render() {
+    const topoGrade=janela.querySelector('.vitrine-grade')?.scrollTop || 0
     const atual=janela.querySelector('.clube-grupos')
     const y=atual?.scrollTop||0,x=atual?.scrollLeft||0, pos=janela.querySelector('.clube-lista')?.scrollTop||0
     const tabs=['Conquistas','Loja','Coleção'].map(nome=>{
-      const b=btn(nome,()=>{aba=nome;render();janela.scrollTop=0})
+      const b=btn(nome,()=>{aba=nome;categoria='';selecionado=null;render();janela.scrollTop=0})
       b.setAttribute('aria-pressed',String(aba===nome))
       return b
     })
-    const cards=aba==='Conquistas'?[]:itens.filter(i=>aba==='Loja'||c.compras.includes(i.id)).map(produto)
     const config=btn('Efeitos',()=>{opcoes=!opcoes;render()})
     config.setAttribute('aria-expanded',String(opcoes))
     const fechar=btn('×',()=>janela.close())
@@ -174,11 +230,10 @@ export function criarClube({ me, el, loja, toast, chamar, rosto, som, teste }) {
       el('header',{},el('nav',{},...tabs),t('strong','🍿 '+c.saldo),config,fechar),
       teste?.painel(),
       ...(opcoes?[sons()]:[]),
-      ...(aba==='Conquistas'?salaTrofeus():[
-        t('p',sincronizado?'Ganhe 5 pipocas por partida e mais 5 por vitória. Cada conquista rende o mesmo valor em XP e pipocas.':'Aguardando conexão com a conta…'),
-        cards.length?el('section',{},...cards):t('p','Seus itens comprados aparecem aqui.')]))
+      ...(aba==='Conquistas'?salaTrofeus():[vitrine()]))
     const lateral=janela.querySelector('.clube-grupos')
     aviso.mover()
+    if(!lateral) janela.querySelector('.vitrine-grade').scrollTop=topoGrade
     if(lateral){ lateral.scrollTop=y; lateral.scrollLeft=x; janela.querySelector('.clube-lista').scrollTop=pos }
   }
   function abrir() {

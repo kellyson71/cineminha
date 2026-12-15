@@ -5,9 +5,13 @@ export const itens = [
   ['mel','Moldura','Caramelo',30,'#ffbc4a','#fff6af'],
   ['neon','Moldura','Neon rosa',60,'#ff4774','#bc78ff'],
   ['gelo','Moldura','Aurora',80,'#36f8c9','#478aff'],
+  ['eclipse','Moldura','Eclipse',90,'#fd7540','#ffe875'],
+  ['cosmos','Moldura','Órbita',120,'#9972ff','#95dfff'],
   ['rubi','Galeria','Veludo',50,'#822945','#190d18'],
   ['azul','Galeria','Meia-noite',70,'#224ba1','#0e1123'],
   ['lilas','Galeria','Ultravioleta',100,'#7749b9','#140d1f'],
+  ['mata','Galeria','Bosque mágico',80,'#43dca9','#08383d'],
+  ['sol','Galeria','Última sessão',120,'#ff8d62','#592e79'],
 ].map(([id,tipo,nome,preco,a,b])=>({id,tipo,nome,preco,a,b}))
 
 // Cada linha é uma família: a mesma estatística com metas crescentes (bronze, prata, ouro, platina).
@@ -34,7 +38,7 @@ const familias = [
   ['im','anon','✉️',[[3,'Correspondente secreto','Complete 3 rodadas anônimas',20]]],
   ['up','palavras','💡',[[5,'Na ponta da língua','Acerte 5 cartas em Uma Palavra',35],[25,'Dicionário ambulante','Acerte 25 cartas',80],[75,'Telepata','Acerte 75 cartas',180]]],
   ['up','perfeita','✨',[[1,'Sintonia perfeita','Complete Uma Palavra sem erros ou passes',50],[3,'Mente coletiva','Faça 3 partidas perfeitas',120]]],
-  ['colecao','compras','🛍️',[[1,'Primeira compra','Compre um item',10],[3,'Colecionador','Compre 3 itens',20],[6,'Vitrine completa','Compre todos os itens',80]]],
+  ['colecao','compras','🛍️',[[1,'Primeira compra','Compre um item',10],[3,'Colecionador','Compre 3 itens',20],[6,'Vitrine completa','Compre 6 itens',80]]],
   ['colecao','ganhas','🪙',[[100,'Pipoqueiro','Ganhe 100 pipocas',20],[500,'Barão da pipoca','Ganhe 500 pipocas',60],[2000,'Magnata do milho','Ganhe 2000 pipocas',200]]],
   ['colecao','gastou','💸',[[100,'Gastador','Gaste 100 pipocas na loja',15],[300,'Cliente VIP','Gaste 300 pipocas na loja',50]]],
   ['mestre','trofeus','🏅',[[10,'Caçador de troféus','Conquiste 10 troféus',30],[30,'Estante cheia','Conquiste 30 troféus',90],[60,'Hall da fama','Conquiste 60 troféus',250],[100,'Lenda viva','Conquiste 100 troféus',500]]],
