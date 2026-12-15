@@ -10,7 +10,7 @@ export const VOICE_PROFILES = {
 export const DEFAULT_VOICE = VOICE_PROFILES.balanced
 const clamp = (v, lo, hi, fallback) => Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : fallback
 export function cleanVoice(value = {}) {
-  return { engine: ['rnnoise','gtcrn','browser','off'].includes(value.engine) ? value.engine : 'rnnoise', echo: value.echo ?? true, agc: value.agc ?? true, highpass: clamp(value.highpass,0,180,70), gate: !!value.gate, threshold: clamp(value.threshold,-75,-20,-55), hold: clamp(value.hold,150,1600,800), gain: clamp(value.gain,-12,18,0) }
+  return { engine: ['rnnoise','gtcrn','browser','off','krisp'].includes(value.engine) ? value.engine : 'rnnoise', echo: value.echo ?? true, agc: value.agc ?? true, highpass: clamp(value.highpass,0,180,70), gate: !!value.gate, threshold: clamp(value.threshold,-75,-20,-55), hold: clamp(value.hold,150,1600,800), gain: clamp(value.gain,-12,18,0) }
 }
 export function normalizeAudioPrefs(value) {
   const saved = value || {}

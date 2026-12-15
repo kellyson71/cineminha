@@ -1,3 +1,5 @@
+import { previaVoz } from './core/previa-voz.js'
+import { perfisVideo, tetoVideo, nivelIndividual, metricas, detectarFala, capturarArquivo } from './core/call.js'
 import { criarSessaoClube } from './core/sessoes-clube.js'
 import { criarClube } from './core/clube.js'
 import { joinRoom, selfId } from './vendor/trystero.js'
@@ -461,18 +463,22 @@ function opcoesEntrada(entrar) {
   }
   return box
 }
+function prepararVoz() {
+  return previaVoz({el,prefs,salvar:savePrefs,contexto:audioCtx,perfis:VOICE_PROFILES})
+}
 function escolheModo() {
   return new Promise(ok => {
     const tela = el('div', { className: 'escolhe', role: 'dialog', ariaLabel: 'Como entrar na sala' })
     tela.append(el('div', { className: 'escolhe__box' },
       el('img', { className: 'escolhe__logo', src: 'assets/icon.svg', alt: '' }),
       el('h2', { textContent: 'Como você quer entrar?' }),
-      opcoesEntrada(() => { tela.remove(); ok() })))
+      opcoesEntrada(() => { tela.remove(); ok() }),prepararVoz()))
     document.body.append(tela)
   })
 }
 function aplicaModo() {
   const solo = me.soJogar
+  if(nuvem)for(const p of peers.values())if(p.nuvem)nuvem.atualizar(p.nuvem)
   store.set('soJogar:' + me.key, solo)
   document.body.classList.toggle('so-jogar', solo)
   $('#entrarVoz').hidden = !solo
@@ -525,12 +531,21 @@ function somDespedida() {
 function alternarVoz() {
   if (!me.soJogar) somDespedida()
   me.soJogar = !me.soJogar
+  atualizarDispositivos()
   if (!me.soJogar && params.get('modo') === 'jogar') {
     const u = new URL(location.href)
     u.searchParams.delete('modo')
     history.replaceState(null, '', u)
   }
   aplicaModo()
+  if (me.soJogar) {
+    fecharNuvem()
+    for (const [id,p] of peers) {
+      p.vozRemota=p.videoRemoto=null
+      rotaMidia(id,'voz',false)
+      rotaMidia(id,'tela',false)
+    }
+  } else if(room) iniciarNuvem(room)
   sendHello()
   renderAll()
   renderLateral()
@@ -578,7 +593,7 @@ async function escolheSala() {
     tela.append(el('div', { className: 'escolhe__box' },
       el('img', { className: 'escolhe__logo', src: 'assets/icon.svg', alt: '' }),
       el('h2', { textContent: `Boa sessão, ${me.name}!` }),
-      el('h3', { textContent: 'Como quer entrar?' }), opcoesEntrada(),
+      el('h3', { textContent: 'Como quer entrar?' }), opcoesEntrada(), prepararVoz(),
       el('h3', { textContent: 'Escolha uma sala' }), grade, nova))
     let ocupado = false
     const atualiza = async () => {
@@ -764,6 +779,84 @@ async function reservarSala(id) {
   })
 }
 
+let nuvem=null, tentativaNuvem=0
+function fecharNuvem(){
+  tentativaNuvem++
+  const anterior=nuvem
+  nuvem=null
+  anterior?.fechar()
+  $('#perfilKrisp').disabled=true
+}
+function receberNuvem(identidade,voz,video,som){
+  if(!nuvem)return
+  const par=[...peers].find(([,p])=>p.nuvem===identidade)
+  if(!par)return
+  const [id,p]=par
+  if(!p.key || p.key===me.key || p.saindo)return
+  const confirmar=(tipo,ok)=>actions?.ctl.send({op:'recebendo',tipo,ok},{target:id})
+  if(voz && !me.soJogar && !p.soJogar && !sussurros.has(id)){
+    if(p.vozRemota!==voz){
+      p.vozRemota=voz
+      playVoice(new MediaStream([voz]),id)
+      confirmar('voz',true)
+    }
+  } else if(p.vozRemota){
+    if(voices.get(id)?.srcObject?.getAudioTracks()[0]===p.vozRemota)dropVoice(id)
+    p.vozRemota=null
+    confirmar('voz',false)
+  }
+  if(video && shareInfo.has(id)){
+    if(p.videoRemoto!==video || p.somRemoto!==som){
+      p.videoRemoto=video;p.somRemoto=som
+      addTile(id,new MediaStream(som?[video,som]:[video]))
+      confirmar('tela',true)
+    }
+  } else if(p.videoRemoto){
+    p.videoRemoto=null
+    confirmar('tela',false)
+  }
+}
+function rotaMidia(id,tipo,viaServidor){
+  const p=peers.get(id)
+  if(!p || !['voz','tela'].includes(tipo))return
+  const chave=tipo==='voz'?'recebeVoz':'recebeTela'
+  const usar=!!(viaServidor && nuvem && p.nuvem)
+  if(!!p[chave]===usar)return
+  p[chave]=usar
+  const s=tipo==='voz'?mic?.stream:myShare?.stream
+  if(!s)return
+  if(usar)room?.removeStream(s,{target:id})
+  else if(tipo==='voz')enviaMicrofone(id)
+  else room?.addStream(s,{target:id,metadata:{screen:1}})
+}
+async function iniciarNuvem(ativa){
+  if(me.soJogar || !conta?.token || params.get('rede')==='direta')return
+  const tentativa=++tentativaNuvem
+  const resposta=await api('conta',{method:'POST',body:{op:'midia',canal,t:conta.token}})
+  if(!resposta?.acesso || room!==ativa || tentativa!==tentativaNuvem)return
+  let atual
+  function direta(){
+    if(!atual || atual!==nuvem || room!==ativa)return
+    fecharNuvem()
+    for(const [id,p] of peers){
+      p.vozRemota=p.videoRemoto=null
+      rotaMidia(id,'voz',false);rotaMidia(id,'tela',false)
+    }
+    sendHello()
+    toast('LiveKit desconectou. Retomando a conexão direta.')
+  }
+  try {
+    const {conectarNuvem}=await import('./core/nuvem.js')
+    atual=await conectarNuvem(resposta.acesso,(...args)=>{if(atual && atual===nuvem)receberNuvem(...args)},direta,toast)
+    if(room!==ativa || tentativa!==tentativaNuvem){atual.fechar();return}
+    nuvem=atual
+    $('#perfilKrisp').disabled=!resposta.krisp
+    sendHello()
+    for(const p of peers.values())if(p.nuvem)nuvem.atualizar(p.nuvem)
+    if(mic && !sus)nuvem.voz(mic,mic.effectiveEngine==='krisp')
+    if(myShare)nuvem.tela(myShare.stream,perfisVideo[myShare.perfil]||perfisVideo.cinema)
+  } catch {if(room===ativa)toast('LiveKit indisponível. A sala segue em conexão direta.')}
+}
 async function start(pw) {
   const extra = canal
   roomId = await roomIdDe(pw, extra)
@@ -801,6 +894,7 @@ async function start(pw) {
     if (room !== salaAtiva) return
     const p = peers.get(id)
     peers.delete(id)
+    atualizarDispositivos()
     companheiro.onPeerLeave(id)
     if (p?.name) someDaSala(p)
     if (shareInfo.has(id)) { shareInfo.delete(id); removeTile(id) }
@@ -825,7 +919,18 @@ async function start(pw) {
     const mudouVoz = isNew || p.soJogar !== h.soJogar
     Object.assign(p, { key: h.key, name, soJogar: h.soJogar, speaking: h.speaking, muted: h.muted, deaf: h.deaf, away: h.away, seat: h.seat, typing: h.typing, hidden: h.hidden, mesa: h.mesa })
     peers.set(peerId, p)
+    p.nuvem=typeof d.nuvem==='string'?d.nuvem:null
+    if(!p.nuvem){
+      rotaMidia(peerId,'voz',false);rotaMidia(peerId,'tela',false)
+      p.vozRemota=p.videoRemoto=null
+    }
     if (d.key === me.key || h.soJogar) dropVoice(peerId)
+    if(p.nuvem)nuvem?.atualizar(p.nuvem)
+    if (h.key===me.key && !h.soJogar && (isNew || mudouVoz)) {
+      p.dispositivo=String(d.dispositivo||'Outro dispositivo').slice(0,48)
+      if(!me.soJogar && Number.isFinite(d.entrada) && d.entrada < me.since) alternarVoz()
+      atualizarDispositivos()
+    } else if(h.key===me.key) atualizarDispositivos()
     if (mic && mudouVoz) {
       if (!h.soJogar) enviaMicrofone(peerId)
       else if (!isNew) room.removeStream(mic.stream, { target: peerId })
@@ -846,6 +951,9 @@ async function start(pw) {
 
   room.onPeerStream = (stream, peerId, meta) => {
     if (room !== salaAtiva || !peers.has(peerId)) return
+    const par=peers.get(peerId)
+    if(meta?.voice && par.vozRemota && !sussurros.has(peerId) && !meta.privada)return
+    if(!meta?.voice && par.videoRemoto)return
     if (meta?.voice) return me.soJogar || peers.get(peerId)?.soJogar || peers.get(peerId)?.key === me.key ? undefined : playVoice(stream, peerId)
     addTile(peerId, stream)
   }
@@ -853,10 +961,13 @@ async function start(pw) {
     const was = shareInfo.get(peerId)
     if (d?.on) {
       shareInfo.set(peerId, { ...lerShare(d), n: peers.get(peerId)?.name })
+      if(peers.get(peerId)?.nuvem)nuvem?.atualizar(peers.get(peerId).nuvem)
       if (!was) { toast(`${peers.get(peerId)?.name || 'Alguém'} começou a projetar`); sfx('telaOn', peers.get(peerId)?.key) }
       tiles.get(peerId) && renderTile(peerId)
     } else if (was) {
       shareInfo.delete(peerId)
+      const p=peers.get(peerId)
+      if(p)p.videoRemoto=null
       removeTile(peerId)
       toast(`${peers.get(peerId)?.name || 'Alguém'} parou de projetar`); sfx('telaOff', peers.get(peerId)?.key)
     }
@@ -885,8 +996,14 @@ async function start(pw) {
   actions.pausa.onMessage = (_, { peerId }) => gotPause(peers.get(peerId)?.name || 'Alguém')
   actions.leg.onMessage = (d, { peerId }) => showSub(peerId, typeof d?.t === 'string' ? d.t.slice(0, 400) : '')
   actions.adm.onMessage = (d, { peerId }) => onAdmin(d, peerId)
-  actions.ctl.onMessage = (d, { peerId }) => gotCtl(d, peers.get(peerId)?.name || 'Alguém', peerId)
+  actions.ctl.onMessage = (d, { peerId }) => {
+    if(room!==salaAtiva)return
+    if(d?.op==='recebendo')return rotaMidia(peerId,d.tipo,d.ok===true)
+    if(d?.op==='transferir')return transferirCall(peerId,d)
+    gotCtl(d, peers.get(peerId)?.name || 'Alguém', peerId)
+  }
 
+  iniciarNuvem(salaAtiva)
   if (mic) setTimeout(tuneSenders, 2000)
   loadLayout()
   renderAll()
@@ -1005,7 +1122,39 @@ async function pingLoop(id) {
     await sleep(5000)
   }
 }
-const helloMsg = () => helloDe(me)
+const helloMsg = () => ({...helloDe(me),nuvem:nuvem?.id,entrada:me.since,dispositivo:navegador()})
+let pedidoCall=null
+function atualizarDispositivos(){
+  const outro=[...peers].find(([,p])=>p.key===me.key && !p.soJogar && !p.saindo)
+  const btn=$('#transferirCall')
+  if(!outro || !me.soJogar) {btn?.remove();return}
+  const [id,p]=outro
+  const b=btn||el('button',{id:'transferirCall',type:'button'})
+  b.textContent='Trazer call de '+(p.dispositivo||'outro dispositivo')
+  b.onclick=()=>{
+    pedidoCall={id,nonce:crypto.randomUUID(),ate:Date.now()+45000}
+    actions.ctl.send({op:'transferir',nonce:pedidoCall.nonce},{target:id})
+    toast('Confirme no outro dispositivo em até 45 segundos.')
+  }
+  if(!btn)document.body.append(b)
+}
+function transferirCall(id,d){
+  const p=peers.get(id)
+  if(!p || p.key!==me.key || typeof d.nonce!=='string' || d.nonce.length!==36)return
+  if(d.ok){
+    if(!me.soJogar || pedidoCall?.id!==id || pedidoCall.nonce!==d.nonce || pedidoCall.ate<Date.now())return
+    pedidoCall=null
+    alternarVoz()
+    atualizarDispositivos()
+    return
+  }
+  if(me.soJogar || !p.soJogar || p.ultimoPedido>Date.now()-45000)return
+  p.ultimoPedido=Date.now()
+  if(!confirm('Transferir a call para o outro dispositivo da mesma identidade? Aqui você ficará no modo Só jogar.'))return
+  if(Date.now()-p.ultimoPedido>42000)return
+  alternarVoz()
+  actions?.ctl.send({op:'transferir',nonce:d.nonce,ok:true},{target:id})
+}
 const sendHello = () => actions?.hello.send(helloMsg())
 
 // Mesma pessoa fixa duas vezes: pergunta quem é quem
@@ -2105,8 +2254,12 @@ $('#shareScreen').addEventListener('click', () => { openShareMenu(false); shareS
 $('#btnTrocar').addEventListener('click', trocarTela)
 $('#shareFile').addEventListener('click', () => $('#fileInput').click())
 $('#fileInput').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; openShareMenu(false); if (f) shareFile(f) })
-$('#gameMode').checked = !!store.get('game')
-$('#gameMode').addEventListener('change', e => store.set('game', e.target.checked))
+const escolhaVideo = $('#perfilTela')
+escolhaVideo.value = store.get('perfilTela') || (store.get('game')?'jogo':'cinema')
+escolhaVideo.onchange = () => store.set('perfilTela',escolhaVideo.value)
+const limiteUpload = $('#limiteUpload')
+limiteUpload.value = store.get('limiteUpload') || '12'
+limiteUpload.onchange = () => store.set('limiteUpload',limiteUpload.value)
 $('#extraAudio').addEventListener('change', e => { prefs.extra = e.target.value; savePrefs() })
 
 async function listDevices() {
@@ -2126,7 +2279,30 @@ async function listDevices() {
   if ($('#audioOutput')) $('#audioOutput').disabled = !supported
   if ($('#audioOutput')) $('#audioOutput').title = supported ? 'Todo o áudio da sala usa esta saída' : 'Neste navegador, altere a saída nas configurações do sistema'
 }
-navigator.mediaDevices?.addEventListener?.('devicechange', () => listDevices())
+let recuperandoMic='', esperaDispositivo
+async function recuperarAudio(){
+  await listDevices()
+  const devices=await navigator.mediaDevices?.enumerateDevices?.().catch(()=>[]) || []
+  if (prefs.output && mix.ac?.setSinkId) {
+    const saida=devices.some(d=>d.kind==='audiooutput' && d.deviceId===prefs.output)?prefs.output:''
+    if(mix.ac.sinkId!==saida) await applyOutputDevice(saida).catch(()=>{})
+  }
+  if (!room || me.soJogar || mic || !recuperandoMic || prefs.mic!==recuperandoMic) return
+  if(devices.some(d=>d.kind==='audioinput' && d.deviceId===recuperandoMic)){
+    recuperandoMic=''
+    await micOn(false,true)
+    if(mic) toast('Microfone reconectado e mudo. Aperte M para falar.')
+  }
+}
+navigator.mediaDevices?.addEventListener?.('devicechange',()=>{
+  clearTimeout(esperaDispositivo)
+  esperaDispositivo=setTimeout(recuperarAudio,800)
+})
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden || !room)return
+  for(const ac of [mix.ac,mic?.ctx]) if(ac && ac.state!=='running') ac.resume().catch(()=>{needGesture=true})
+  recuperarAudio()
+})
 
 function shareMsg() {
   const n = nfxDe(myShare)
@@ -2146,7 +2322,9 @@ const nomeDaTela = vt => { const l = vt?.label || ''; return l && !/^(screen|win
 function publish(stream, opts, localVideo, cleanup) {
   if (myShare) stopShare(true)
   myShare = { stream, ...opts, video: localVideo, cleanup }
+  for(const p of peers.values())p.recebeTela=false
   room?.addStream(stream, { metadata: { screen: 1 } })
+  nuvem?.tela(stream,perfisVideo[opts.perfil]||perfisVideo.cinema)
   actions?.share.send(shareMsg())
   addTile(selfId, stream, localVideo)
   if (opts.kind === 'tela' && !opts.game && opts.vt) detectaMidia(opts.vt)
@@ -2157,6 +2335,7 @@ function stopShare(silent) {
   if (!myShare) return
   const s = myShare
   myShare = null
+  nuvem?.tela(null,perfisVideo.cinema)
   try { room?.removeStream(s.stream) } catch {}
   s.stream.getTracks().forEach(t => t.stop())
   s.detector?.parar()
@@ -2171,13 +2350,13 @@ function stopShare(silent) {
 
 // Tela/janela/aba, com som da aba e/ou de uma entrada extra (ex.: monitor do PipeWire = som do PC)
 // captura tela/janela/aba (+ som extra); devolve as trilhas e como parar tudo
-async function captureScreen(game) {
+async function captureScreen(perfil) {
   if (!navigator.mediaDevices?.getDisplayMedia) { toast('Este navegador não projeta a tela. Use Chrome ou Edge no computador.'); return null }
-  const fps = game ? 60 : 30
+  const {fps,altura,dica}=perfisVideo[perfil] || perfisVideo.cinema
   let ds
   try {
     ds = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: fps, max: fps }, width: { max: 1920 }, height: { max: 1080 } },
+      video: { frameRate: { ideal: fps, max: fps }, width: { max: Math.round(altura*16/9) }, height: { max: altura } },
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: true },
       systemAudio: 'include', selfBrowserSurface: 'exclude', surfaceSwitching: 'include', preferCurrentTab: false,
     })
@@ -2186,7 +2365,7 @@ async function captureScreen(game) {
     return null
   }
   const [vt] = ds.getVideoTracks()
-  if ('contentHint' in vt) vt.contentHint = 'motion'
+  if ('contentHint' in vt) vt.contentHint = dica
   let audio = ds.getAudioTracks()
   const extras = []
   let ctx = null
@@ -2209,13 +2388,13 @@ async function captureScreen(game) {
   return { vt, at: audio[0] || null, stop: () => { ds.getTracks().forEach(t => t.stop()); extras.forEach(t => t.stop()); ctx?.close() } }
 }
 async function shareScreen() {
-  const game = $('#gameMode').checked
-  const cap = await captureScreen(game)
+  const perfil=escolhaVideo.value, game=perfil==='jogo'
+  const cap = await captureScreen(perfil)
   if (!cap) return
   const stream = new MediaStream([cap.vt, ...(cap.at ? [cap.at] : [])])
   const share = { stop: cap.stop }
   cap.vt.addEventListener('ended', () => { if (myShare?.stream === stream && myShare.vt === cap.vt) stopShare() })
-  publish(stream, { kind: 'tela', game, vt: cap.vt, at: cap.at, share, titulo: nomeDaTela(cap.vt) || `Tela de ${me.name}` }, null, () => share.stop())
+  publish(stream, { kind: 'tela', perfil, game, vt: cap.vt, at: cap.at, share, titulo: nomeDaTela(cap.vt) || `Tela de ${me.name}` }, null, () => share.stop())
 }
 // O que está passando (Netflix por enquanto): lê o texto da tela e busca capa, nota e episódio
 async function detectaMidia(vt) {
@@ -2294,7 +2473,7 @@ async function projetarDaExtensao(id, titulo) {
     ds = await navigator.mediaDevices.getUserMedia({ audio: src, video: { mandatory: { ...src.mandatory, maxWidth: 1920, maxHeight: 1080, maxFrameRate: 30 } } })
   } catch (e) { toast('Não deu para projetar pela extensão: ' + (e.message || e.name)); return }
   const [vt] = ds.getVideoTracks(), [at] = ds.getAudioTracks()
-  if ('contentHint' in vt) vt.contentHint = 'motion'
+  if ('contentHint' in vt) vt.contentHint = dica
   if (at) { at._somNaAba = false; if ('contentHint' in at) at.contentHint = 'music' }
   if (myShare) stopShare(true)
   const stream = new MediaStream([vt, ...(at ? [at] : [])])
@@ -2380,7 +2559,7 @@ function nfxCmd(op, d) { postMessage({ cineExt: 'netflix', tipo: 'cmd', op, d, i
 // Trocar o que está sendo projetado sem parar a transmissão: troca as trilhas na mesma conexão
 async function trocarTela() {
   if (myShare?.kind !== 'tela') return shareScreen()
-  const cap = await captureScreen(myShare.game)
+  const cap = await captureScreen(myShare.perfil)
   if (!cap) return
   const s = myShare
   if (!s || s.kind !== 'tela') { cap.stop(); return }
@@ -2397,6 +2576,7 @@ async function trocarTela() {
   const oldStop = s.share.stop
   s.share.stop = cap.stop
   s.vt = cap.vt; s.at = cap.at
+  nuvem?.tela(stream,perfisVideo[s.perfil]||perfisVideo.cinema)
   oldStop()
   // outra aba/janela: esquece o que estava passando e volta a procurar
   s.detector?.parar(); s.midia = null; s.midiaK = ''
@@ -2429,9 +2609,12 @@ async function shareFile(file) {
       try { await v.play() } catch {}
     } else v.currentTime = 0
   }
-  const cap = (v.captureStream || v.mozCaptureStream).call(v)
+  let captura
+  try { captura = capturarArquivo(v,audioCtx) }
+  catch { v.pause(); URL.revokeObjectURL(url); return toast('Este navegador não conseguiu projetar o arquivo') }
+  const cap = captura.stream
   for (let i = 0; i < 30 && !cap.getVideoTracks().length; i++) await sleep(100)
-  if (!cap.getVideoTracks().length) { v.pause(); URL.revokeObjectURL(url); return toast('Não consegui ler o vídeo desse arquivo') }
+  if (!cap.getVideoTracks().length) { captura.fechar?.(); v.pause(); URL.revokeObjectURL(url); return toast('Não consegui ler o vídeo desse arquivo') }
   cap.getVideoTracks().forEach(t => { if ('contentHint' in t) t.contentHint = 'motion' })
   cap.getAudioTracks().forEach(t => { if ('contentHint' in t) t.contentHint = 'music' })
   v.pause()
@@ -2451,7 +2634,7 @@ async function shareFile(file) {
     actions?.share.send(shareMsg()); renderTile(selfId)
   }
   ;['pause','play','seeked','ratechange','ended'].forEach(event => v.addEventListener(event, onState))
-  publish(cap, { kind: 'arquivo', game: false, paused: true, preview, quality: 'auto', titulo: nomeDoArquivo(file.name) }, v, () => { v.pause(); clearInterval(subTimer); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url) })
+  publish(cap, { monitor: captura.monitor, kind: 'arquivo', game: false, paused: true, preview, quality: 'auto', titulo: nomeDoArquivo(file.name) }, v, () => { v.pause(); captura.fechar?.(); clearInterval(subTimer); v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url) })
   toast(`Projetando ${file.name}`)
   // o nome do arquivo diz o que é ("Severance S01E03", "Duna (2021)"): busca capa e nota e liga o acompanhante
   const nm = nomeDoArquivo(file.name), se = nm.match(/^(.*?)[\s._-]*S(\d{1,2})\s*E(\d{1,3})\b/i) || nm.match(/^(.*?)\s+(\d{1,2})x(\d{1,3})\b/)
@@ -2602,7 +2785,11 @@ const keyOf = id => id === selfId ? me.key : peers.get(id)?.key
 const tileVol = id => personGain(keyOf(id), 'movie')
 function applyTileVols() {
   tiles.forEach((t, id) => { if (t.gain) t.gain.gain.value = tileVol(id) })
-  if (myShare?.video) myShare.video.volume = Math.min(1, (prefs.master ?? 1) * movieLevel() * tileVol(selfId))
+  if (myShare?.video) {
+    const volume = Math.min(1, (prefs.master ?? 1) * movieLevel() * tileVol(selfId))
+    if (myShare.monitor) myShare.monitor.gain.value = volume
+    else myShare.video.volume = volume
+  }
 }
 function applyPrefs() {
   try { setChatFixo(!!prefs.chatFixo, true) } catch {}
@@ -2793,7 +2980,7 @@ const dbOf = an => {
 }
 const median = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1] }
 setInterval(() => {
-  if (!prefs.nudges || !mix.ac || mix.ac.state !== 'running') return
+  if ((!prefs.nudges && !prefs.nivelar) || !mix.ac || mix.ac.state !== 'running') return
   const now = Date.now()
   const movie = tiles.size && prefs.vol > 0 ? dbOf(mix.movieAn) : -120
   const voiceGain = 20 * Math.log10(Math.max(prefs.vvol, 1e-3))
@@ -2805,15 +2992,22 @@ setInterval(() => {
     const arr = voiceDb.get(id) || []
     arr.push(d); if (arr.length > 300) arr.shift()
     voiceDb.set(id, arr)
+    if (prefs.nivelar && arr.length>=6) {
+      const ganho=personGain(p.key,'voice')
+      const nivel=median(arr.slice(-32))-20*Math.log10(Math.max(.001,ganho))
+      mix.peer.get(id).normal.gain.setTargetAtTime(nivelIndividual(nivel),mix.ac.currentTime,.45)
+    }
     // filme x voz: o filme está bem mais alto do que quem fala agora?
     if (movie > -60) { movieLoud.push(movie - (d + voiceGain) > 8); if (movieLoud.length > 60) movieLoud.shift() }
   }
+  if (!prefs.nudges) return
   if (movieLoud.length >= 40 && movieLoud.filter(Boolean).length / movieLoud.length > .7 && (snooze.get('movie') || 0) < now) {
     movieLoud = []
     snooze.set('movie', now + 5 * 60e3)
     nudge('movie', 'O filme está abafando a conversa. Baixar o filme um pouco?', 'Baixar filme', () => { prefs.vol = Math.max(.1, +(prefs.vol * .7).toFixed(2)); applyPrefs(); savePrefs(); toast(`Filme em ${pct(prefs.vol)}`) })
   }
   // cada voz x as outras: alguém fala bem mais baixo que o resto?
+  if(prefs.nivelar) return
   const meds = [...voiceDb].filter(([id, a]) => a.length >= 50 && peers.has(id)).map(([id, a]) => [id, median(a)])
   if (meds.length < 2) return
   for (const [id, m] of meds) {
@@ -2828,28 +3022,37 @@ setInterval(() => {
 }, 250)
 
 /* ---------- Qualidade e estabilidade ---------- */
+const conexoes = new Map()
 async function tuneSenders() {
   const voiceTrack = mic?.stream.getAudioTracks()[0]
   const mine = [...(myShare?.stream.getTracks() || []), ...(voiceTrack ? [voiceTrack] : [])]
   if (!mine.length) return
   const game = !!myShare?.game
-  for (const [peerId, pc] of pcsOf()) for (const s of pc.getSenders()) {
+  const perfil=perfisVideo[myShare?.perfil] || (game?perfisVideo.jogo:perfisVideo.cinema)
+  const pcs=pcsOf()
+  const total=[...pcs.values()].filter(pc=>pc.getSenders().some(s=>s.track?.kind==='video' && mine.includes(s.track))).length
+  for (const [peerId, pc] of pcs) for (const s of pc.getSenders()) {
     if (!s.track || !mine.includes(s.track)) continue
     const p = s.getParameters()
     if (!p.encodings?.length) continue
     const video = s.track.kind === 'video'
     const quality = peerQuality.get(peerId) || myShare?.quality || 'auto'
     const height = s.track.getSettings().height || myShare?.video?.videoHeight || 1080
-    const scale = video && quality !== 'auto' ? Math.max(1, height / +quality) : 1
-    const want = video ? ({'480': 1400000, '720': 3500000, '1080': 6000000}[quality] || (game ? 8000000 : 6000000)) : s.track === voiceTrack ? 64000 : 192000
-    const fps = game ? 60 : 30
+    const rede=conexoes.get(peerId)
+    const want = video ? tetoVideo(perfil,qualidade,total,+limiteUpload.value||12,rede?.banda) : s.track === voiceTrack ? 64000 : 192000
+    const alvo = Math.min(perfil.altura, Number(quality)||1080, want<900000?480:want<2200000?720:1080)
+    const scale = video ? Math.max(1,height/alvo) : 1
+    const fps = rede?.cpu ? Math.min(perfil.fps,24) : perfil.fps
     const priority = video ? 'medium' : 'high'
     if (p.encodings[0].maxBitrate === want && (!video || p.encodings[0].maxFramerate === fps && p.encodings[0].scaleResolutionDownBy === scale)) continue
     Object.assign(p.encodings[0], { maxBitrate: want, priority, networkPriority: priority }, video ? { maxFramerate: fps, scaleResolutionDownBy: scale } : {})
-    if (video) p.degradationPreference = game ? 'maintain-framerate' : 'balanced'
+    if (video) p.degradationPreference = game ? 'maintain-framerate' : perfil.dica==='detail'?'maintain-resolution':'balanced'
     try { await s.setParameters(p) } catch {
-      delete p.degradationPreference
-      try { await s.setParameters(p) } catch {}
+      try {
+        const minimo=s.getParameters()
+        minimo.encodings[0].maxBitrate=want
+        await s.setParameters(minimo)
+      } catch {}
     }
   }
 }
@@ -2890,12 +3093,26 @@ async function checkStreams() {
   if (!room) return
   tuneReceivers(); tuneSenders()
   const pcs = pcsOf(), vids = voiceTrackIds()
+  const atual=room
+  const leituras=new Map()
+  await Promise.all([...pcs].map(async ([id,pc])=>{
+    const st=await pc.getStats().catch(()=>null)
+    if(!st || room!==atual || !peers.has(id)) return
+    leituras.set(pc,st)
+    const ant=conexoes.get(id)
+    const m=metricas(st,ant)
+    if(m.banda && ant?.banda) m.banda=ant.banda*.7+m.banda*.3
+    conexoes.set(id,m)
+  }))
+  if(room!==atual) return
+  for(const id of conexoes.keys()) if(!pcs.has(id)) conexoes.delete(id)
+  renderRede()
   for (const id of tiles.keys()) {
     const t = tiles.get(id)
     let info = null, bytes = 0, have = false
-    const list = id === selfId ? [...pcs.values()].slice(0, 1) : [pcs.get(id)].filter(Boolean)
+    const list = id === selfId ? [...pcs.values()] : [pcs.get(id)].filter(Boolean)
     for (const pc of list) {
-      const stats = await pc.getStats().catch(() => null)
+      const stats = leituras.get(pc)
       stats?.forEach(s => {
         if (id === selfId && s.type === 'outbound-rtp' && s.kind === 'video' && myShare?.stream.getVideoTracks().length) {
           have = true; bytes += s.bytesSent
@@ -2911,6 +3128,7 @@ async function checkStreams() {
     lastBytes.set(id, bytes)
     const mbps = prev != null ? Math.max(0, (bytes - prev) * 8 / 2 / 1e6) : 0
     t.q = have && info?.h ? `${info.h}p · ${Math.round(info.fps || 0)} fps · ${mbps.toFixed(1).replace('.', ',')} Mbps${info.lim === 'bandwidth' ? ' · rede limitando' : info.lim === 'cpu' ? ' · CPU limitando' : ''}` : ''
+    if(id!==selfId && peers.get(id)?.videoRemoto){t.q='LiveKit · adaptativo'; renderTile(id); continue}
     if (id !== selfId && info) qualidadeAuto(id, t, info)
     if (t.aqNivel) t.q += ` · automático ${AQ[t.aqNivel]}p`
     renderTile(id)
@@ -4410,6 +4628,7 @@ async function switchCanal(id, peloAdmin) {
     $('#chat .chat__head h2').textContent = 'Conversa da sala'; setIcon($('#chat .chat__head svg'), 'volume-2'); $('#chatInput').placeholder = 'Mensagem para a sala'
   }
   closePops()
+  fecharNuvem()
   // sai da sala atual
   clearInterval(presTimer); clearInterval(pollTimer); pollTimer = 0
   if (roomId && me.key) api('sala', { method: 'POST', body: { op: 'saiu', r: roomId, key: me.key } })
@@ -4420,7 +4639,7 @@ async function switchCanal(id, peloAdmin) {
   room = null; actions = null
   ;[...peers.keys()].forEach(dropVoice); peers.clear()
   ;[...shareInfo.keys()].forEach(k => removeTile(k, true)); shareInfo.clear()
-  srvPres.clear(); ghostWarned.clear()
+  srvPres.clear(); ghostWarned.clear(); atualizarDispositivos()
   banner = null; showBanner('')
   clearChat(); reactCount = 0; me.since = Date.now()
   salaLayout = defaultLayout()
@@ -4490,6 +4709,7 @@ function sairDaCall() {
 $('#btnSairCall').addEventListener('click', sairDaCall)
 async function leave(msg) {
   if (!room || document.body.classList.contains('locked')) return
+  fecharNuvem()
   const envio = avisarSaida()
   clearInterval(presTimer); clearInterval(pollTimer); pollTimer = 0
   if (roomId && me.key) api('sala', { method: 'POST', body: { op: 'saiu', r: roomId, key: me.key } })
@@ -4505,12 +4725,13 @@ async function leave(msg) {
   room = null; actions = null
   for (const id of [...voices.keys()]) dropVoice(id)
   for (const id of [...tiles.keys()]) removeTile(id,true)
-  peers.clear(); srvPres.clear(); shareInfo.clear()
+  peers.clear(); srvPres.clear(); shareInfo.clear(); atualizarDispositivos()
   try { anterior?.leave() } catch {}
   liberarSala?.(); liberarSala = null
 }
 $('#logout').addEventListener('click', logout)
 async function logout() {
+  fecharNuvem()
   if (room) { somDespedida(); micOff(); await avisarSaida() }
   if (conta?.token) await api('conta', { method: 'POST', body: { op: 'sair', t: conta.token } })
   clearTimeout(prefsTimer)
@@ -4644,12 +4865,19 @@ audioMenu.innerHTML = `<header class="audio-menu__head"><span class="audio-menu_
 <div class="audio-menu__output"><label class="audio-menu__field" title="Escolha o fone ou a caixa de som"><span><svg data-icon="headphones"></svg>Saída</span><select id="audioOutput" aria-label="Saída de som"></select></label><button type="button" class="audio-menu__test" id="testOutput" title="Testar saída" aria-label="Testar saída"><svg data-icon="volume-2"></svg></button></div>
 <label class="check" title="A posição de cada pessoa na sala dá direção à voz"><svg data-icon="headphones"></svg><span><b>Espacial</b></span><input id="audioSpatial" type="checkbox"></label>
 <label class="audio-menu__field" title="Preservar voz evita cortar falas baixas"><span><svg data-icon="mic"></svg>Perfil</span><select id="voiceProfile"><option value="balanced">Preservar voz</option><option value="strong">Ruído intenso · vento</option><option value="native">Nativo · navegador</option><option value="raw">Sem filtros</option><option value="custom">Manual</option></select></label>
-<label class="audio-menu__field" id="noiseEngineField" title="Escolha o processador de supressão de ruído"><span><svg data-icon="sliders-horizontal"></svg>Ruído</span><select id="noiseEngine"><option value="rnnoise">RNNoise</option><option value="gtcrn">GTCRN · mais forte</option><option value="browser">Navegador</option><option value="off">Desligado</option></select></label>
+<label class="audio-menu__field" id="noiseEngineField" title="Escolha o processador de supressão de ruído"><span><svg data-icon="sliders-horizontal"></svg>Ruído</span><select id="noiseEngine"><option value="rnnoise">RNNoise</option><option value="gtcrn">GTCRN · mais forte</option><option id="perfilKrisp" value="krisp" disabled>Krisp · LiveKit</option><option value="browser">Navegador</option><option value="off">Desligado</option></select></label>
 <small id="vozAtiva" role="status" hidden></small>
 <div class="audio-menu__meter" title="Nível do sinal do microfone"><svg data-icon="mic"></svg><meter id="micLevel" aria-label="Nível do microfone" min="-75" max="0" low="-45" high="-10" optimum="-20" value="-75"></meter><small id="micLevelText">Mudo</small></div>
 <div class="mic-test"><button type="button" id="testMic" data-state="idle" title="Gravar 3 segundos com os filtros atuais e ouvir só neste fone" aria-label="Testar microfone">
 <span class="mic-test__dial"><svg class="mic-test__ring" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" pathLength="100"/></svg><span id="micTestGlyph"></span></span>
 <span class="mic-test__copy"><b id="micTestTitle">Teste de voz</b><small id="micTestStatus" role="status">3s · só você</small></span><span id="micTestAction" aria-hidden="true"></span></button></div>
+<div class="voz-painel">
+<label class="check"><span>Detectar fala com Silero</span><input type="checkbox" id="vozIA"></label>
+<label class="check"><span>Equilibrar volumes</span><input type="checkbox" id="nivelar"></label>
+<label class="check"><span>Baixar filme durante a fala</span><input type="checkbox" id="vozDuck"></label>
+<details id="saudeCall"><summary>Qualidade da conexão</summary><div id="saudeLista"></div></details>
+<button type="button" id="retomarAudio">Reconectar áudio</button>
+</div>
 <details id="voiceAdvanced"><summary><svg data-icon="sliders-horizontal"></svg>Ajustes</summary>
 <label class="audio-menu__range" title="Aumenta ou reduz o volume captado antes dos filtros"><span>Ganho <output id="inputGainOut"></output></span><input id="inputGain" aria-label="Ganho de entrada" type="range" min="-12" max="18" step="1"></label>
 <label class="audio-menu__range" title="Remove vibrações e graves abaixo desta frequência"><span>Graves <output id="highpassOut"></output></span><input id="highpass" aria-label="Corte de graves" type="range" min="0" max="180" step="10"></label>
@@ -4661,7 +4889,45 @@ audioMenu.innerHTML = `<header class="audio-menu__head"><span class="audio-menu_
 </details>`
 audioMenu.querySelectorAll('svg[data-icon]').forEach(svg => setIcon(svg, svg.dataset.icon))
 theater.append(audioMenu)
+function renderRede(){
+  if(!$('#saudeCall')?.open || audioMenu.hidden)return
+  const itens=[]
+  let soma=0
+  for(const [id,p] of peers){
+    if(!p.key || p.key===me.key)continue
+    const m=conexoes.get(id)
+    soma+=m?.upload||0
+    const dado=(n,s)=>Number.isFinite(n)?(Math.round(n*10)/10)+s:'—'
+    itens.push(el('section',{},el('b',{textContent:p.name+' · '+(!m?'Conectando':m.cpu?'CPU alta':m.travou?'Vídeo travou':m.ruim?'Oscilando':'Conectado')}),
+      el('small',{textContent:'Ida e volta '+dado(m?.rtt??p.rtt,' ms')+' · Jitter '+dado(m?.jitter,' ms')}),
+      el('small',{textContent:'Perda '+dado(m?.perda,'%')+' · Áudio reconstruído '+dado(m?.reconstruido,'%')})))
+  }
+  $('#saudeLista').replaceChildren(el('section',{},el('small',{textContent:nuvem?'LiveKit + conexão direta':'Conexão direta'}),el('b',{textContent:'Envio direto · '+(soma/1e6).toFixed(2)+' Mbps'}),
+    el('small',{textContent:itens.length?'— indica medição indisponível':'Aguardando outros participantes'})),...itens)
+}
+$('#saudeCall').ontoggle=()=>{renderRede();clampAudioMenu()}
+$('#vozIA').onchange=async e=>{prefs.vad=e.target.checked;savePrefs();await restartMic()}
+$('#nivelar').onchange=e=>{
+  prefs.nivelar=e.target.checked;savePrefs()
+  if(!prefs.nivelar)for(const {normal} of mix.peer.values())normal.gain.setTargetAtTime(1,mix.ac.currentTime,.1)
+}
+$('#vozDuck').onchange=e=>{prefs.duck=e.target.checked;savePrefs();updateDucking()}
+$('#retomarAudio').onclick=async()=>{
+  if(me.soJogar)return toast('Entre na call para reconectar o áudio.')
+  const ac=audioCtx()
+  try {
+    await ac.resume()
+    await recuperarAudio()
+    if(mic)await restartMic()
+    else await micOn(false,true)
+    toast(mic?'Áudio reconectado':'Verifique a permissão do microfone.')
+  } catch {toast('Não consegui retomar o áudio. Verifique o dispositivo.')}
+}
 function renderVoiceOptions() {
+  $('#vozIA').checked=prefs.vad!==false
+  $('#nivelar').checked=!!prefs.nivelar
+  $('#vozDuck').checked=!!prefs.duck
+  renderRede()
   const settings = cleanVoice(prefs.voiceSettings)
   $('#voiceProfile').value = prefs.voiceProfile
   $('#noiseEngine').value = settings.engine
@@ -5103,7 +5369,7 @@ theater.addEventListener('click', e => { if (Date.now() - wokeAt < 500) { e.stop
 let pttDown = false, capturingKey = false
 $('#pttKey').addEventListener('click', () => { capturingKey = true; $('#pttKey').textContent = 'Aperte…' })
 document.querySelectorAll('input[name=vmode]').forEach(r => r.addEventListener('change', () => {
-  prefs.vmode = r.value; savePrefs(); applyPrefs()
+  prefs.vmode = r.value; savePrefs(); applyPrefs(); restartMic()
   toast(r.value === 'ptt' ? `Segure ${prefs.pttLabel} para falar` : 'Microfone aberto')
 }))
 document.addEventListener('keydown', e => {
@@ -5874,7 +6140,9 @@ function playVoice(stream, peerId) {
   const src = ac.createMediaStreamSource(stream), g = ac.createGain()
   const an = ac.createAnalyser(); an.fftSize = 1024
   src.connect(g)
-  const spatialGraph = createSpatialVoice(ac, g, mix.voice)
+  const normal = ac.createGain()
+  g.connect(normal)
+  const spatialGraph = createSpatialVoice(ac, normal, mix.voice)
   g.connect(an)
   const track = stream.getAudioTracks()[0]
   const atualizar = () => { if (voices.get(peerId) === a) applyPeerVols() }
@@ -5889,20 +6157,20 @@ function playVoice(stream, peerId) {
     a.pause(); a.srcObject = null; a.remove()
   }
   voices.set(peerId, a)
-  mix.peer.set(peerId, { src, g, an, spatialGraph })
+  mix.peer.set(peerId, { src, g, an, normal, spatialGraph })
   applyPeerVols(); updatePans()
   setTimeout(tuneReceivers, 500)
 }
 function dropVoice(id) {
   voices.get(id)?.limpar(); voices.delete(id)
   const p = mix.peer.get(id)
-  if (p) { p.src.disconnect(); p.g.disconnect(); p.an?.disconnect(); p.spatialGraph?.disconnect(); mix.peer.delete(id); applyPeerVols() }
+  if (p) { p.src.disconnect(); p.g.disconnect(); p.normal.disconnect(); p.an?.disconnect(); voiceDb.delete(id); p.spatialGraph?.disconnect(); mix.peer.delete(id); applyPeerVols() }
 }
 let rnWasm = null, gtWasm = null
 function enviaMicrofone(id) {
   const p = peers.get(id)
-  if (!mic || me.soJogar || !p?.key || p.soJogar || p.key === me.key) return
-  room?.addStream(mic.stream, { target: id, metadata: { voice: 1 } })
+  if (!mic || me.soJogar || !p?.key || p.soJogar || p.key === me.key || (sus && sus.key!==p.key) || p.recebeVoz) return
+  room?.addStream(mic.stream, { target: id, metadata: { voice: 1, privada: !!sus } })
 }
 async function micOn(fromEntry, preserveMute = false) {
   if (!me.key || me.soJogar || document.querySelector('.escolhe:not(.sai)')) return
@@ -5912,7 +6180,7 @@ async function micOn(fromEntry, preserveMute = false) {
   try {
     raw = await navigator.mediaDevices.getUserMedia({ audio: {
       ...(prefs.mic ? { deviceId: { ideal: prefs.mic } } : {}),
-      echoCancellation: !!prefs.voiceSettings.echo, noiseSuppression: prefs.voiceSettings.engine === 'browser', autoGainControl: !!prefs.voiceSettings.agc, voiceIsolation: false, channelCount: 1,
+      echoCancellation: !!prefs.voiceSettings.echo, noiseSuppression: prefs.voiceSettings.engine === 'browser' || (prefs.voiceSettings.engine==='krisp' && $('#perfilKrisp').disabled), autoGainControl: !!prefs.voiceSettings.agc, voiceIsolation: false, channelCount: 1,
     } })
   } catch {
     if (generation !== micGeneration || me.soJogar) return
@@ -5932,7 +6200,7 @@ async function micOn(fromEntry, preserveMute = false) {
   src.connect(inputGain)
   let clean = inputGain
   if (settings.highpass > 0) { inputGain.connect(highpass); clean = highpass }
-  let processor = null, effectiveEngine = settings.engine
+  let processor = null, effectiveEngine = settings.engine==='krisp' && $('#perfilKrisp').disabled?'browser':settings.engine
   if (settings.engine === 'gtcrn') {
     try {
       gtWasm ||= await loadGtcrn({ url: 'vendor/nsup/gtcrn.wasm' })
@@ -5963,11 +6231,15 @@ async function micOn(fromEntry, preserveMute = false) {
     const nivel = new DynamicsCompressorNode(ac, { threshold:-18, knee:8, ratio:2, attack:.012, release:.18 })
     sinal = clean.connect(nivel)
   }
+  let porta=null
   if (settings.gate && prefs.vmode !== 'ptt') {
-    const espera = ac.createDelay(.05)
-    espera.delayTime.value = .025
-    sinal = sinal.connect(espera)
+    try {
+      await ac.audioWorklet.addModule(new URL('./core/porta-voz.js',import.meta.url))
+      porta=new AudioWorkletNode(ac,'porta-voz',{channelCount:1,outputChannelCount:[1],processorOptions:settings})
+      sinal=sinal.connect(porta)
+    } catch { porta=null }
   }
+  if (generation!==micGeneration) {raw.getTracks().forEach(t=>t.stop());ac.close();return}
   const gate = ac.createGain()
   gate.gain.value = 0
   const dest = ac.createMediaStreamDestination()
@@ -5994,17 +6266,18 @@ async function micOn(fromEntry, preserveMute = false) {
     const ptt = prefs.vmode === 'ptt'
     const live = !me.muted && (!ptt || pttDown || !!sus) // sussurrando, o aperte-para-falar não precisa da tecla
     if (db > settings.threshold) previewLastLoud = now
-    const previewOpen = gateIsOpen({ live: true, pushToTalk: ptt, enabled: settings.gate, db, threshold: settings.threshold, now, lastLoud: previewLastLoud, hold: settings.hold })
+    const previewOpen = gateIsOpen({ live: true, pushToTalk: ptt, enabled: settings.gate && !porta, db, threshold: settings.threshold, now, lastLoud: previewLastLoud, hold: settings.hold })
     if (previewOpen !== previewAberto) {
       previewAberto = previewOpen
       previewGate.gain.setTargetAtTime(previewOpen ? 1 : 0, ac.currentTime, previewOpen ? .005 : .12)
     }
-    const loud = live && db > settings.threshold
+    const ia=mic?.ultimaAnalise && now-mic.ultimaAnalise<350
+    const loud = live && (ia ? now-mic.falaIA<180 : db>settings.threshold)
     if (loud) lastLoud = now
     voiced = loud ? voiced + 1 : 0
     if (voiced >= 6) lastVoice = now
     // No modo aberto, o perfil define o tempo de espera.
-    const shouldOpen = gateIsOpen({ live, pushToTalk: ptt, enabled: settings.gate, db, threshold: settings.threshold, now, lastLoud, hold: settings.hold })
+    const shouldOpen = gateIsOpen({ live, pushToTalk: ptt, enabled: settings.gate && !porta, db, threshold: settings.threshold, now, lastLoud, hold: settings.hold })
     if (shouldOpen !== open) {
       open = shouldOpen
       gate.gain.setTargetAtTime(open ? 1 : 0, ac.currentTime, open ? 0.005 : 0.12)
@@ -6016,14 +6289,22 @@ async function micOn(fromEntry, preserveMute = false) {
   if ('contentHint' in out) out.contentHint = 'speech'
   out.enabled = !(preserveMute || (fromEntry && !!prefs.entryMuted))
   mic = { stream: dest.stream, raw, ctx: ac, timer, settings, effectiveEngine, analyser: an, gate, processor, testStream: previewDest.stream }
+  mic.porta=porta
+  if (prefs.vad !== false && settings.engine!=='off') {
+    const atual=mic
+    detectarFala(atual).catch(()=>{}).finally(()=>{if(mic===atual)renderMic()})
+  }
   const faixaMic = raw.getAudioTracks()[0]
   faixaMic.addEventListener('ended', () => {
     if (mic?.raw !== raw) return
     micOff()
+    recuperandoMic=prefs.mic
     setMuted(true, true)
+    setTimeout(recuperarAudio,1200)
     toast('Microfone desconectado. Escolha uma entrada ou aperte M para reconectar.', 6500)
   }, { once:true })
-  for (const id of peers.keys()) enviaMicrofone(id)
+  if(!sus)nuvem?.voz(mic.effectiveEngine==='krisp')
+  for (const [id,p] of peers){p.recebeVoz=false;enviaMicrofone(id)}
   cortaOutros() // sussurrando: o microfone novo também só vai para quem ouve
   setTimeout(tuneSenders, 1500)
   $('#micModal').hidden = true
@@ -6031,10 +6312,14 @@ async function micOn(fromEntry, preserveMute = false) {
   listDevices()
 }
 function micOff() {
+  recuperandoMic=''
   stopMicTest(false)
   micGeneration++
   if (!mic) return
   clearInterval(mic.timer)
+  nuvem?.voz(null)
+  mic.detector?.destroy().catch(()=>{})
+  mic.porta?.disconnect()
   devolveEnvio(sus?.cortados) // o Trystero só acha (e tira) as faixas que estão no lugar
   try { room?.removeStream(mic.stream) } catch {}
   mic.raw.getTracks().forEach(t => t.stop())
@@ -6049,6 +6334,7 @@ function setMuted(m, quiet) {
   me.muted = m
   setTimeout(renderLateral, 0)
   mic?.stream.getAudioTracks().forEach(t => { t.enabled = !m })
+  nuvem?.habilitar(!m && !sus)
   if (m && me.speaking) { me.speaking = false; actions?.spk.send(false) }
   if (changed && !quiet) sfx(m ? 'mutar' : 'desmutar')
   sendHello(); renderSeats(); renderMic()
@@ -6058,10 +6344,10 @@ function renderMic() {
   if (status) {
     status.hidden = !mic
     if (mic) {
-      const nomes = { rnnoise:'RNNoise', gtcrn:'GTCRN', browser:'Navegador', off:'Desligada' }
+      const nomes = { krisp:!$('#perfilKrisp').disabled?'Krisp solicitado · LiveKit':'Navegador', rnnoise:'RNNoise', gtcrn:'GTCRN', browser:'Navegador', off:'Desligada' }
       const captura = mic.raw.getAudioTracks()[0]?.getSettings()
       const ativo = mic.effectiveEngine === 'browser' && captura?.noiseSuppression === false ? 'Indisponível' : nomes[mic.effectiveEngine]
-      status.textContent = 'Supressão · ' + ativo + (mic.settings.engine !== mic.effectiveEngine ? ' (alternativa)' : '')
+      status.textContent = 'Supressão · ' + ativo + (mic.settings.engine !== mic.effectiveEngine ? ' (alternativa)' : '') + (mic.detector?' · Silero ativo':'')
     }
   }
   const b = $('#btnMic')
@@ -6119,7 +6405,10 @@ async function sussurrar(key, modo = 'fixo') {
   if (!peersDaKey(key).length) return toast(`${nomeDe(key)} não está conectado agora`)
   if (sus) paraSussurro(true)
   if (me.deaf) setDeaf(false, true)
+  // Uma faixa privada nunca passa pelo servidor de mídia.
+  nuvem?.voz(null)
   sus = { key, nome: nomeDe(key), modo, cortados: new Map(), mutado: me.muted || !mic, timer: setInterval(cortaOutros, 1000) }
+  for (const id of peersDaKey(key))rotaMidia(id,'voz',false)
   // quem já me via falando para de ver; quem ouve passa a ver
   if (me.speaking) { actions?.spk.send(false); enviaFala(true) }
   cortaOutros()
@@ -6137,7 +6426,11 @@ function paraSussurro(trocando) {
   if (s.mutado && !trocando) setMuted(true, true)
   // espera o portão fechar (~250 ms) antes de devolver a voz para a sala: o fim do sussurro não vaza
   setTimeout(() => { devolveEnvio(s.cortados); if (sus) cortaOutros(); else if (me.speaking) actions?.spk.send(true) }, s.mutado || trocando ? 0 : 250)
-  if (!trocando) actions?.sus.send({ on: false })
+  if (!trocando) {
+    actions?.sus.send({ on: false })
+    const atual=mic
+    setTimeout(()=>{if(!sus && atual && mic===atual)nuvem?.voz(mic,mic.effectiveEngine==='krisp')},300)
+  }
   renderSussurro(); renderSeats()
 }
 

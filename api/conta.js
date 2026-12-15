@@ -1,3 +1,4 @@
+import { entradaLiveKit } from './_livekit.js'
 import { carteira, atualizar } from '../public/core/pipocas.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { redis, json, readBody } from './_redis.js'
@@ -76,6 +77,10 @@ export default async function handler(req, res) {
     }
     const c = await dono(b.t)
     if (!c) return json(res, 403, { error: 'conta' })
+    if (b.op === 'midia') {
+      if (b.canal && !await redis('HEXISTS','canais',b.canal)) return json(res,404,{error:'canal'})
+      return json(res,200,{acesso:entradaLiveKit(b.canal),krisp:process.env.LIVEKIT_KRISP==='1'})
+    }
     if (b.op === 'pipocas') {
       const chave = 'pipocas:' + c.key
       // Evita débito duplicado se dois dispositivos comprarem ao mesmo tempo.

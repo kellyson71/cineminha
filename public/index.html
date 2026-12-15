@@ -243,7 +243,9 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
             <span class="sharemenu__lbl"><svg data-icon="users"></svg>Assistir junto, sem transmitir</span>
             <form id="midiaForm" class="midia-form" autocomplete="off"><input id="midiaUrl" placeholder="Link do YouTube (Spotify vai para a rádio)" inputmode="url"><button type="submit" class="btn btn--primary btn--icon" title="Abrir para todos"><svg data-icon="play"></svg></button></form>
           </div>
-          <label title="60 fps e o mínimo de atraso" class="check"><input type="checkbox" id="gameMode"><span><b>Modo jogo</b></span></label>
+          <label class="perfil-tela">Perfil<select id="perfilTela"><option value="cinema">Cinema · 30 fps</option><option value="jogo">Jogo · 60 fps</option><option value="texto">Apresentação · 12 fps</option><option value="leve">Economia · 720p</option></select></label>
+          <label class="perfil-tela">Upload<select id="limiteUpload"><option value="4">Até 4 Mbps</option><option value="8">Até 8 Mbps</option><option value="12">Até 12 Mbps</option><option value="25">Até 25 Mbps</option><option value="50">Até 50 Mbps</option></select></label>
+
           <label title="Som do PC: escolha “Monitor of Cineminha · Filme”" class="sel"><span><b>Som extra</b></span><select id="extraAudio"><option value="">Nenhum</option></select></label>
         </div>
       </div>
