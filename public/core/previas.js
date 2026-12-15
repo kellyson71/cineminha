@@ -1,3 +1,4 @@
+import {cenaPet,cenasPet} from './repertorio.js'
 import {itens} from './pipocas.js'
 import {pets,cadeiras,brincadeiras,sons,vitorias,derrotas} from './catalogo-sala.js'
 import {figura,vestir} from './poltronas.js'
@@ -16,12 +17,69 @@ let tocando,ac,fonte,versao=0
 function parar(){
   versao++
   fonte?.stop()
+  voz.onended=parar
   voz.pause()
+  document.querySelector('.papo .falando')?.classList.remove('falando')
   tocando?.setAttribute('aria-pressed','false')
   tocando=null
 }
 voz.onended=parar
 document.querySelector('#parar').onclick=parar
+function laboratorio(){
+  criar(main,'h2','Papo de pets').id='papo'
+  const palco=criar(main,'div','','papo')
+  const opcoes=criar(palco,'div','','papo-opcoes')
+  const elenco=itens.filter(i=>i.tipo==='Companhia')
+  function selecao(nome,lista){
+    const label=criar(opcoes,'label',nome)
+    const select=criar(label,'select')
+    for(const item of lista)criar(select,'option',item.nome).value=item.id
+    select.onchange=atualizar
+    return select
+  }
+  const cena=selecao('Situação',[{id:'dupla',nome:'Conversa em dupla'},...cenasPet.filter(c=>!['pergunta','resposta'].includes(c.id))])
+  const primeiro=selecao('Seu pet',elenco),segundo=selecao('Pet do amigo',elenco)
+  primeiro.value='papagaio'
+  segundo.value='capivara'
+  const falantes=criar(palco,'div','','papo-elenco')
+  const tocar=criar(palco,'button','▶ Ouvir conversa')
+  const dica=criar(palco,'p')
+  const linha=(pet,nome)=>{
+    const bloco=criar(falantes,'div')
+    bloco.append(figura(pet))
+    const texto=criar(bloco,'div')
+    criar(texto,'small',itens.find(i=>i.id===pet).nome)
+    criar(texto,'span',cenaPet[nome].linhas[pet])
+    return {bloco,src:'sounds/pets/'+pet+'-'+cenaPet[nome].indice+'.mp3'}
+  }
+  let fila
+  function atualizar(){
+    parar()
+    const dupla=cena.value==='dupla'
+    segundo.parentElement.hidden=!dupla
+    falantes.replaceChildren()
+    fila=dupla?[linha(primeiro.value,'pergunta'),linha(segundo.value,'resposta')]:[linha(primeiro.value,cena.value)]
+    tocar.textContent=dupla?'▶ Ouvir conversa':'▶ Ouvir fala'
+    dica.textContent=dupla?'Na terceira derrota seguida, um pet pede uma segunda opinião. Você também pode clicar na poltrona de um amigo com pet ou escrever “pets, conversem”.':'Escolha outro pet para ouvir a versão dele.'
+  }
+  atualizar()
+  tocar.onclick=()=>{
+    parar()
+    const v=versao
+    let i=0
+    function proxima(){
+      if(versao!==v)return
+      const fala=fila[i++]
+      if(!fala)return parar()
+      for(const f of fila)f.bloco.classList.toggle('falando',f===fala)
+      voz.src=fala.src
+      voz.onended=proxima
+      voz.play().catch(()=>{if(v===versao){parar();dica.textContent='Não deu para tocar. Tente novamente.'}})
+    }
+    proxima()
+  }
+}
+laboratorio()
 for(const [chave,titulo,ids] of [
   ['pets','Os donos da sala',[...pets,'coruja']],['cadeiras','Poltronas',cadeiras],
   ['itens','Brincadeiras',brincadeiras],['sons','Chegadas e despedidas',sons],

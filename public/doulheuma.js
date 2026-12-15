@@ -367,6 +367,7 @@ export function criaDouLheUma(ctx) {
     chegou = Date.now()
     const antes = V
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n))
+    ctx.turnoPet?.(v)
     if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (v?.tema && (v.fase === 'lance' || v.fase === 'lista')) guardaVisto(v.tema.txt)

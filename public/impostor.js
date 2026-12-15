@@ -484,6 +484,7 @@ export function criaImpostor(ctx) {
     if (v?.rodada !== antes?.rodada) delete estado.palavra
     if (v?.rodada !== antes?.rodada || v?.r?.nPerg !== antes?.r?.nPerg) { delete estado.bilhete; delete estado.ideia }
     if (v?.fase !== antes?.fase) { espiaAdmin = false; rascunho = '' }
+    ctx.turnoPet?.(v)
     if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     const evs = v ? v.ev.filter(e => e.n > ultEv) : []

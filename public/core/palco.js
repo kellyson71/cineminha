@@ -1,3 +1,4 @@
+import {cenasPet} from './repertorio.js'
 import {figura} from './poltronas.js'
 import {falas,indicesFala} from './falas-pets.js'
 import {gravacoes,sons} from './catalogo-sala.js'
@@ -27,18 +28,22 @@ export function pararFala(){
   fala=null
 }
 export function pararPrevia(){if(fala?.palco)pararFala()}
-export async function falar(id,n,palco,audio){
+export async function falar(id,n,palco,audio,depois){
   pararFala()
   const balao=document.createElement('div'), texto=document.createElement('span')
-  texto.textContent=falas[id][n]
+  texto.textContent=falas[id][n]??cenasPet.find(c=>c.indice===n)?.linhas[id]
   balao.className='fala-pet'
   balao.setAttribute('role','status')
   balao.append(figura(id),texto)
   ;(palco||raiz()).append(balao)
   const atual=fala={balao,palco}
-  const fim=()=>{if(fala===atual)pararFala()}
+  const fim=()=>{
+    if(fala!==atual)return
+    pararFala()
+    depois?.()
+  }
   setTimeout(fim,7000)
-  if(!audio)return
+  if(!audio){setTimeout(fim,3700);return}
   try{
     const [ac,saida]=audio
     const res=await fetch(new URL('../sounds/pets/'+id+'-'+n+'.mp3',import.meta.url))
@@ -48,7 +53,7 @@ export async function falar(id,n,palco,audio){
     voz.buffer=buffer
     voz.connect(saida)
     voz.start()
-    setTimeout(fim,Math.max(3900,buffer.duration*1000+650))
+    setTimeout(fim,Math.max(depois?2300:3900,buffer.duration*1000+(depois?220:650)))
     return voz
   }catch{balao.title='Áudio indisponível'}
 }

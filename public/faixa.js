@@ -712,6 +712,7 @@ export function criaFaixa(ctx) {
     return el('img', { className: 'fx-ic' + (tipo === 'baixo' ? ' fx-ic--baixo' : ''), src: `${BASE}icones/${c}.${vivo && ANIMADO.has(c) ? 'webp' : 'svg'}`, alt: '', draggable: false })
   }
   function render() {
+    ctx.turnoPet?.(S)
     if (S?.fase === 'fim') ctx.premiar?.(S)
     tela.classList.toggle('faixa--on', !!S)
     ctx.onAtivo?.(!!S)

@@ -26,9 +26,13 @@ article small{display:block;margin:12px 0 4px;color:var(--a)}article p{min-heigh
 select{border:1px solid #ffffff24;font:inherit;color:#ffe4ae;background:#242532;border-radius:12px;padding:10px 14px;margin:0 0 18px}
 #pets{margin-bottom:12px}section:has(article[hidden]){grid-template-columns:minmax(0,580px)}
 @media(max-width:640px){nav button{position:sticky;right:0;background:#302632}nav>div{font-size:13px;gap:4px}a,button{padding:9px}}
+.papo{padding:clamp(14px,3vw,30px);border-radius:22px;background:radial-gradient(ellipse at 95% 0,#3c2946,transparent 65%),#191923;border:1px solid #ffffff17}
+.papo-opcoes,.papo-elenco{display:flex;flex-wrap:wrap;gap:15px}.papo label{flex:1;min-width:155px;color:#d7c6e0;font-weight:600;font-size:13px}
+.papo select{display:block;margin:6px 0 0;width:100%;font-size:15px}.papo-elenco{margin:20px 0}.papo-elenco>div{display:flex;gap:12px;flex:1 1 300px;align-items:center;padding:15px;border-radius:16px;background:#0f0e18aa;border:1px solid #fff1;transition:background .25s}
+.papo-elenco>div.falando{background:#3a2e29;border-color:#ffcd86}.papo-elenco i{width:clamp(68px,8vw,100px);flex:none}.papo-elenco span{display:block;margin-top:5px;font-size:17px}.papo button{background:#ffcf85;color:#25142d;font-weight:750}.papo p{display:inline-block;margin:10px 12px 0;font-size:13px}
 </style>
-<header><small>Cineminha &nbsp; / &nbsp; Bastidores</small><h1>Teste de elenco</h1><p>9 companheiros e 126 falas. Escolha uma frase para ouvir. As prévias são só suas e não gastam pipocas.</p></header>
-<nav><div><a href="#pets">Pets</a><a href="#cadeiras">Poltronas</a><a href="#itens">Brincadeiras</a><a href="#sons">Sons</a><a href="#final">Resultados</a><button id="parar">Parar</button></div></nav>
+<header><small>Cineminha &nbsp; / &nbsp; Bastidores</small><h1>Teste de elenco</h1><p>9 companheiros e 252 falas. Escolha uma frase para ouvir. As prévias são só suas e não gastam pipocas.</p></header>
+<nav><div><a href="#papo">Duplas</a><a href="#pets">Pets</a><a href="#cadeiras">Poltronas</a><a href="#itens">Brincadeiras</a><a href="#sons">Sons</a><a href="#final">Resultados</a><button id="parar">Parar</button></div></nav>
 <main></main>
 <script type="module" src="core/previas.js"></script>
 </html>

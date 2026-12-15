@@ -363,6 +363,7 @@ export function criaAmigosDeBosta(ctx) {
   function aplica(v) {
     const antes = V
     if (v && (!antes || antes.id !== v.id)) ultEv = Math.max(0, ...v.ev.map(e => e.n), 0)
+    ctx.turnoPet?.(v)
     if (v?.fase === 'fim' || v?.fase === 'resultado') ctx.premiar?.(v)
     V = v
     if (v) v.recebido = Date.now()

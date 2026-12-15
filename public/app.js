@@ -1,3 +1,6 @@
+import {gatilho,pendencia,relogioPet,sequencia} from './core/interacoes-pets.js'
+import {escutaPet} from './core/escuta-pets.js'
+import {cenaPet,indiceCena} from './core/repertorio.js'
 import {brincadeiras,podeBrincar,nomeItem,entradas,saidas,vitorias,derrotas} from './core/catalogo-sala.js'
 import {falas} from './core/falas-pets.js'
 import {pararFala,pararPrevia,falar,escolherFala,efeito,somItem,passeio,reagirPet,fotoTurma} from './core/palco.js'
@@ -274,7 +277,7 @@ const clube = criarClube({ me, el,
   boneco:()=>basePadrao(person(me.key)),
   mao:meuEncaixe,
   amigos:()=>PEOPLE.some(p=>p.id===me.key)?PEOPLE.filter(p=>p.id!==me.key && !p.ausente):[],
-  equipou:ids=>{me.aderecos=ids;sendHello();renderSeats()},
+  equipou:ids=>{me.aderecos=ids;sendHello();renderSeats();if(escutarFrases)escutaLocal.iniciar()},
   resultadoLocal,testarItem,pararFala:pararPrevia,
  loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name), som:()=>{ const ac = audioCtx(); return [ac, mix.jogo] },
   chamar:pedido=>api('conta',{ method:'POST',body:{ op:'pipocas', t:conta?.token, pedido } }) })
@@ -989,7 +992,7 @@ async function start(pw) {
     if (sus) { cortaOutros(); if (h.key === sus?.key) actions.sus.send({ on: true, para: sus.key, id:sus.id }, { target: peerId }) }
     const voltou = sumindo.has(d.key)
     if (voltou) { clearTimeout(sumindo.get(d.key).timer); sumindo.delete(d.key); avisouVolta.delete(d.key) }
-    if (voltou) toast(name + ' reconectou', 1800)
+    if (voltou) {toast(name + ' reconectou', 1800);cenaLocal('volta')}
     if (isNew) voltaFim()
     else if (mudouVoz && h.key !== me.key) {
       sysMsg(name + (h.soJogar ? ' saiu da call e continua na sala' : ' entrou na call'))
@@ -2024,6 +2027,7 @@ function ctxJogo(id) {
   const tela = el('div', { className: J.tela, id: J.tela + 'Tela' }); $('#screenInner').append(tela)
   return {
     $, el, icon, toast, sysMsg, me, tela,
+    turnoPet:v=>vezPet.atualizar(id,pendencia(id,v,me.key)),
     premiar: v => clube.premiar(id, v),
     provarAdmin: async d => me.admin && (await api('conta', { method: 'POST', body: { op: 'autorizarMesa', d, t: conta?.token, senha: admTok } }))?.prova,
     validarAdmin: async d => (await api('conta', { method: 'POST', body: { op: 'validarMesa', d } }))?.ok,
@@ -4940,6 +4944,10 @@ function sairDaCall() {
 $('#btnSairCall').addEventListener('click', sairDaCall)
 async function leave(msg) {
   ursoCom=null
+  seriePet=proximaCena=duplaApos=0
+  escutarFrases=false
+  escutaLocal.parar()
+  vezPet.limpar()
   pararFala()
   if (!room || document.body.classList.contains('locked')) return
   fecharNuvem()
@@ -5408,7 +5416,10 @@ function renderSetPrefs() {
       setToggle('Cenário da loja','Usar o fundo equipado na sala de espera',()=>prefs.cenario!==false,v=>{prefs.cenario=v;iluminar()}),
       setToggle('Sessão da madrugada','Luz baixa das 00h30 às 6h, no seu horário local',()=>prefs.noite!==false,v=>{prefs.noite=v;iluminar()}),
       setToggle('Voz dos pets','Só você ouve seu pet. O balão continua visível.',()=>prefs.vozPet!==false,v=>{prefs.vozPet=v;pararFala()}),
-      setToggle('Humor sem filtro','Inclui palavrões nas derrotas',()=>prefs.acido!==false,v=>{prefs.acido=v;pararFala()}),
+      setToggle('Comentários dos pets','Sua vez, chat da sala, sequências e brincadeiras',()=>prefs.cenasPet!==false,v=>{prefs.cenasPet=v;pararFala();escutaLocal.iniciar()}),
+      setToggle('Conversas entre pets','Seu pet pode puxar papo com o de um amigo',()=>prefs.duplasPet!==false,v=>{prefs.duplasPet=v;pararFala()}),
+      opcaoEscuta(),
+      setToggle('Humor sem filtro','Inclui palavrões nas derrotas e nos comentários',()=>prefs.acido!==false,v=>{prefs.acido=v;pararFala()}),
       setToggle('Receber brincadeiras','Itens interativos dos amigos',()=>prefs.brincadeiras!==false,v=>prefs.brincadeiras=v),
       setToggle('Receber cutucadas','Toque e aviso pessoal na sala',()=>prefs.cutucadas!==false,v=>prefs.cutucadas=v),
       setToggle('Avisar quando falo no mudo','O medidor do microfone identifica atividade localmente',()=>prefs.avisoMudo!==false,v=>prefs.avisoMudo=v),
@@ -5787,6 +5798,67 @@ function avatarSala(key){
   const av=seatNodes.get(key)?.querySelector('.seat__avatar')
   return av?.offsetWidth?av:[...document.querySelectorAll('[data-cochicho]')].find(n=>n.dataset.cochicho===key&&n.offsetWidth)
 }
+function petDe(p){return p?.aderecos?.find(id=>Object.hasOwn(falas,id))}
+let seriePet=0,proximaCena=0,duplaApos=0,escutarFrases=false
+const vezPet=relogioPet(id=>{
+  if(foco===id&&jogos[id]?.ativo?.()&&!me.speaking)cenaLocal('demora')
+})
+function parceiroPet(){
+  const lista=[...peers.values()].filter(p=>p.key&&p.key!==me.key&&!p.saindo&&petDe(p)&&(!foco||p.mesa===foco))
+  return lista[Math.floor(Math.random()*lista.length)]
+}
+function cenaLocal(tipo,parceiro,prioridade=false){
+  const id=petDe(me),agora=Date.now()
+  if(!tipo||!id||!room||document.hidden||sus||prefs.cenasPet===false||document.querySelector('dialog[open]'))return false
+  if(!prioridade&&(agora<proximaCena||(tipo==='dupla'&&agora<duplaApos)||susChegando()))return false
+  const dupla=tipo==='dupla'
+  if(dupla){
+    if(prefs.duplasPet===false||!petDe(parceiro))return false
+    duplaApos=agora+180000
+  }
+  const cena=cenaPet[dupla?'pergunta':tipo]
+  if(!cena)return false
+  const n=indiceCena(cena,id,prefs.acido!==false)
+  if(n==null)return false
+  proximaCena=agora+18000
+  const audio=()=>prefs.vozPet===false?null:audioSala()
+  const animar=p=>{
+    if(prefs.movimento===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    avatarSala(p.key)?.querySelector('[data-item="'+petDe(p)+'"]')?.animate(
+      [0,-8,0,-5,0].map(y=>({transform:'translateY('+y+'px) rotate('+y+'deg)'})),760)
+  }
+  animar(me)
+  falar(id,n,null,audio(),dupla?()=>{
+    if(!room||sus||document.hidden||petDe(me)!==id||!petDe(parceiro)||![...peers.values()].includes(parceiro)||parceiro.saindo||prefs.duplasPet===false)return
+    animar(parceiro)
+    falar(petDe(parceiro),cenaPet.resposta.indice,null,audio())
+  }:null)
+  return true
+}
+function frasePet(texto){
+  const tipo=gatilho(texto)
+  if(tipo)cenaLocal(tipo,tipo==='dupla'?parceiroPet():null)
+}
+const escutaLocal=escutaPet({
+  faixa:()=>escutarFrases&&room&&!me.muted&&!me.soJogar&&!sus&&prefs.cenasPet!==false&&petDe(me)?mic?.stream.getAudioTracks()[0]:null,
+  ouviu:frasePet,
+  indisponivel:()=>{
+    escutarFrases=false
+    const campo=document.querySelector('#petEscuta')
+    if(campo)campo.checked=false
+    toast('Reconhecimento local em português indisponível. Os pets continuam reagindo ao chat.',5500)
+  }
+})
+function opcaoEscuta(){
+  const campo=setToggle('Reagir ao que eu digo','Só nesta sessão, com microfone aberto e português local disponível. Pausa nos sussurros.',()=>escutarFrases,v=>{
+    escutarFrases=v
+    escutaLocal.iniciar()
+    if(v&&prefs.cenasPet===false)toast('Ative Comentários dos pets para usar a voz.')
+    else if(v&&(!petDe(me)||me.muted||me.soJogar||!mic))toast('Ativa quando você equipar um pet e ligar o microfone na call.')
+  })
+  campo.querySelector('input').id='petEscuta'
+  return campo
+}
 function vozPet(id,venceu,palco){
   if(!falas[id])return
   const n=escolherFala(id,venceu,prefs.acido!==false)
@@ -5810,7 +5882,12 @@ function fimVisual(p,venceu){
 function resultadoLocal(m){
   if(m.semVencedor)return
   fimVisual(me,m.venceu)
-  vozPet(me.aderecos?.find(id=>falas[id]),m.venceu)
+  const serie=sequencia(seriePet,m.venceu)
+  seriePet=serie.n
+  // Na terceira derrota, o pet pede uma segunda opinião a outro pet da mesa.
+  const dupla=seriePet===-3&&Date.now()>=duplaApos&&cenaLocal('dupla',parceiroPet(),true)
+  if(!dupla&&!cenaLocal(serie.cena,null,true))vozPet(petDe(me),m.venceu)
+  proximaCena=Date.now()+10000
   if(me.aderecos?.some(id=>id==='dragao'||vitorias.includes(id)||derrotas.includes(id)))actions?.react.send({final:!!m.venceu})
 }
 let ursoCom=null
@@ -5825,6 +5902,8 @@ function brincarNaSala(p,id,para){
   if(id==='ursinho')ursoCom=para
   if(meu)actions?.react.send({brincar:id,para})
   else if(prefs.brincadeiras===false||(id==='campainha'&&prefs.cutucadas===false)||!intervaloToque('item:geral',850))return
+  if(para===me.key&&id==='tomate')cenaLocal('tomate')
+  if(id==='ursinho'&&para===me.key)cenaLocal('dupla',p)
   const alvo=avatarSala(para)
   efeito(id,avatarSala(p.key),alvo)
   somItem(id,audioSala(),personGain(p.key,'effects'))
@@ -5837,6 +5916,13 @@ function brincarNaSala(p,id,para){
 function botoesBrincar(box,key){
   box.replaceChildren()
   const ids=brincadeiras.filter(id=>podeBrincar(id,me.aderecos||[],ursoCom===me.key))
+  if(key&&petDe(me)&&prefs.duplasPet!==false&&prefs.cenasPet!==false){
+    const amigo=[...peers.values()].find(p=>p.key===key&&petDe(p))
+    if(amigo)box.append(el('button',{className:'explorar',textContent:'Ouvir os pets conversarem',onclick:()=>{
+      closePops()
+      cenaLocal('dupla',amigo,true)
+    }}))
+  }
   if(!ids.length){
     if(key)box.append(el('button',{className:'explorar',textContent:'Ver brincadeiras na loja',onclick:()=>{closePops();clube.abrir('Loja','Brincadeira')}}))
     return
@@ -6315,6 +6401,7 @@ function sendMsg(fields) {
   if (replyTo) { m.re = replyTo; cancelReply() }
   addMsg(m)
   actions?.chat.send(m)
+  if(!chatCh)frasePet(m.text)
   const { from, ...keep } = m
   const origem=chatR()
   api('chat', { method: 'POST', body: { r: origem, m: keep } }).then(r=>{
@@ -6745,6 +6832,7 @@ async function micOn(fromEntry, preserveMute = false) {
   listDevices()
 }
 function micOff() {
+  escutaLocal.parar()
   recuperandoMic=''
   stopMicTest(false)
   micGeneration++
@@ -6767,6 +6855,7 @@ function setMuted(m, quiet) {
   me.muted = m
   setTimeout(renderLateral, 0)
   mic?.stream.getAudioTracks().forEach(t => { t.enabled = !m && !sus })
+  escutaLocal.iniciar()
   if(sus?.privada)sus.privada.enabled=!m
   nuvem?.habilitar(!m && !sus)
   if (m && me.speaking) { me.speaking = false; actions?.spk.send(false) }
@@ -6847,6 +6936,7 @@ async function sussurrar(key, modo = 'fixo') {
   if(me.deaf)return toast('Ligue o som antes de sussurrar')
   if (sus) paraSussurro()
   // Uma faixa privada nunca passa pelo servidor de mídia.
+  escutaLocal.parar()
   const atual=sus={ key, nome:nomeDe(key), modo, id:crypto.randomUUID(), enviados:new Set(), mutado:me.muted || !mic }
   renderSussurro()
   // quem já me via falando para de ver; quem ouve passa a ver
@@ -6875,6 +6965,7 @@ function paraSussurro() {
   setTimeout(()=>{
     if(sus || !atual || mic!==atual || me.muted)return
     micTrack().enabled=true
+    escutaLocal.iniciar()
     nuvem?.habilitar(true)
     if(me.speaking)actions?.spk.send(true)
   },280)

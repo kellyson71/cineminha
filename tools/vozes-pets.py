@@ -10,13 +10,14 @@ model_dir=Path(sys.argv[1])
 out=str(root/'public/sounds/pets')+os.sep
 perfis={'papagaio':('jeff',1.32,1.14),'gato':('faber',1.13,1.04),'caramelo':('cadu',1.07,1.12),'pinguim':('faber',1.24,1.14),'dragao':('jeff',.90,1.04),'fantasma':('cadu',1.19,.99),'capivara':('faber',.99,.96),'ovni':('jeff',1.09,1.05),'coruja':('cadu',.96,1.03)}
 dados=json.loads(subprocess.check_output(['node','--input-type=module','-e',
- 'import {falas} from "./public/core/falas-pets.js";console.log(JSON.stringify(falas))'],cwd=root))
+ 'import {falas} from "./public/core/falas-pets.js";import {cenasPet} from "./public/core/repertorio.js";for(const id in falas)for(const c of cenasPet)falas[id][c.indice]=c.linhas[id];console.log(JSON.stringify(falas))'],cwd=root))
 modelos={}
 for pet,(modelo,pitch,tempo) in perfis.items():
  if sys.argv[2:] and pet not in sys.argv[2:]:continue
  if modelo not in modelos:modelos[modelo]=PiperVoice.load(str(model_dir/(modelo+'.onnx')))
  v=modelos[modelo]
  for i,frase in enumerate(dados[pet]):
+  if i<int(os.getenv("PRIMEIRA_FALA",0)):continue
   chunks=list(v.synthesize(frase,syn_config=SynthesisConfig(length_scale=.96)))
   rate=chunks[0].sample_rate
   data=b''.join(c.audio_int16_bytes for c in chunks)
