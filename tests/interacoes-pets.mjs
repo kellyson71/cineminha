@@ -7,7 +7,7 @@ import {escutaPet} from '../public/core/escuta-pets.js'
 import {falas} from '../public/core/falas-pets.js'
 import {JOGOS} from '../public/core/jogos.js'
 
-test('cada situação tem nove vozes, com nomes de arquivo exclusivos',async()=>{
+test('cada situação tem a voz de cada pet, com nomes de arquivo exclusivos',async()=>{
   const arquivos=new Set()
   for(const c of cenasPet)for(const id of Object.keys(falas)){
     assert.ok(c.linhas[id])
@@ -16,7 +16,8 @@ test('cada situação tem nove vozes, com nomes de arquivo exclusivos',async()=>
     arquivos.add(nome)
     assert.ok((await stat(new URL('../public/sounds/pets/'+nome,import.meta.url))).size>5000)
   }
-  assert.equal(arquivos.size,153)
+  assert.equal(arquivos.size,cenasPet.length*Object.keys(falas).length)
+  assert.equal(Object.keys(falas).length,12)
   assert.equal(indiceCena(cenaPet.faseRuim,'dragao',false),1)
   assert.equal(indiceCena(cenaPet.lag,'dragao',false),undefined)
 })

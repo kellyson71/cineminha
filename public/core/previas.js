@@ -1,6 +1,7 @@
 import {cenaPet,cenasPet} from './repertorio.js'
 import {itens} from './pipocas.js'
 import {pets,cadeiras,brincadeiras,sons,vitorias,derrotas} from './catalogo-sala.js'
+import {assentos} from './assentos.js'
 import {figura,vestir} from './poltronas.js'
 import {falas,indicesFala} from './falas-pets.js'
 import {efeito,somItem} from './palco.js'
@@ -111,7 +112,7 @@ for(const [chave,titulo,ids] of [
     const base=criar(modelo,'img')
     base.src='assets/avatar1.png'
     vestir(modelo,[id])
-    if(cadeiras.includes(id))arte.append(modelo)
+    if(cadeiras.includes(id)&&!assentos.includes(id))arte.append(modelo)
     else arte.append(figura(id))
     criar(card,'h3',item.nome)
     criar(card,'p',item.efeito)

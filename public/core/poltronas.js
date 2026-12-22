@@ -1,8 +1,11 @@
 import {desenhoCadeira} from './cadeiras.js'
-import {artefatos,cadeiras,pets,brincadeiras,sons,vitorias,derrotas} from './catalogo-sala.js'
-const bichos=[...pets,'ursinho']
-const brinquedos=brincadeiras.filter(id=>id!=='ursinho')
-const eventos=[...brincadeiras,...sons,...vitorias,...derrotas,'aplauso','cometa']
+import {artefatos,cadeiras,pets,brincadeiras,sons,vitorias,derrotas,chegadas,despedidas} from './catalogo-sala.js'
+import {temDesenho,imagemDe} from './desenhos.js'
+import {assentos,assento} from './assentos.js'
+// Ordem das células de pets.png e brinquedos.png. Itens mais novos ficam em desenhos.js.
+const bichos=['caramelo','papagaio','pinguim','dragao','capivara','ovni','gato','fantasma','ursinho']
+const brinquedos=['balde','rosa','lanterna','tomate','foto','campainha','microfone','varinha','brinde']
+const eventos=[...brincadeiras,...sons,...vitorias,...derrotas,...despedidas,'aplauso']
 // Um único atlas para a loja, a sala e os distintivos.
 export const atlas = ['milho','refri','gato','fantasma','ouro-real','mago','bilhete','direcao','coruja']
 export const extras=['camarote','orbital','aplauso','chuva','fumaca','cometa','letreiro']
@@ -12,29 +15,33 @@ export function figura(id) {
   const f = document.createElement('i')
   f.className = 'cine-figura'
   f.ariaHidden = 'true'
+  if(assentos.includes(id)){
+    f.classList.add('desenho','assento')
+    f.style.backgroundImage='url("'+assento(id).inteira+'")'
+    return f
+  }
   if(cadeiras.includes(id)){
     f.classList.add('cadeira')
     f.innerHTML=desenhoCadeira(id,true)
     return f
   }
+  if(temDesenho(id)){
+    f.classList.add('desenho')
+    if(pets.includes(id))f.classList.add('mascote')
+    f.style.backgroundImage='url("'+imagemDe(id)+'")'
+    return f
+  }
+  if(id==='coruja')f.classList.add('mascote','celula')
   if(bichos.includes(id)||brinquedos.includes(id)){
     const pet=bichos.includes(id), n=(pet?bichos:brinquedos).indexOf(id)
     f.classList.add(pet?'mascote':'brinquedo')
     f.style.backgroundPosition=(n%3)*50+'% '+Math.floor(n/3)*50+'%'
     return f
   }
-  if(artefatos.includes(id)){
-    f.classList.add('selo-som')
-    f.textContent=({fogos:'🎆',louros:'🌿',garoa:'🌧️',bandeira:'🏳️'})[id]||(({discord:'🎧',slack:'💬',xp:'🖥️',boom:'💥',bruh:'🗿','arcade':'🕹️',sinos:'🔔',jazz:'🎷',ceu:'🌙'})[id.split('-')[1]]+(id.startsWith('entrada')?'↗':'↘'))
-    return f
-  }
-  if(i<0){
-    f.dataset.objeto=id
-    return f
-  }
   f.style.backgroundPosition = (i%3)*50+'% '+Math.floor(i/3)*50+'%'
   return f
 }
+export const cadeiraDe=(roupa=[])=>roupa.find(id=>cadeiras.includes(id))||''
 export const madrugada = data => {
   const minutos = data.getHours()*60+data.getMinutes()
   return minutos>=30 && minutos<360
@@ -51,13 +58,14 @@ export function vestir(node, itens, entrada=false) {
   node.dataset.roupa=chave
   node.querySelectorAll(':scope > .cine-figura').forEach(n=>n.remove())
   for(const id of ids) {
-    if(eventos.includes(id))continue
-    if (['bilhete','direcao'].includes(id) && !entrada) continue
+    // Estas poltronas são desenhadas junto com o corpo, em sprites.js.
+    if(eventos.includes(id)||assentos.includes(id))continue
+    if (chegadas.includes(id) && !entrada) continue
     const f=figura(id)
     if(cadeiras.includes(id))f.innerHTML=desenhoCadeira(id)
     f.dataset.item=id
     node.append(f)
-    if(['bilhete','direcao'].includes(id)) setTimeout(()=>f.remove(),2000)
+    if(chegadas.includes(id)) setTimeout(()=>f.remove(),2000)
   }
 }
 export function gesto(node,id) {
@@ -75,8 +83,8 @@ export function gesto(node,id) {
     setTimeout(()=>av.style.background='',550)
   }
   if(id==='ganhou' || id==='perdeu' || id==='saiu' || id==='aplauso'){
-    const especial=({ganhou:'chuva',perdeu:'fumaca',saiu:'cometa',aplauso:'aplauso'})[id]
-    if(roupa.includes(especial)){
+    const especial=id==='saiu'?despedidas.find(d=>roupa.includes(d)):({ganhou:'chuva',perdeu:'fumaca',aplauso:'aplauso'})[id]
+    if(especial && roupa.includes(especial)){
       const f=figura(especial)
       f.classList.add('cine-bonus')
       node.append(f)

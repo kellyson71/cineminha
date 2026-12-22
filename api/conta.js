@@ -1,7 +1,7 @@
 import { presentear } from './_presente.js'
 import {lerCotas,ajustar,recibo,limites} from './_cotas.js'
 import { entradaLiveKit } from './_livekit.js'
-import { carteira, atualizar } from '../public/core/pipocas.js'
+import { carteira, atualizar, nivel } from '../public/core/pipocas.js'
 import { createHash, randomBytes } from 'node:crypto'
 import { redis, json, readBody, medir } from './_redis.js'
 import cfg from '../public/config.js'
@@ -110,6 +110,21 @@ async function handler(req, res) {
         const {para,id}=b.pedido
         if(!fixa(para) || !fixa(c.key))return json(res,400,{erro:'Escolha um perfil da turma.'})
         return json(res,200,await presentear(redis,c.key,para,id))
+      }
+      // Conquistas da turma: só nível e troféus das pessoas fixas. Saldo, compras e histórico ficam de fora.
+      if(b.pedido?.tipo==='turma'){
+        if(!fixa(c.key))return json(res,403,{error:'turma'})
+        const quem=(cfg.pessoas||[]).filter(p=>!p.ausente).map(p=>p.id)
+        const contas=await redis('MGET',...quem.map(id=>'pipocas:'+id))
+        const turma={}
+        quem.forEach((id,i)=>{
+          if(!contas[i])return
+          try{
+            const dela=JSON.parse(contas[i]), {n,xp}=nivel(dela)
+            turma[id]={ganhos:Object.keys(dela.ganhos),nivel:n,xp}
+          }catch{}
+        })
+        return json(res,200,{turma})
       }
       const chave = 'pipocas:' + c.key
       // Evita débito duplicado se dois dispositivos comprarem ao mesmo tempo.

@@ -5,7 +5,7 @@ import {brincadeiras,podeBrincar,nomeItem,entradas,saidas,vitorias,derrotas} fro
 import {falas} from './core/falas-pets.js'
 import {pararFala,pararPrevia,falar,escolherFala,efeito,somItem,passeio,reagirPet,fotoTurma} from './core/palco.js'
 import {basePadrao,encaixe,escolherObjeto,compor} from './core/sprites.js'
-import { objetos, figura, vestir, gesto, instalarGesto, madrugada } from './core/poltronas.js'
+import {cadeiraDe, objetos, figura, vestir, gesto, instalarGesto, madrugada } from './core/poltronas.js'
 import { cotas } from './core/rede.js'
 import { painelCotas } from './core/painel-cotas.js'
 import { conversa } from './core/conversa.js'
@@ -280,7 +280,10 @@ const clube = criarClube({ me, el,
   equipou:ids=>{me.aderecos=ids;sendHello();renderSeats();if(escutarFrases)escutaLocal.iniciar()},
   resultadoLocal,testarItem,pararFala:pararPrevia,
  loja:store, toast, rosto:()=>pfpImg(me.key,52,me.name), som:()=>{ const ac = audioCtx(); return [ac, mix.jogo] },
-  chamar:pedido=>api('conta',{ method:'POST',body:{ op:'pipocas', t:conta?.token, pedido } }) })
+  chamar:pedido=>api('conta',{ method:'POST',body:{ op:'pipocas', t:conta?.token, pedido } }),
+  retrato:(key,n)=>pfpImg(key,n), nomeDe:key=>person(key).nome, editarBoneco:()=>abrirAtelier(), ouvirPet, ajustesPets, abrirJogo:id=>abreJogo(id),
+  // Com projeção na tela, a conquista aparece pequena e em silêncio.
+  discreto:()=>tiles.size>0 })
 {
   // login salvo: o token do localStorage ou, se o navegador apagou, o cookie (o servidor lê sozinho).
   // Só esquece o login quando o servidor diz que ele não vale mais (404); erro de rede não desloga ninguém.
@@ -521,7 +524,7 @@ function aplicaModo() {
     chat.ariaExpanded = 'false'
     $('.empty__box').append(el('div', { className: 'galeria-acoes' },
       el('div', { className: 'galeria-rostos' }), chat,
-      el('button', { type:'button', className:'clube-saldo', ariaLabel:'Clube da Pipoca', title:'Conquistas e loja', textContent:'🍿 ' + clube.saldo(), onclick:clube.abrir }),
+      el('button', { type:'button', className:'clube-saldo', ariaLabel:'Clube da Pipoca', title:'Conquistas e loja', onclick:()=>clube.abrir() }, clube.moeda(), String(clube.saldo())),
       acao('headphones', 'Entrar na call', alternarVoz), voltar, acao('log-out', 'Sair da sala', sairDaCall)),
       gradeJogos(id => abreJogo(id)))
     $('#chat .chat__head').append(el('button', { type: 'button', className: 'galeria-fechar', ariaLabel: 'Fechar chat', onclick: () => setChat(false) }, icon('x')))
@@ -2215,22 +2218,50 @@ const LISTA_JOGOS = [
   ['nt', '2+'], ['up', '3+'], ['im', '3+'], ['ag', '4+'],
   ['pp', '3+'], ['ab', '3+'], ['qq', '1+'], ['faixa', 'Diário'],
 ]
-const DESC_JOGO = { up: 'Adivinhe pelas dicas do grupo', im: 'Descubra quem está blefando', ag: 'Ache os agentes do seu time', faixa: 'Adivinhe a música do dia', coup: 'Blefe e intriga na corte', dc: 'Combine cor ou número', pp: 'Monte o pretendente ideal', ab: 'Votem em quem merece', db: 'Empate e dobre o valor', du: 'Quem consegue citar mais?', nt: 'Descubra quem está na sua testa', qq: 'Adivinhe o filme pelo frame' }
+const DESC_JOGO = { up: 'Adivinhe pela dica de uma palavra só', im: 'Descubra quem está blefando', ag: 'Ache os agentes do seu time', faixa: 'Adivinhe a música do dia', coup: 'Blefe e intriga na corte', dc: 'Combine cor ou número', pp: 'Monte o pretendente ideal', ab: 'Votem em quem merece', db: 'Empate e dobre o valor', du: 'Quem consegue citar mais?', nt: 'Descubra quem está na sua testa', qq: 'Adivinhe o filme pelo quadro' }
+const FILTROS_JOGO = { Todos: null, 'Dá para jogar agora': null, Blefe: ['coup', 'im'], Cartas: ['dc', 'db', 'coup'], Palavras: ['up', 'ag', 'du', 'im', 'nt'], Humor: ['ab', 'pp', 'du'], 'Cinema e música': ['qq', 'faixa'] }
+const minimoJogo = Object.fromEntries(LISTA_JOGOS.map(([id, limite]) => [id, parseInt(limite) || 1]))
+const naMesa = id => [me, ...peers.values()].filter(p => p.mesa === id)
+const genteAqui = () => new Set([me, ...peers.values()].filter(p => p.key && !p.saindo).map(p => p.key)).size
+// Mesa aberta primeiro. Sem mesa, sugere um jogo que caiba na turma de agora e muda a cada dia.
+function jogoDestaque() {
+  const ids = LISTA_JOGOS.map(([id]) => id)
+  const aberta = ids.filter(id => jogos[id]?.ativo?.() || naMesa(id).length).sort((a, b) => naMesa(b).length - naMesa(a).length)[0]
+  if (aberta) return [aberta, true]
+  const n = genteAqui(), cabem = ids.filter(id => minimoJogo[id] <= n), melhores = n > 1 ? cabem.filter(id => minimoJogo[id] > 1) : cabem
+  return [melhores[Math.floor(Date.now() / 864e5) % melhores.length], false]
+}
 function gradeJogos(abrir) {
-  const grade = el('div', { className: 'jogosmenu__grade' })
-  const brilho = { coup: '#c48bff', dc: '#ff5a4a', db: '#ffc93c', du: '#58d68d', nt: '#b26bff', up: '#45d6c8', im: '#ff4d3a', ag: '#5aa7ff', pp: '#ff7d9c', ab: '#9be15d', qq: '#ffb347', faixa: '#ff4fd8' }
-  LISTA_JOGOS.forEach(([id, limite], n) => {
+  let filtro = 'Todos'
+  const raiz = el('div', { className: 'jogos' })
+  const destaque = el('button', { type: 'button', className: 'jogos-destaque', onclick: () => abrir(destaque.dataset.jogo) })
+  const filtros = el('div', { className: 'jogos-filtros', role: 'group', ariaLabel: 'Filtrar jogos' }, ...Object.keys(FILTROS_JOGO).map(nome => {
+    const b = el('button', { type: 'button', textContent: nome, onclick: () => { filtro = nome; raiz._filtra() } })
+    b.dataset.filtro = nome
+    return b
+  }))
+  const grade = el('div', { className: 'jogos-grade' }, ...LISTA_JOGOS.map(([id, limite]) => {
     const jogo = JOGOS[id]
-    const b = el('button', { type: 'button', className: 'jogosmenu__card', style: `--n:${n};--brilho:${brilho[id] || '#fff'}`, onclick: () => abrir(id) },
-      el('img', { src: jogo.capa, alt: '', draggable: false }),
-      el('span', { className: 'jogosmenu__info' }, el('b', { textContent: jogo.nome }), el('span', {className:'jogos-progresso'},icon('trophy'),el('span',{textContent:clube.progresso(id)})),
-        el('small', {}, id === 'faixa' ? '' : icon('user'), limite)),
-      el('em', { hidden: true }), el('span', { className: 'galeria-dica', textContent: DESC_JOGO[id] }))
+    const progresso = el('span', { textContent: clube.progresso(id) })
+    progresso.dataset.progresso = id
+    const b = el('button', { type: 'button', className: 'jogo-carta', onclick: () => abrir(id) },
+      el('span', { className: 'jogo-carta__capa' }, el('img', { src: jogo.capa, alt: '', draggable: false }), el('span', { className: 'jogo-carta__aberta', hidden: true })),
+      el('b', { textContent: jogo.nome }), el('p', { textContent: DESC_JOGO[id] }),
+      el('span', { className: 'jogo-carta__pe' },
+        el('span', { className: 'jogo-carta__gente' }, icon(id === 'faixa' ? 'clock' : 'users'), el('span', { textContent: limite })),
+        el('span', { title: 'Conquistas' }, icon('trophy'), progresso)))
     b.dataset.jogo = id
-    grade.append(b)
-  })
-  atualizaGrade(grade)
-  return grade
+    b.dataset.limite = limite
+    return b
+  }))
+  raiz._filtra = () => {
+    const n = genteAqui()
+    for (const b of filtros.children) b.ariaPressed = String(b.dataset.filtro === filtro)
+    for (const b of grade.children) b.hidden = filtro === 'Dá para jogar agora' ? minimoJogo[b.dataset.jogo] > n : !!FILTROS_JOGO[filtro] && !FILTROS_JOGO[filtro].includes(b.dataset.jogo)
+  }
+  raiz.append(destaque, filtros, grade)
+  atualizaGrade(raiz)
+  return raiz
 }
 function atualizaGrade(root = document) {
   const rostos = root.querySelector('.galeria-rostos')
@@ -2244,22 +2275,36 @@ function atualizaGrade(root = document) {
         grupo.length > 5 ? el('b', { textContent: '+' + (grupo.length - 5) }) : '')
     }
   }
-  for (const b of root.querySelectorAll('.jogosmenu__card[data-jogo]')) {
-    const id = b.dataset.jogo
-    const quem = [me, ...peers.values()].filter(p => p.mesa === id)
-    const aberta = !!jogos[id]?.ativo?.() || quem.length > 0
-    const selo = b.querySelector('em')
-    selo.hidden = !aberta
-    const status = quem.length ? quem.length + ' jogando' : 'Mesa aberta'
-    if (selo.textContent !== status) selo.textContent = status
-    b.querySelector('.galeria-dica').textContent = aberta ? 'Entrar · ' + (quem.map(p => p.name).join(', ') || JOGOS[id].nome) : DESC_JOGO[id]
+  const n = genteAqui()
+  for (const raiz of root.matches?.('.jogos') ? [root] : root.querySelectorAll('.jogos')) {
+    const [id, aberta] = jogoDestaque(), destaque = raiz.querySelector('.jogos-destaque'), quem = naMesa(id)
+    const sinal = id + aberta + quem.map(p => p.name) + n
+    if (destaque.dataset.sinal !== sinal) {
+      destaque.dataset.sinal = sinal; destaque.dataset.jogo = id
+      destaque.classList.toggle('aberta', aberta)
+      destaque.replaceChildren(el('img', { src: JOGOS[id].capa, alt: '', draggable: false }), el('span', { className: 'jogos-destaque__texto' },
+        el('small', { textContent: aberta ? (quem.length ? quem.map(p => p.key === me.key ? 'Você' : p.name).join(', ') + (quem.length > 1 ? ' estão jogando' : quem[0].key === me.key ? ' está nesta mesa' : ' está na mesa') : 'Mesa aberta') : n > 1 ? 'Bom para ' + n + ' pessoas' : 'Dá para jogar enquanto a turma não chega' }),
+        el('b', { textContent: JOGOS[id].nome }), el('p', { textContent: DESC_JOGO[id] }), el('em', {}, icon('play'), aberta ? 'Entrar na mesa' : 'Jogar')))
+    }
+    for (const b of raiz.querySelectorAll('.jogo-carta')) {
+      const j = b.dataset.jogo, mesa = naMesa(j), on = !!jogos[j]?.ativo?.() || mesa.length > 0, falta = minimoJogo[j] - n
+      const selo = b.querySelector('.jogo-carta__aberta'), texto = mesa.length ? mesa.length + ' jogando' : 'Mesa aberta'
+      selo.hidden = !on
+      if (selo.textContent !== texto) selo.textContent = texto
+      b.classList.toggle('aberta', on)
+      b.classList.toggle('falta', !on && falta > 0)
+      const gente = b.querySelector('.jogo-carta__gente'), rotulo = falta > 0 && !on ? (falta === 1 ? 'Falta 1 pessoa' : 'Faltam ' + falta + ' pessoas') : j === 'faixa' ? 'Um por dia' : b.dataset.limite.replace('–', ' a ').replace(/^(\d+)\+$/, '$1 ou mais')
+      gente.classList.toggle('pouca', falta > 0 && !on)
+      if (gente.lastChild.textContent !== rotulo) gente.lastChild.textContent = rotulo
+    }
+    raiz._filtra?.()
   }
 }
 function menuJogos(btn) {
   const aberto = document.querySelector('.jogosmenu')
   if (aberto) return aberto.close()
-  const m = el('dialog', { className: 'jogosmenu jogosmenu--grade', ariaLabel: 'Jogos da sala' },
-    el('header', {}, icon('gamepad-2'), el('h2', { textContent: 'Jogos da sala' }),
+  const m = el('dialog', { className: 'jogosmenu', ariaLabel: 'Jogos' },
+    el('header', {}, el('h2', { textContent: 'O que vamos jogar?' }),
       el('button', { type: 'button', ariaLabel: 'Fechar', onclick: () => m.close() }, icon('x'))),
     el('div', { className: 'jogosmenu__lista' }, gradeJogos(id => { m.close(); abreJogo(id) })))
   ;(imersivo() ? theater : document.body).append(m)
@@ -2920,9 +2965,6 @@ function personAudioRow(key, kind) {
   mute.addEventListener('click', () => { prefs[ch.muted][key] = !prefs[ch.muted][key]; refresh() })
   return el('div', { className: 'person-audio__row' }, mute, el('span', { textContent: ch.label }), range, out)
 }
-function renderPersonAudio(key, box) {
-  box.replaceChildren(el('div', { className: 'person-audio__head' }, pfpImg(key, 28), el('b', { textContent: person(key).nome })), ...Object.keys(AUDIO_CHANNELS).map(kind => personAudioRow(key, kind)), '')
-}
 function renderMixPeople() {
   const list = [...new Map([...peers.values()].filter(p => p.key).map(p => [p.key, p])).values()]
   $('#mixPeopleH').hidden = !list.length
@@ -2938,6 +2980,117 @@ $('#btnMixer').addEventListener('click', () => {
   p.hidden = !open
   $('#btnMixer').setAttribute('aria-expanded', String(open))
   if (open) renderMixPeople()
+})
+
+/* ---------- Cartão da pessoa ----------
+   Um só para a sala inteira: poltrona, lista lateral e retratos dentro dos jogos. Silenciar vem primeiro. */
+const cartao = el('div', { className: 'cartao', hidden: true, role: 'dialog' })
+let cartaoDe = '', cartaoAncora = null, cartaoBrinca = false
+function mudaPessoa() { applyPrefs(); savePrefs(); applyPeerVols(); renderSeats(); renderLateral() }
+function cartaoPessoa(key, ancora, manter) {
+  if (!key) return
+  if (!manter && !cartao.hidden && cartaoDe === key && cartaoAncora === ancora) return closePops()
+  closePops(cartao)
+  cartaoDe = key; cartaoAncora = ancora; cartaoBrinca = false
+  const casa = imersivo() ? theater : document.body
+  if (cartao.parentNode !== casa) casa.append(cartao)
+  cartao.hidden = false
+  pintaCartao()
+  cartao.querySelector('button')?.focus({ preventScroll: true })
+}
+function posicionaCartao() {
+  const r = cartaoAncora?.isConnected ? cartaoAncora.getBoundingClientRect() : { left: innerWidth / 2, right: innerWidth / 2, top: innerHeight / 2, bottom: innerHeight / 2, width: 0 }
+  const w = cartao.offsetWidth, h = cartao.offsetHeight, folga = 10
+  // Ao lado quando a âncora é uma linha da lista; senão em cima ou embaixo, onde couber.
+  const lado = cartaoAncora?.matches?.('li') && r.right + w + folga < innerWidth
+  const x = lado ? r.right + folga : r.left + r.width / 2 - w / 2
+  const y = lado ? r.top : r.top - h - folga > 8 ? r.top - h - folga : r.bottom + folga
+  cartao.style.left = Math.max(8, Math.min(x, innerWidth - w - 8)) + 'px'
+  cartao.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px'
+}
+function pintaCartao() {
+  const key = cartaoDe, meu = key === me.key, nome = nomeDe(key), st = estadoDe(key)
+  cartao.ariaLabel = nome
+  const mesa = meu ? foco : [...peers.values()].find(p => p.key === key)?.mesa
+  const pet = meu ? clube.pet() : null
+  const situacao = [st.proj && 'Projetando', JOGOS[mesa] && 'Jogando ' + JOGOS[mesa].nome, st.away && 'Ausente', st.deaf ? 'Sem ouvir a sala' : st.muted && 'Microfone desligado'].filter(Boolean)[0] || 'Na sala'
+  const linha = (ic, txt, fn, extra) => el('button', { type: 'button', onclick: () => { closePops(); fn() } }, icon(ic), el('span', { textContent: txt }), extra ? el('em', { textContent: extra }) : '')
+  const partes = [el('header', {}, pfpImg(key, 48, nome), el('div', {}, el('b', { textContent: nome }), el('small', { textContent: situacao })))]
+  if (meu) {
+    const mover = (dir, ic, dica) => el('button', { type: 'button', title: dica, ariaLabel: dica, onclick: () => { moveStep(dir); requestAnimationFrame(posicionaCartao) } }, icon(ic))
+    partes.push(el('div', { className: 'cartao__lista' },
+      linha('shirt', 'Meu visual', () => clube.abrir('Visual')), linha('paw-print', 'Pet', () => clube.abrir('Pets'), pet ? pet.nome : 'Nenhum'),
+      linha('pencil', 'Editar boneco', abrirAtelier), linha('trophy', 'Conquistas', () => clube.abrir('Conquistas')), linha('settings', 'Minha conta', openAccount)),
+    el('div', { className: 'cartao__lugar' }, el('span', {}, el('b', { textContent: 'Trocar de lugar' }), el('small', { textContent: 'ou clique numa poltrona vazia' })),
+      mover(-1, 'chevron-left', 'Um lugar para a esquerda'), mover(1, 'chevron-right', 'Um lugar para a direita')))
+  } else {
+    const calado = !!prefs.pmute[key]
+    const saida = el('output', { textContent: pct(calado ? 0 : prefs.pvol[key] ?? 1) })
+    const volume = el('input', { type: 'range', min: 0, max: 2, step: .01, value: prefs.pvol[key] ?? 1, ariaLabel: 'Volume da voz de ' + nome })
+    volume.dataset.channel = 'voice'
+    volume.addEventListener('input', () => {
+      const estava = !!prefs.pmute[key]
+      prefs.pvol[key] = +volume.value; delete prefs.pmute[key]
+      saida.textContent = pct(+volume.value); applyPrefs(); applyPeerVols(); savePrefs()
+      if (estava) { renderSeats(); renderLateral(); pintaBotao() }
+    })
+    volume.addEventListener('dblclick', () => { volume.value = 1; volume.dispatchEvent(new Event('input')) })
+    const silenciar = el('button', { type: 'button', className: 'cartao__silenciar', onclick: () => {
+      prefs.pmute[key] = !prefs.pmute[key]
+      if (!prefs.pmute[key]) delete prefs.pmute[key]
+      mudaPessoa(); pintaBotao(); saida.textContent = pct(prefs.pmute[key] ? 0 : prefs.pvol[key] ?? 1)
+    } })
+    const mudoTotal = () => Object.values(AUDIO_CHANNELS).every(ch => prefs[ch.muted][key])
+    const tudo = el('button', { type: 'button', onclick: () => {
+      const voltar = mudoTotal()
+      for (const ch of Object.values(AUDIO_CHANNELS)) { if (voltar) delete prefs[ch.muted][key]; else prefs[ch.muted][key] = true }
+      mudaPessoa(); pintaCartao(); cartao.querySelector('details').open = true
+    } })
+    const pintaTudo = () => { tudo.textContent = mudoTotal() ? 'Voltar a ouvir tudo' : 'Silenciar tudo de ' + nome }
+    const pintaBotao = () => {
+      pintaTudo()
+      const on = !!prefs.pmute[key]
+      silenciar.ariaPressed = String(on)
+      silenciar.replaceChildren(icon(on ? 'volume-x' : 'volume-2'), el('span', { textContent: on ? 'Voltar a ouvir' : 'Silenciar' }))
+    }
+    pintaBotao()
+    partes.push(el('div', { className: 'cartao__voz' }, silenciar, el('label', { className: 'cartao__volume' }, el('small', { textContent: 'Volume' }), volume, saida),
+      el('small', { textContent: 'Só muda para você.' })))
+    const direto = peersDaKey(key).length > 0
+    if (direto) {
+      const acao = (ic, txt, fn, dica) => el('button', { type: 'button', title: dica || '', onclick: fn }, icon(ic), txt)
+      const brincar = acao('party-popper', 'Brincar', () => { cartaoBrinca = !cartaoBrinca; pintaCartao() })
+      brincar.ariaExpanded = String(cartaoBrinca)
+      partes.push(el('div', { className: 'cartao__acoes' },
+        me.soJogar || st.soJogar ? '' : acao('ear', sus?.key === key ? 'Parar' : 'Sussurrar', () => { closePops(); sus?.key === key ? paraSussurro() : sussurrar(key, 'fixo') }, 'Só essa pessoa ouve. Dica: segure na poltrona para sussurrar enquanto segura'),
+        acao('bell', 'Cutucar', () => {
+          closePops()
+          if (!intervaloToque('para:' + key, 15000)) return toast('Dê um tempinho para a pessoa responder')
+          manda('react', { cutucar: true }, peersDaKey(key))
+          gesto(seatNodes.get(key), 'toque')
+          toast('Você cutucou ' + nome)
+        }), brincar))
+      if (cartaoBrinca) { const caixa = el('div', { className: 'brincar' }); botoesBrincar(caixa, key); partes.push(caixa) }
+    }
+    const outros = Object.keys(AUDIO_CHANNELS).filter(k => k !== 'voice')
+    const detalhes = el('details', {}, el('summary', { textContent: 'Outros sons de ' + nome }), ...outros.map(kind => personAudioRow(key, kind)), tudo)
+    // O rótulo acompanha qualquer mudança feita no cartão.
+    detalhes.addEventListener('click', () => setTimeout(pintaTudo))
+    detalhes.addEventListener('input', pintaTudo)
+    partes.push(detalhes)
+    if (me.admin) { const adm = el('div', { className: 'cartao__lista' }, el('small', { textContent: 'Administrar, vale para todos' })); renderAdmButtons(key, adm); partes.push(adm) }
+  }
+  cartao.replaceChildren(...partes)
+  posicionaCartao()
+}
+cartao.addEventListener('toggle', () => requestAnimationFrame(posicionaCartao), true)
+cartao.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closePops(); cartaoAncora?.focus?.({ preventScroll: true }) } })
+// Botão direito em um retrato dentro dos jogos abre o mesmo cartão.
+document.addEventListener('contextmenu', e => {
+  const alvo = e.target.closest?.('[data-cochicho]')
+  if (!alvo || e.defaultPrevented || alvo.classList.contains('seat__avatar')) return
+  e.preventDefault()
+  cartaoPessoa(alvo.dataset.cochicho, alvo, true)
 })
 
 /* ---------- Botão direito numa tela: som e opções só dela ---------- */
@@ -3253,9 +3406,10 @@ function seatNode(key) {
   if (seatNodes.has(key)) return seatNodes.get(key)
   const p = person(key)
   const art = p.boneco ? el('img', { src: basePadrao(p), alt: '' }) : pfpImg(key, 64)
-  const name = el('span', { className: 'seat__name' }, el('span', { className: 'seat__nm', textContent: p.nome }), icon('mic-off'), icon('headphone-off'))
+  const name = el('span', { className: 'seat__name' }, el('span', { className: 'seat__nm', textContent: p.nome }), icon('mic-off'), icon('headphone-off'), icon('volume-x'))
   name.children[1].classList.add('seat__muted')
   name.children[2].classList.add('seat__deaf')
+  name.children[3].classList.add('seat__calado')
   const zzz = el('span', { className: 'seat__zzz', 'aria-hidden': 'true' }, el('i', { textContent: 'z' }), el('i', { textContent: 'z' }), el('i', { textContent: 'Z' }))
   const node = el('div', { className: 'seat' + (p.boneco ? '' : ' seat--pfp') + (p.guest ? ' seat--guest' : '') }, el('div', { className: 'seat__avatar' }, art), zzz, name)
   node.dataset.key = key
@@ -3263,14 +3417,6 @@ function seatNode(key) {
     node._poses = p.poses
     node.classList.add('has-poses')
   }
-  const adm = el('div', { className: 'pvol__adm' })
-  const volBox = el('div', { className: 'person-audio' })
-  // na própria poltrona: trocar de lugar
-  const left = el('button', { type: 'button', className: 'btn btn--ghost', title: 'Um lugar para a esquerda' }, icon('chevron-left'))
-  const right = el('button', { type: 'button', className: 'btn btn--ghost', title: 'Um lugar para a direita' }, icon('chevron-right'))
-  left.addEventListener('click', () => moveStep(-1))
-  right.addEventListener('click', () => moveStep(1))
-  const moveBox = el('div', { className: 'pvol__move' }, el('span', { className: 'pvol__name', textContent: 'Trocar de lugar' }), el('div', { className: 'pvol__row' }, left, el('small', { textContent: 'ou clique numa poltrona vazia' }), right))
   node.querySelector('.seat__avatar').addEventListener('wheel',e=>{
     if(!e.shiftKey || !key || key===me.key || !e.deltaY)return
     e.preventDefault()
@@ -3279,44 +3425,9 @@ function seatNode(key) {
     applyPeerVols();savePrefs()
     toast(nomeDe(key)+' · '+pct(prefs.pvol[key]),950)
   },{passive:false})
-  const editarBoneco=el('button',{type:'button',className:'btn btn--ghost pvol__account',onclick:abrirAtelier},icon('pencil'),'Editar boneco')
-  const account = el('button', { type: 'button', className: 'btn btn--ghost pvol__account' }, icon('users'), el('span', { textContent: 'Minha conta' }))
-  account.addEventListener('click', () => { closePops(); openAccount() })
-  const susBtn = el('button', { type: 'button', className: 'btn btn--ghost pvol__sus' }, icon('ear'), el('span'))
-  susBtn.addEventListener('click', () => { closePops(); sus?.key === key ? paraSussurro() : sussurrar(key, 'fixo') })
-  const cutucar=el('button',{type:'button',className:'btn btn--ghost pvol__sus',onclick:()=>{
-    closePops()
-    if(!peersDaKey(key).length)return toast('Aguarde a reconexão')
-    if(!intervaloToque('para:'+key,15000))return toast('Dê um tempinho para a pessoa responder')
-    manda('react',{cutucar:true},peersDaKey(key))
-    gesto(node,'toque')
-    toast('Você cutucou '+nomeDe(key))
-  }}, icon('bell'), 'Cutucar')
-  const jogosSociais=el('div',{className:'brincar'})
-  const pop = el('div', { className: 'pvol', hidden: true }, account, editarBoneco, susBtn, cutucar, jogosSociais, volBox, moveBox, adm)
-  node.append(pop)
-  node.querySelector('.seat__avatar').addEventListener('click', () => {
-    if (!node.classList.contains('online')) return
-    const mine = node.classList.contains('mine')
-    const open = pop.hidden
-    closePops()
-    if (!open) return
-    editarBoneco.hidden= !mine; account.hidden = !mine; volBox.hidden = mine; moveBox.hidden = !mine
-    cutucar.hidden=mine || node.classList.contains('ghost')
-    jogosSociais.replaceChildren()
-    if(!cutucar.hidden)botoesBrincar(jogosSociais,key)
-    susBtn.hidden = cutucar.hidden || me.soJogar || estadoDe(key).soJogar
-    susBtn.lastChild.textContent = sus?.key === key ? 'Parar de sussurrar' : 'Sussurrar'
-    susBtn.title = sus?.key === key ? '' : 'Só essa pessoa ouve o que você falar (dica: segure na poltrona para sussurrar só enquanto segura)'
-    if (!mine) { renderPersonAudio(key, volBox); renderAdmButtons(key, adm) }
-    pop.style.marginLeft = '0px'; pop.style.top = ''; pop.style.bottom = ''
-    pop.hidden = false
-    let rect = pop.getBoundingClientRect()
-    if (rect.bottom > innerHeight - 8) { pop.style.top = 'auto'; pop.style.bottom = 'calc(100% + 8px)'; rect = pop.getBoundingClientRect() }
-    if (rect.left < 8) pop.style.marginLeft = (8 - rect.left) + 'px'
-    else if (rect.right > innerWidth - 8) pop.style.marginLeft = (innerWidth - 8 - rect.right) + 'px'
-  })
-  node.addEventListener('contextmenu', e => { if (e.target.closest('.pvol')) return; e.preventDefault(); if (node._segurou) return; node.querySelector('.seat__avatar').click() })
+  const rosto = node.querySelector('.seat__avatar')
+  rosto.addEventListener('click', () => { if (node.classList.contains('online')) cartaoPessoa(key, rosto) })
+  node.addEventListener('contextmenu', e => { e.preventDefault(); if (node._segurou || !node.classList.contains('online')) return; cartaoPessoa(key, rosto, true) })
   node.querySelector('.seat__avatar').dataset.cochicho=key
   seatNodes.set(key, node)
   return node
@@ -3375,7 +3486,7 @@ function renderSeats() {
   seatNodes.forEach((node, key) => {
     const here = people.filter(x => x.key === key)
     const was = node.classList.contains('online')
-    const roupa=here.find(x=>x.aderecos)?.aderecos || []
+    const roupa=(here.find(x=>x.aderecos)?.aderecos || []).filter(id=>key===me.key || prefs.petsAmigos!==false || !Object.hasOwn(falas,id))
     const chegando=!was && here.length && !here[0].ghost
     if(here.length || !was)vestir(node.querySelector('.seat__avatar'),roupa,chegando)
     if(chegando && node._poses && !node._pronto){
@@ -3395,6 +3506,7 @@ function renderSeats() {
     node.classList.toggle('deaf', here.length > 0 && here.every(x => x.deaf))
     node.classList.toggle('away', here.length > 0 && here.every(x => x.away) && !here.some(x => x.speaking))
     node.classList.toggle('sharing', here.some(x => tiles.has(x.id)))
+    node.classList.toggle('calado', here.length > 0 && key !== me.key && !!prefs.pmute[key])
     node.classList.toggle('ghost', here.length > 0 && here.every(x => x.ghost))
     // balãozinho de estado: projetando ou assistindo (mudo, som cortado e ausente já têm ícone no nome e o zzz)
     // 🍿 só para quem não tem boneco com poses (os outros comem pipoca de verdade, no sprite)
@@ -3424,7 +3536,7 @@ function renderSeats() {
     } else selo?.remove()
     applyPose(node)
     node.title = !here.length ? `${nm} · fora` : here.every(x => x.volta) ? `${nm} · reconectando…` : node.classList.contains('ghost') ? `${nm} · sem conexão direta (só chat)` : here.some(x => tiles.has(x.id)) ? `${nm} · projetando` : node.classList.contains('away') ? `${nm} · ausente` : node.classList.contains('deaf') ? `${nm} · som cortado` : nm
-    if(here.length && key!==me.key)node.title+=' · Segure para sussurrar · Shift + roda para volume'
+    if(here.length && key!==me.key)node.title+=(prefs.pmute[key]?' · silenciado por você':'')+' · Clique para volume e opções · Segure para sussurrar'
   })
   // planta da sala
   const uniq = new Map()
@@ -3480,7 +3592,7 @@ function applyPose(node) {
   const src=node._poses?node._poses+pose+'.webp':person(key).boneco
   if(img && img.getAttribute('src')!==src)img.setAttribute('src',src)
   const item=node.classList.contains('online')?escolherObjeto(node._mao,st,st.roupa,t?.name):''
-  compor(av,src,item,node._mao)
+  compor(av,src,item,node._mao,node.classList.contains('online')?cadeiraDe(st.roupa):'')
 }
 
 /* ---------- Voz pelo lugar: quem senta à sua esquerda soa mais à esquerda ---------- */
@@ -3745,10 +3857,9 @@ function admSend(op, extra = {}, target) {
   actions?.adm.send({ tok: admTok, op, ...extra }, target ? { target } : undefined)
 }
 function renderAdmButtons(key, box) {
-  box.replaceChildren()
   if (!me.admin) return
   const ids = idsOf(key)
-  const mk = (ic, txt, fn) => { const b = el('button', { type: 'button', className: 'btn btn--ghost' }, icon(ic), el('span', { textContent: txt })); b.addEventListener('click', () => { fn(); closePops() }); return b }
+  const mk = (ic, txt, fn) => { const b = el('button', { type: 'button' }, icon(ic), el('span', { textContent: txt })); b.addEventListener('click', () => { fn(); closePops() }); return b }
   box.append(mk('mic-off', 'Mutar na sala', () => ids.forEach(id => admSend('mute', {}, id))))
   if (ids.some(id => tiles.has(id))) box.append(mk('monitor-x', 'Parar tela', () => ids.forEach(id => admSend('stop', {}, id))))
   box.append(mk('user-x', 'Tirar da sala', () => ids.forEach(id => admSend('kick', {}, id))))
@@ -4378,8 +4489,8 @@ const alternarLateral=()=>mostrarLateral(!document.body.classList.contains('late
 const atalhosClube=[
   ['store','Loja',()=>clube.abrir('Loja')],
   ['trophy','Conquistas',()=>clube.abrir('Conquistas')],
-  ['collection','Coleção',()=>clube.abrir('Coleção')],
-  ['pencil','Estúdio',abrirAtelier]
+  ['paw-print','Pets',()=>clube.abrir('Pets')],
+  ['shirt','Meu visual',()=>clube.abrir('Visual')]
 ].map(([icone,nome,abrir])=>({icone,nome,acao:()=>{fechaLateral();abrir()}}))
 rail.addEventListener('click', e => {
   if (e.target.closest('.rail-logo') && !e.shiftKey && jogos[foco]?.espiar?.()) return
@@ -4423,7 +4534,7 @@ function criaInline(onde, ph, fn) {
 }
 function estadoDe(key) {
   if (key === me.key) return { soJogar: me.soJogar, muted: me.muted, deaf: me.deaf, speaking: me.speaking, proj: !!myShare }
-  for (const [id, p] of peers) if (p.key === key) return { soJogar: p.soJogar, muted: p.muted, deaf: p.deaf, speaking: p.speaking, proj: tiles.has(id) }
+  for (const [id, p] of peers) if (p.key === key) return { soJogar: p.soJogar, muted: p.muted, deaf: p.deaf, away: p.away, speaking: p.speaking, proj: tiles.has(id) }
   return {}
 }
 const iniciais = n => String(n || '?').split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase()
@@ -4487,8 +4598,13 @@ function renderLateral() {
         el('span', { className: 'lat-rosto' }, pfpImg(p.key, 24, p.name)), el('span', { className: 'lat-nome', textContent: p.name || person(p.key).nome }),
         st.proj ? el('em', { className: 'lat-tag', textContent: 'TELA' }) : '',
         tempoVivo(atual ? desdeSrv.get(p.key) || (p.key === me.key ? entrouEm : 0) : p.desde, 'lat-tempo'),
-        st.soJogar ? el('span', { className: 'lat-ic', title: 'Só jogar' }, icon('gamepad-2')) : st.muted ? el('span', { className: 'lat-ic' }, icon('mic-off')) : '', st.deaf ? el('span', { className: 'lat-ic' }, icon('headphone-off')) : '')
-      if (atual) li.dataset.key = p.key
+        st.soJogar ? el('span', { className: 'lat-ic', title: 'Só jogar' }, icon('gamepad-2')) : st.muted ? el('span', { className: 'lat-ic' }, icon('mic-off')) : '', st.deaf ? el('span', { className: 'lat-ic' }, icon('headphone-off')) : '',
+        prefs.pmute[p.key] ? el('span', { className: 'lat-ic lat-ic--calado', title: 'Silenciado por você' }, icon('volume-x')) : '')
+      if (atual) {
+        li.dataset.key = p.key
+        li.addEventListener('click', () => cartaoPessoa(p.key, li))
+        li.addEventListener('contextmenu', e => { e.preventDefault(); cartaoPessoa(p.key, li, true) })
+      }
       if (me.key === 'kellyson') pessoaArrastavel(li, p, atual ? roomId : c.r, c.id)
       return li
     }))
@@ -4533,7 +4649,7 @@ function renderLateral() {
       (() => { const b = el('button', { type: 'button', className: 'lateral__ic', title: 'Fechar (Esc)' }, icon('chevron-left')); b.addEventListener('click', fechaLateral); return b })()),
     el('div', { className: 'lateral__corpo' },
       el('div',{className:'lat-clube'},
-        el('div',{},el('b',{textContent:'Clube da Pipoca'}),el('span',{className:'clube-saldo',textContent:'🍿 '+clube.saldo()})),
+        el('div',{},el('b',{textContent:'Clube da Pipoca'}),el('span',{className:'clube-saldo valor'},clube.moeda(),String(clube.saldo()))),
         ...atalhosClube.map(({icone,nome,acao})=>el('button',{type:'button',onclick:acao},icon(icone),nome))),
       secSalas, ...salas.map(linhaSala),
       secChats, linhaChat('', 'conversa-da-sala', 'volume-2'), ...textosOrd.map(t => linhaChat(t.id, t.nome, 'hash'))),
@@ -4763,8 +4879,10 @@ function menuPerfil(ancora) {
   const item = (ic, txt, fn, cls) => { const b = el('button', { type: 'button', className: cls || '' }, icon(ic), el('span', { textContent: txt })); b.addEventListener('click', () => { m.remove(); fn() }); return b }
   const m = el('div', { className: 'perfil-menu', role: 'menu' },
     el('header', {}, pfpImg(me.key, 44, me.name), el('div', {}, el('b', { textContent: me.name }), el('small', { textContent: me.soJogar ? 'Só jogar · ' + canalNome(canal) : `🔊 ${canalNome(canal)}` }))),
-    item('pencil','Estúdio de bonecos',abrirAtelier),
-    item('trophy', 'Conquistas e loja', clube.abrir),
+    item('shirt','Meu visual',()=>clube.abrir('Visual')),
+    item('paw-print','Pets',()=>clube.abrir('Pets')),
+    item('store','Loja',()=>clube.abrir('Loja')),
+    item('trophy','Conquistas',()=>clube.abrir('Conquistas')),
     item('user', 'Minha conta', () => { abreAjustes(); mostraAjuste('conta') }),
     item('settings', 'Configurações', () => abreAjustes()),
     el('i', { className: 'perfil-menu__sep' }),
@@ -5325,7 +5443,7 @@ function updateMicMeter() {
 /* ---------- Painéis, chat, tela cheia e atalhos ---------- */
 function closePops(except) {
   if (except !== audioMenu) stopMicTest(true)
-  document.querySelectorAll('.pop, .pvol, .reactgrid, .msgpick').forEach(x => { if (x !== except) x.hidden = true })
+  document.querySelectorAll('.pop, .cartao, .reactgrid, .msgpick').forEach(x => { if (x !== except) x.hidden = true })
   document.querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', 'false'))
 }
 document.addEventListener('pointerdown', e => {
@@ -5333,7 +5451,7 @@ document.addEventListener('pointerdown', e => {
     document.querySelectorAll('.player-settings').forEach(menu => menu.hidden = true)
     document.querySelectorAll('.player-controls [aria-expanded=true]').forEach(button => button.setAttribute('aria-expanded','false'))
   }
-  if (!e.target.closest('.popwrap, .seat, .msg__acts, .ctxmenu, .audio-menu, .settings, .chat__canais')) closePops() })
+  if (!e.target.closest('.popwrap, .seat, .cartao, .lat-gente li[data-key], .msg__acts, .ctxmenu, .audio-menu, .settings, .chat__canais')) closePops() })
 $('#btnSettings').addEventListener('click', () => {
   const p = $('#settings'), open = p.hidden
   closePops(open ? p : null)
@@ -5416,11 +5534,7 @@ function renderSetPrefs() {
       el('p',{className:'cine-atalhos',textContent:'M microfone · D som · R reações · C chat · F tela cheia · T teatro · G palco · ? atalhos. Segure um retrato para sussurrar. Shift + roda na poltrona ajusta o volume.'}),
       setToggle('Cenário da loja','Usar o fundo equipado na sala de espera',()=>prefs.cenario!==false,v=>{prefs.cenario=v;iluminar()}),
       setToggle('Sessão da madrugada','Luz baixa das 00h30 às 6h, no seu horário local',()=>prefs.noite!==false,v=>{prefs.noite=v;iluminar()}),
-      setToggle('Voz dos pets','Só você ouve seu pet. O balão continua visível.',()=>prefs.vozPet!==false,v=>{prefs.vozPet=v;pararFala()}),
-      setToggle('Comentários dos pets','Sua vez, chat da sala, sequências e brincadeiras',()=>prefs.cenasPet!==false,v=>{prefs.cenasPet=v;lembranca.limpar();pararFala();escutaLocal.iniciar()}),
-      setToggle('Conversas entre pets','Seu pet pode puxar papo com o de um amigo',()=>prefs.duplasPet!==false,v=>{prefs.duplasPet=v;pararFala()}),
-      opcaoEscuta(),
-      setToggle('Humor sem filtro','Inclui palavrões nas derrotas e nos comentários',()=>prefs.acido!==false,v=>{prefs.acido=v;pararFala()}),
+      el('button',{className:'btn btn--ghost btn--block',type:'button',textContent:'Pets: voz, falas e comportamento',onclick:()=>{closePops();clube.abrir('Pets')}}),
       setToggle('Receber brincadeiras','Itens interativos dos amigos',()=>prefs.brincadeiras!==false,v=>prefs.brincadeiras=v),
       setToggle('Receber cutucadas','Toque e aviso pessoal na sala',()=>prefs.cutucadas!==false,v=>prefs.cutucadas=v),
       setToggle('Avisar quando falo no mudo','O medidor do microfone identifica atividade localmente',()=>prefs.avisoMudo!==false,v=>prefs.avisoMudo=v),
@@ -5527,7 +5641,7 @@ function poke() {
     // só segura a barra se estiver escrevendo de verdade (campo com texto) ou digitou há pouco
     const f = document.activeElement
     const typing = f?.matches('input:not([type=range]), textarea') && (f.value.trim() || performance.now() - lastKey < 4000)
-    const panelOpen = [...document.querySelectorAll('.pop, .pvol, .reactgrid, #gifs, .player-settings, .jogosmenu')].some(x => !x.hidden)
+    const panelOpen = [...document.querySelectorAll('.pop, .cartao, .reactgrid, #gifs, .player-settings, .jogosmenu')].some(x => !x.hidden)
     if (typing || panelOpen) return poke()
     if (theater.contains(document.activeElement)) document.activeElement.blur()
     theater.classList.add('idle')
@@ -5811,7 +5925,7 @@ function parceiroPet(){
 }
 function cenaLocal(tipo,parceiro,prioridade=false){
   const id=petDe(me),agora=Date.now()
-  if(!tipo||!id||!room||document.hidden||sus||prefs.cenasPet===false||document.querySelector('dialog[open]'))return false
+  if(!tipo||!id||!room||document.hidden||sus||nivelPet()==='Quieto'||document.querySelector('dialog[open]'))return false
   if(!prioridade&&(agora<proximaCena||(tipo==='dupla'&&agora<duplaApos)||susChegando()))return false
   const dupla=tipo==='dupla'
   if(dupla){
@@ -5822,7 +5936,7 @@ function cenaLocal(tipo,parceiro,prioridade=false){
   if(!cena)return false
   const n=indiceCena(cena,id,prefs.acido!==false)
   if(n==null)return false
-  proximaCena=agora+18000
+  proximaCena=agora+(nivelPet()==='Tagarela'?15000:40000)
   const audio=()=>prefs.vozPet===false?null:audioSala()
   const animar=p=>{
     if(prefs.movimento===false||matchMedia('(prefers-reduced-motion: reduce)').matches)return
@@ -5839,12 +5953,12 @@ function cenaLocal(tipo,parceiro,prioridade=false){
 }
 function frasePet(texto){
   const pet=petDe(me)
-  if(!pet||!room||sus||prefs.cenasPet===false)return
+  if(!pet||!room||sus||nivelPet()==='Quieto')return
   const tipo=lembranca.frase(gatilho(texto),foco,pet,Date.now())
   if(tipo)cenaLocal(tipo,tipo==='dupla'?parceiroPet():null)
 }
 const escutaLocal=escutaPet({
-  faixa:()=>escutarFrases&&room&&!me.muted&&!me.soJogar&&!sus&&prefs.cenasPet!==false&&petDe(me)?mic?.stream.getAudioTracks()[0]:null,
+  faixa:()=>escutarFrases&&room&&!me.muted&&!me.soJogar&&!sus&&nivelPet()!=='Quieto'&&petDe(me)?mic?.stream.getAudioTracks()[0]:null,
   ouviu:frasePet,
   indisponivel:()=>{
     escutarFrases=false
@@ -5857,11 +5971,42 @@ function opcaoEscuta(){
   const campo=setToggle('Reagir ao que eu digo','Só nesta sessão, com microfone aberto e português local disponível. Pausa nos sussurros.',()=>escutarFrases,v=>{
     escutarFrases=v
     escutaLocal.iniciar()
-    if(v&&prefs.cenasPet===false)toast('Ative Comentários dos pets para usar a voz.')
+    if(v&&nivelPet()==='Quieto')toast('Seu pet está no Quieto. Escolha Normal ou Tagarela para ele responder.')
     else if(v&&(!petDe(me)||me.muted||me.soJogar||!mic))toast('Ativa quando você equipar um pet e ligar o microfone na call.')
   })
   campo.querySelector('input').id='petEscuta'
   return campo
+}
+// Quem já tinha desligado os comentários continua com o pet quieto.
+const NIVEIS_PET={Quieto:'Só fala no fim da partida',Normal:'Comenta de vez em quando',Tagarela:'Comenta quase tudo'}
+const nivelPet=()=>prefs.petFala||(prefs.cenasPet===false?'Quieto':'Normal')
+function ajustesPets(){
+  const dica=el('small',{textContent:NIVEIS_PET[nivelPet()]})
+  const grupo=el('div',{className:'segmento',role:'group',ariaLabel:'Quanto o pet fala'},...Object.keys(NIVEIS_PET).map(nome=>{
+    const b=el('button',{type:'button',className:'bt',textContent:nome,ariaPressed:String(nivelPet()===nome),onclick:()=>{
+      prefs.petFala=nome
+      savePrefs()
+      lembranca.limpar()
+      pararFala()
+      escutaLocal.iniciar()
+      dica.textContent=NIVEIS_PET[nome]
+      for(const x of grupo.children)x.ariaPressed=String(x===b)
+    }})
+    return b
+  }))
+  return [
+    el('div',{className:'fala-nivel'},el('b',{textContent:'Quanto o seu pet fala'}),grupo,dica),
+    setToggle('Voz','Só você ouve o seu pet. Sem voz, fica só o balão.',()=>prefs.vozPet!==false,v=>{prefs.vozPet=v;pararFala()}),
+    setToggle('Palavrões','Inclui as falas sem filtro nas derrotas e nos comentários',()=>prefs.acido!==false,v=>{prefs.acido=v;pararFala()}),
+    setToggle('Conversar com outros pets','O seu pode puxar papo com o de um amigo',()=>prefs.duplasPet!==false,v=>{prefs.duplasPet=v;pararFala()}),
+    opcaoEscuta(),
+    setToggle('Mostrar os pets dos amigos','Desligue para ver só o seu na plateia',()=>prefs.petsAmigos!==false,v=>{prefs.petsAmigos=v;renderSeats()})
+  ]
+}
+function ouvirPet(id,{venceu,cena},palco){
+  if(!cena)return vozPet(id,venceu,palco)
+  const n=indiceCena(cenaPet[cena],id,true)
+  if(n!=null)falar(id,n,palco,prefs.vozPet===false?null:audioSala())
 }
 function vozPet(id,venceu,palco){
   if(!falas[id])return
@@ -5921,7 +6066,7 @@ function brincarNaSala(p,id,para){
 function botoesBrincar(box,key){
   box.replaceChildren()
   const ids=brincadeiras.filter(id=>podeBrincar(id,me.aderecos||[],ursoCom===me.key))
-  if(key&&petDe(me)&&prefs.duplasPet!==false&&prefs.cenasPet!==false){
+  if(key&&petDe(me)&&prefs.duplasPet!==false&&nivelPet()!=='Quieto'){
     const amigo=[...peers.values()].find(p=>p.key===key&&petDe(p))
     if(amigo)box.append(el('button',{className:'explorar',textContent:'Ouvir os pets conversarem',onclick:()=>{
       closePops()

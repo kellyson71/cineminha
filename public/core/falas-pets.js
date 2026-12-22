@@ -144,6 +144,54 @@ export const falas={
     'Ganhou. Agora vai dormir antes que invente moda.',
     'Eu ouvi alguém falando que ia sair se tu ganhasse. Quem foi mesmo?'
   ],
+  sapo:[
+    'Eu vi. Mas também, com esse calor, quem é que consegue pensar?',
+    'Perdeu, foi? Encosta aqui na beira que passa.',
+    'Eita porra... Eu pisquei um olho de cada vez e perdi em dobro.',
+    'Tu caiu nessa? Até mosca desconfia, caralho.',
+    'Coaxei. Isso aí foi eu comemorando.',
+    'Ganhou sem suar. Bicho de sangue frio é outro nível.',
+    'Ó, eu engulo sapo o dia todo. Mas essa daí tá difícil.',
+    'Tu pulou antes de olhar. Eu faço isso, mas eu tenho perna pra isso.',
+    'Rapaz, que merda bonita. Deu até pena de interromper.',
+    'Eu moro num brejo e quem tá atolado é tu.',
+    'Fica parado que ele não te vê... Ah, já viu.',
+    'Teve um segundo ali que eu acreditei. Foi um segundo bom.',
+    'Deixa eles falarem. Quem tá na pedra mais alta agora é a gente.',
+    'Ganhou. Agora senta e não estraga com discurso.'
+  ],
+  axolote:[
+    'Tudo bem! O importante é que tu participou do momento dos outros!',
+    'Eu achei lindo o jeito que tu quase entendeu a regra!',
+    'Que incrível! Eu não sabia que dava pra perder por esse lado, porra!',
+    'Eu te amo muito e isso foi uma merda! As duas coisas!',
+    'A gente ganhou! Eu não entendi nada, mas eu tô chorando!',
+    'Eu sabia! Mentira, eu não sabia! Mas eu tô muito feliz!',
+    'Quando eu perco um braço, nasce outro. Tomara que a tua dignidade seja igual!',
+    'Olha pelo lado bom! Não, pera... Eu tô procurando ainda.',
+    'Todo mundo tava rindo! Tu alegrou a sala inteira, caralho!',
+    'Eu guardei um desenho pra quando tu ganhasse. Vou guardar mais um pouquinho!',
+    'Tu errou com tanta confiança! Eu queria ser assim!',
+    'Vamo de novo! Dessa vez a gente tenta fazer o contrário de tudo!',
+    'Ganhou! Posso contar pra minha mãe? Ela não te conhece, mas vai gostar!',
+    'Tu é a melhor pessoa que já me levou pra um sofá!'
+  ],
+  robo:[
+    'Resultado registrado. Vou salvar na pasta chamada paciência.',
+    'Analisei a jogada. A análise pediu demissão.',
+    'Erro quatrocentos e quatro. Porra nenhuma de estratégia encontrada.',
+    'Calculei a chance de tu fazer essa merda. Era baixa. Parabéns.',
+    'Vitória detectada. Estou conferindo se não é defeito do sensor.',
+    'Protocolo de comemoração ativado. Bip. Pronto, acabou.',
+    'Reiniciei achando que o problema era comigo. Não era.',
+    'Sugestão do sistema. Da próxima vez, deixa o cursor parado.',
+    'Tentei aprender com a tua partida. Fiquei mais burro, caralho.',
+    'Fui programado pra apoiar. Ninguém avisou que ia ser tão difícil.',
+    'Tua melhor jogada foi quando a internet caiu.',
+    'Atualizando a opinião sobre você. Faltam muitos anos.',
+    'Ganhou de verdade. Vou imprimir isso antes que mude.',
+    'Humano surpreendente. Vou retirar uma das reclamações.'
+  ],
 }
 export function indicesFala(venceu,acido,pet){
   if(venceu&&!acido&&['fantasma','pinguim','dragao'].includes(pet))return [4,5,13]

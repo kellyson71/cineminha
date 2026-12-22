@@ -31,6 +31,10 @@ export const itens = novidades.concat([
   ['pixel','Moldura','Arcade',95,'#ee77ea','Blocos coloridos avançam em passos de 8 bits.'],
   ['raio','Moldura','Alta tensão',110,'#8eb5ff','Raios azulados percorrem a borda em saltos.'],
   ['coroa','Moldura','Realeza',150,'#ffca55','Coroas cravejadas de rubis e reflexos dourados.'],
+  ['confete','Moldura','Confete',70,'#ff7fc0','Papéis coloridos correm em volta da sua foto.'],
+  ['vinil','Moldura','Lado B',85,'#ff7a59','Um disco girando, com o reflexo passando pelos sulcos.'],
+  ['lava','Moldura','Vulcão',105,'#ff7a35','Lava derretida com línguas de fogo e fagulhas.'],
+  ['holo','Moldura','Holográfica',170,'#9fe9ff','Muda de cor como figurinha rara contra a luz.'],
   ['rubi','Galeria','Veludo',50,'#ce425a','Poeira de ouro sobre a cortina do cinema.'],
   ['azul','Galeria','Meia-noite',70,'#7288fe','Estrelas cintilam sobre a floresta ao luar.'],
   ['lilas','Galeria','Ultravioleta',100,'#ce86ff','Janelas que acendem na cidade neon.'],
@@ -39,6 +43,9 @@ export const itens = novidades.concat([
   ['saturno','Galeria','Além dos anéis',145,'#ff9464','Um planeta flutua entre as estrelas.'],
   ['templo','Galeria','Primavera',125,'#ff8198','Pétalas de cerejeira atravessam o portal.'],
   ['abismo','Galeria','Águas-vivas',130,'#8297ff','Águas-vivas flutuam entre bolhas no fundo do mar.'],
+  ['nevada','Galeria','Primeira neve',90,'#9fd0f5','A neve cai sobre uma cabana com as luzes acesas.'],
+  ['drivein','Galeria','Cine drive-in',135,'#ff8a72','Carros parados diante do telão ao anoitecer.'],
+  ['synth','Galeria','Anos 80',150,'#ff62b8','Sol de neon e uma grade que corre até o horizonte.'],
 ].map(([id,tipo,nome,preco,a,efeito])=>({id,tipo,nome,preco,a,efeito})))
 
 // Cada linha é uma família: a mesma estatística com metas crescentes (bronze, prata, ouro, platina).

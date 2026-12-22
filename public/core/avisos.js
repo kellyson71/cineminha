@@ -25,8 +25,9 @@ function carregar(ac, arquivo) {
   return audios.get(arquivo)
 }
 
-export function avisos({el, som, arte, loja, cache}) {
-  let atual, timer, fonte, previaAtiva, pedido=0
+export function avisos({el, som, arte, loja, cache, moeda, icone, abrir, discreto}) {
+  let atual, timer, fonte, pedido=0
+  const mudo=()=>loja.get(cache()+'.som')===false
   function parar() {
     pedido++
     fonte?.stop()
@@ -36,7 +37,7 @@ export function avisos({el, som, arte, loja, cache}) {
     const tentativa=pedido
     const [ac,out]=som()
     const buffer=await carregar(ac,trilha.arquivo)
-    if (tentativa!==pedido || loja.get(cache()+'.som')===false) return
+    if (tentativa!==pedido || mudo()) return
     const audio=ac.createBufferSource(), ganho=ac.createGain()
     audio.buffer=buffer
     ganho.gain.value=trilha.volume
@@ -46,6 +47,7 @@ export function avisos({el, som, arte, loja, cache}) {
     audio.start(0,trilha.inicio || 0,trilha.duracao ?? buffer.duration)
   }
   const fila = [], reduz = matchMedia('(prefers-reduced-motion: reduce)')
+  const ordem = Object.keys(RARIDADES)
   const recipiente = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document.fullscreenElement || document.body
   const mover = () => { if (atual && atual.parentNode !== recipiente()) recipiente().append(atual) }
   document.addEventListener('fullscreenchange',mover)
@@ -55,58 +57,51 @@ export function avisos({el, som, arte, loja, cache}) {
     parar()
     atual?.remove(); atual = null
     if (!fila.length) return
-    const {tr,previa} = fila.shift()
-    previaAtiva=!!previa
+    const {tr,outras,previa} = fila.shift()
     const chave=cache()+'.ultimoSom'
-    const id=previa || sortearSom(tr.raridade,loja.get(chave))
-    if (!previa) loja.set(chave,id)
-    const {estilo,nome,duracao}=trilhas[id]
-    const ouro=tr.raridade==='lendaria', especial=ouro || tr.raridade==='epica'
-    const tempo=Math.max(ouro?5500:especial?4500:previa?2600:3900,(duracao||0)*1000+250)
-    const canvas = el('canvas',{width:470,height:230, ariaHidden:'true'})
-    const fechar = el('button',{type:'button',ariaLabel:'Dispensar conquista',textContent:'×',onclick:proximo})
-    const selo=el('div',{className:'premio-selo'},arte(tr,true))
-    const texto=el('div',{className:'premio-texto'},
-      el('small',{textContent:previa?'Prévia · '+nome:especial?'Conquista '+RARIDADES[tr.raridade].toLowerCase():'Conquista desbloqueada'}),
-      el('strong',{textContent:tr.nome}),
-      el('span',{textContent:'+'+tr.premio+' pipocas · '+(especial && !previa?'+'+tr.premio+' XP':RARIDADES[tr.raridade])}))
-    const box = el('div',{className:'premio '+estilo+' '+tr.raridade,role:'status',style:'--tempo:'+tempo+'ms'},canvas,
-      el('div',{className:'premio-corpo'},selo,texto,fechar))
-    if(especial) {
-      box.prepend(el('i',{className:'premio-halo',ariaHidden:'true'}))
-      for (let i=0;i<(ouro?8:4);i++) {
-        selo.append(el('i',{className:'premio-faisca',ariaHidden:'true',style:'--angulo:'+i*45+'deg;--atraso:'+(440+i*95)+'ms'}))
-      }
-    }
+    const id=sortearSom(tr.raridade,loja.get(chave))
+    loja.set(chave,id)
+    const especial=tr.raridade==='epica' || tr.raridade==='lendaria', ouro=tr.raridade==='lendaria'
+    // Durante uma projeção o aviso encolhe e fica sem som nem confete.
+    const quieto=!previa && !!discreto?.()
+    const tempo=quieto?4200:ouro?8000:especial?7000:5600
+    const total=[tr,...outras].reduce((n,x)=>n+x.premio,0)
+    const canvas = el('canvas',{width:500,height:300, ariaHidden:'true'})
+    const corpo=el('button',{type:'button',className:'premio__corpo',title:'Ver conquista',onclick:()=>{const alvo=tr;proximo();abrir?.(alvo)}},
+      el('span',{className:'premio__arte'},arte(tr,true)),
+      el('span',{className:'premio__texto'},
+        el('small',{textContent:outras.length?(outras.length+1)+' conquistas de uma vez':'Conquista '+RARIDADES[tr.raridade].toLowerCase()}),
+        el('strong',{textContent:tr.nome}),
+        quieto?'':el('span',{className:'premio__desc',textContent:tr.desc}),
+        outras.length&&!quieto?el('span',{className:'premio__outras'},...outras.slice(0,5).map(x=>arte(x,true)),outras.length>5?el('b',{textContent:'+'+(outras.length-5)}):''):''),
+      el('span',{className:'premio__ganho'},moeda(),'+'+total))
+    const fechar = el('button',{type:'button',className:'premio__x',ariaLabel:'Dispensar',onclick:proximo},icone('x'))
+    const box = el('div',{className:'premio '+tr.raridade+(quieto?' premio--quieto':''),role:'status',style:'--tempo:'+tempo+'ms'},canvas,corpo,fechar)
     atual=box
     mover()
-    if (loja.get(cache()+'.som')!==false) {
-      tocar(trilhas[id]).catch(e=>console.warn('Áudio de conquista indisponível',e))
-    }
-    if (!reduz.matches) import('../vendor/premios.js').then(({animate,confetti})=>{
+    const sumir=ms=>{clearTimeout(timer);timer=setTimeout(()=>{box.classList.add('fim');timer=setTimeout(proximo,260)},ms)}
+    // Com o ponteiro em cima, o aviso espera.
+    box.onpointerenter=()=>{clearTimeout(timer);box.classList.add('parado')}
+    box.onpointerleave=()=>{box.classList.remove('parado');sumir(1800)}
+    sumir(tempo)
+    if (quieto) return
+    if (!mudo()) tocar(trilhas[id]).catch(e=>console.warn('Áudio de conquista indisponível',e))
+    if (especial && !reduz.matches) import('../vendor/premios.js').then(({confetti})=>{
       if (atual!==box) return
-      const alvo = box.querySelector('.distintivo')
-      animate(alvo,{rotate:especial?[ouro?-175:-65,0]:[-14,0],scale:[.25,1],duration:especial?940:590,ease:'outBack'})
       const disparar=confetti.create(canvas,{resize:false})
-      const colors=ouro?['#fff7db','#ffdc73','#ff9c28','#fff']:especial?['#a885ff','#ecaeff','#fff','#77f6ff']:
-        estilo==='orbita'?['#73f9a3','#30ddaf','#fcffd8']:estilo==='prisma'?['#7a90ff','#55dafa','#ffffff']:['#ffcb6c','#fca567','#fff7d4']
-      function rajada(x,quantidade,velocidade) {
-        if(atual!==box || reduz.matches) return
-        disparar({particleCount:quantidade,origin:{x,y:.8},spread:105,colors,
-          shapes:especial?['star','circle']:['square','circle'],startVelocity:velocidade,
-          gravity:.72,scalar:especial ? .82 : .62,ticks:especial?112:70,disableForReducedMotion:true})
-      }
-      if(especial) {
-        setTimeout(()=>rajada(.35,ouro?52:34,17),340)
-        if(ouro) setTimeout(()=>rajada(.78,38,18),1050)
-      } else rajada(.35,20,13)
+      const colors=ouro?['#ffe3a0','#ffc94d','#ffffff']:['#c79bff','#e9d6ff','#ffffff']
+      const rajada=(x,particleCount)=>{ if(atual===box) disparar({particleCount,origin:{x,y:.75},spread:80,colors,shapes:['circle','square'],startVelocity:20,gravity:.8,scalar:.6,ticks:95,disableForReducedMotion:true}) }
+      setTimeout(()=>rajada(.2,ouro?46:28),380)
+      if(ouro) setTimeout(()=>rajada(.7,34),950)
     }).catch(()=>{})
-    timer=setTimeout(()=>{box.classList.add('fim');timer=setTimeout(proximo,260)},tempo)
   }
+  // Várias conquistas do mesmo resultado viram um aviso só, com a mais rara na frente.
   function mostrar(novos,previa) {
-    if (previa && previaAtiva && atual) proximo()
-    for (const tr of novos) fila.push({tr,previa})
-    if (!atual) proximo()
+    const [tr,...outras]=novos.slice().sort((a,b)=>ordem.indexOf(b.raridade)-ordem.indexOf(a.raridade)||b.premio-a.premio)
+    if (!tr) return
+    if (previa) fila.length=0
+    fila.push({tr,outras,previa})
+    if (!atual || previa) proximo()
   }
-  return {mostrar,mover,parar}
+  return {mostrar,mover,parar,mudo}
 }

@@ -204,20 +204,22 @@ try:
         assert a.evaluate('__cine.mix.board.gain.value')>.7
         # Voz, projeção, sons e efeitos têm ajustes próprios por pessoa.
         a.click('.seat[data-key=luiz] .seat__avatar')
-        assert a.locator('.seat[data-key=luiz] .person-audio__row').count()==4
-        voice=a.locator('.seat[data-key=luiz] input[data-channel=voice]')
+        a.click('.cartao summary')
+        assert a.locator('.cartao .person-audio__row').count()==3
+        voice=a.locator('.cartao input[data-channel=voice]')
         voice.evaluate("e=>{e.value=.4;e.dispatchEvent(new Event('input',{bubbles:true}))}")
         assert abs(a.evaluate("__cine.mix.peer.get('synthetic-luiz').g.gain.value")-.4)<.01
-        a.locator('.seat[data-key=luiz] .person-audio__row').nth(0).locator('button').click()
+        a.click('.cartao__silenciar')
+        assert a.locator('.seat[data-key=luiz].calado').count()==1
         assert a.evaluate("__cine.mix.peer.get('synthetic-luiz').g.gain.value")==0
-        a.locator('.seat[data-key=luiz] .person-audio__row').nth(2).locator('button').click()
+        a.locator('.cartao .person-audio__row').nth(1).locator('button').click()
         a.evaluate("__cine.playSound('/media/sounds/test.mp3','teste','luiz')")
         assert a.evaluate("[...__cine.mix.userSounds].some(x=>x.key==='luiz' && x.kind==='board' && x.g.gain.value===0)")
-        a.locator('.seat[data-key=luiz] .person-audio__row').nth(3).locator('button').click()
+        a.locator('.cartao .person-audio__row').nth(2).locator('button').click()
         a.evaluate("__cine.sfx('palmas','luiz')")
         assert a.evaluate("[...__cine.mix.userSounds].some(x=>x.key==='luiz' && x.kind==='effects' && x.g.gain.value===0)")
         a.evaluate('''() => { const c=__cine; const dest=c.mix.ac.createMediaStreamDestination();c.addTile('synthetic-luiz',dest.stream); }''')
-        movie=a.locator('.seat[data-key=luiz] input[data-channel=movie]');movie.evaluate("e=>{e.value=.5;e.dispatchEvent(new Event('input',{bubbles:true}))}")
+        movie=a.locator('.cartao input[data-channel=movie]');movie.evaluate("e=>{e.value=.5;e.dispatchEvent(new Event('input',{bubbles:true}))}")
         # O slider da projeção também chega ao nó de áudio remoto.
         assert a.evaluate("__cine.tiles.get('synthetic-luiz').gain.gain.value")==.5
         a.screenshot(path='/tmp/cineminha-discord/controles.png')

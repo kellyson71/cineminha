@@ -4,6 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Teste de conquistas · Cineminha</title>
 <link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/poltronas.css">
+<link rel="stylesheet" href="/clube.css">
 <style>
 body {display:grid;place-items:center;min-height:100dvh}
 .local {display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:9px 18px;background:#251d13;color:#ffcf77}
@@ -78,13 +80,15 @@ const teste={
 const clube=criarClube({
   me:{key:'teste-local'}, el, loja, som, teste,
   rosto:()=>el('img',{className:'pfp',alt:'',src:'/assets/pfp1.png'}), toast:msg=>alert(msg),
+  retrato:(key,n)=>el('img',{className:'pfp',alt:'',width:n,height:n,src:'/assets/pfp1.png'}), nomeDe:key=>key,
   chamar:async pedido=>{
+    if(pedido?.tipo==='turma')return {turma:{}}
     const aplicado=pedido && atualizar(conta,pedido)
     return {clube:structuredClone(conta),aplicado}
   }
 })
-document.getElementById('abrir').onclick=clube.abrir
+document.getElementById('abrir').onclick=()=>clube.abrir('Conquistas')
 clube.iniciar()
-clube.abrir()
+clube.abrir('Conquistas')
 </script>
 </html>

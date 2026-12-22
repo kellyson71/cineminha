@@ -85,7 +85,7 @@ const notas={
   'saida-arcade':[523,392,262,131],'saida-ceu':[880,659,440],'saida-jazz':[392,349,294,220,147],
   balde:[480,710,620,870,480,800,720,955],rosa:[659,784,988],lanterna:[190,670],tomate:[180,95,60],
   ursinho:[440,550,440],campainha:[1175,1760],foto:[140,82],microfone:[262,523,784],varinha:[587,784,988,1175,1568,1976],
-  brinde:[1568,1864],fogos:[392,523,659,1047],louros:[523,659,784,1047],garoa:[523,494,440,392],bandeira:[330,311,294,220]
+  brinde:[1568,1864],neve:[900,420,240],aviao:[880,988,1175,988],taca:[523,659,784,1047,1319],lapide:[196,185,175,98],fogos:[392,523,659,1047],louros:[523,659,784,1047],garoa:[523,494,440,392],bandeira:[330,311,294,220]
 }
 const amostras=new Map()
 function gravacao(ac,nome){
@@ -100,7 +100,7 @@ function gravacao(ac,nome){
 export function somItem(id,audio,volume=1,remoto=false){
   if(!audio||!volume)return
   const [ac,dest]=audio
-  const rapido=['tomate','foto','balde'].includes(id)
+  const rapido=['tomate','foto','balde','neve'].includes(id)
   if(gravacoes[id]){
     const nome=(remoto&&({'entrada-slack':'entrou','saida-slack':'saiu'})[id])||gravacoes[id]
     return gravacao(ac,nome).then(buffer=>{
@@ -115,7 +115,7 @@ export function somItem(id,audio,volume=1,remoto=false){
   const osciladores=[]
   notas[id]?.forEach((hz,i)=>{
     const o=ac.createOscillator(),g=ac.createGain()
-    const t=ac.currentTime+i*(rapido?.046:id.endsWith('jazz')?.035:.095)+({tomate:.57,brinde:.48,balde:.5}[id]||0)
+    const t=ac.currentTime+i*(rapido?.046:id.endsWith('jazz')?.035:.095)+({tomate:.57,neve:.5,brinde:.48,balde:.5}[id]||0)
     const dur=rapido?.095:id.endsWith('arcade')?.13:.72
     o.type=id.endsWith('arcade')?'square':rapido||id.endsWith('jazz')?'triangle':'sine'
     o.frequency.setValueAtTime(hz,t)
@@ -175,6 +175,13 @@ export function efeito(id,de,para,palco){
       soltar('',32,[k(x,y,0,.2),k(u,v,0,1.16),k(u,v),k(u,v+18,0,.85,0)],1360,570,'background:#ed2719;border-radius:46% 55%;box-shadow:inset 3px 4px #ff6847')
       soltar('',6,[k(u,v),k(u,v+30+Math.random()*46,0,1,0)],1100,910,'height:21px;background:#eb2717;border-radius:60%')
     }
+  }else if(id==='neve'){
+    soltar(figura(id),s*.8,[k(a,b,-90,.5),k((x+a)/2,Math.min(y,b)-s*1.4,120,1.1),k(x,y,300,.95)],560)
+    particulas('',20,'#eaf6ff',540)
+    for(let i=0;i<9;i++)soltar('❄',13+i%3*5,[k(x,y-14,0,.3),k(x+Math.sin(i*2.1)*58,y-46+Math.cos(i*3)*22,90),k(x+Math.sin(i*2.1)*66,y+30,200,.8,0)],1650,560+i*45,'color:#e3f4ff;text-shadow:0 0 6px #7fc4ff')
+  }else if(id==='aviao'){
+    const topo=Math.min(y,b)-s*1.7
+    soltar(figura(id),s*.9,[k(a,b,0,.5),k(a+(x-a)*.45,topo,-14,1),k(a+(x-a)*.8,topo-s*.5,-60),k(a+(x-a)*.62,topo-s*.9,-190),k(a+(x-a)*.5,topo,-340),k(x,y-18,-332,.9),k(x,y-18,-332,.9,0)],2300)
   }else if(id==='lanterna'){
     const angle=d*180/Math.PI
     soltar('',r+45,[-26,12,0,0,0].map((o,i)=>k(a+(r+45)/2,b,angle+o,1,i===4?0:1)),2100,0,'height:104px;transform-origin:0 50%;clip-path:polygon(0 44%,100% 0,100% 100%,0 56%);background:linear-gradient(90deg,#fff4bbde,#ffeb9233)')
@@ -201,9 +208,15 @@ export function efeito(id,de,para,palco){
       const u=x+(j-1)*45,v=y-70+j%2*45
       soltar('✦',13,[k(x,y,0,.1),k(u,v),k(u+55*Math.sin(i*.4),v+55*Math.cos(i*.4),60,.4,0)],1030,j*305,'color:'+['#ffab35','#fff88d','#ff7450'][j])
     }
+  }else if(id==='taca'){
+    soltar(figura(id),s*1.25,[k(x,y,0,.15),k(x,y-72,-10,1.15),k(x,y-64,6,1),k(x,y-66,0,1),k(x,y-96,0,.7,0)],2600)
+    for(let i=0;i<14;i++)soltar('✦',11+i%4*4,[k(x,y-66,0,.1),k(x+72*Math.sin(i*.9),y-66+58*Math.cos(i*.9),90),k(x+84*Math.sin(i*.9),y-40+58*Math.cos(i*.9),160,.3,0)],1100,430+i*70,'color:'+['#ffd552','#fff3b8','#ff9f3f'][i%3])
+  }else if(id==='lapide'){
+    soltar(figura(id),s*1.1,[k(x+s*.7,y-s*2.6,8,1),k(x+s*.7,y,0,1.06),k(x+s*.7,y-7,-3,1),k(x+s*.7,y,0,1),k(x+s*.7,y,0,1),k(x+s*.7,y,0,1),k(x+s*.7,y,0,1,0)],2900)
+    for(let i=0;i<8;i++)soltar('',11,[k(x+s*.7,y+s*.45,0,.3),k(x+s*.7+(i-3.5)*15,y+s*.4-8*(i%2),0,1.5,.8),k(x+s*.7+(i-3.5)*20,y+s*.3,0,2,0)],700,430,'background:#c9c3d3;border-radius:50%')
   }else if(id==='garoa'||id==='louros'||id==='bandeira'){
     if(id==='garoa')for(let i=0;i<29;i++)soltar('',3,[k(x+i*19%85-42,y-50),k(x+i*19%85-47,y+32,0,.65,0)],520,i*51,'background:#94dfff;height:13px;border-radius:4px')
-    for(const l of id==='louros'?[-1,1]:[0])soltar(id==='garoa'?'☁️':l?'🌿':'🏳️',s,[k(x,y,0,.1),k(x+l*41,y-47,l*42),k(x+l*45,y-57,l*52),k(x+l*40,y-60,0,.6,0)],2380)
+    soltar(figura(id),s*1.15,[k(x,y,0,.1),k(x,y-47,-4),k(x,y-57,3),k(x,y-60,0,.6,0)],2380)
   }else{
     voo(id,24)
     if(id==='rosa')particulas('',11,'#ff6098',420)
@@ -226,12 +239,12 @@ export function passeio(fila){
       milho.animate([{translate:'0 0'},{translate:'-30% -215%',scale:.65},{translate:'-30% -215%',scale:.3},{translate:'0 0'}],3100)
       setTimeout(()=>milho.remove(),3100)
     }
-    if(id!=='pinguim'&&id!=='capivara')continue
+    if(!['pinguim','capivara','sapo'].includes(id))continue
     const vizinho=fila[i+1]||fila[i-1]
     if(!vizinho)continue
     const dx=Math.max(-130,Math.min(130,vizinho.getBoundingClientRect().left-av.getBoundingClientRect().left))
     const frames=Array.from({length:21},(_,j)=>({
-      transform:'translate('+dx*Math.min(1,j/8,(20-j)/8)+'px,'+(id==='pinguim'?0:-5*(j%2))+'px) scaleX('+(dx*(10-j)>=0?1:-1)+')'
+      transform:'translate('+dx*Math.min(1,j/8,(20-j)/8)+'px,'+(id==='pinguim'?0:(id==='sapo'?-20:-5)*(j%2))+'px) scaleX('+(dx*(10-j)>=0?1:-1)+')'
     }))
     pet.animate(frames,id==='pinguim'?3200:6100)
   }
@@ -257,6 +270,15 @@ export function reagirPet(av,id,arte){
     arte.animate([{opacity:0},{opacity:1,translate:'0 -18px'},{opacity:0,translate:'0 -32px'}],{duration:1550,delay:480,fill:'both'})
     setTimeout(()=>arte.remove(),2100)
   }
+  if(tipo==='sapo'&&id==='ganhou'){
+    pet.animate([0,-46,0,-30,0].map((y,i)=>({transform:'translateY('+y+'%) scale('+(i%2?.94:1.08)+','+(i%2?1.1:.92)+')'})),1150)
+  }
+  if(tipo==='axolote'){
+    pet.animate([0,-9,9,-7,7,0].map(r=>({transform:'rotate('+r+'deg)'})),980)
+  }
+  if(tipo==='robo'){
+    pet.animate([0,6,-6,0].map(x=>({transform:'translateX('+x+'%)'})),{duration:420,easing:'steps(3)',iterations:2})
+  }
   if(tipo==='caramelo'&&id==='entrou'){
     pet.animate([0,-13,11,-12,10,-8,0].map((r,i)=>({transform:'rotate('+r+'deg) translateY('+(i%2?-7:0)+'px)'})),1060)
   }
@@ -277,8 +299,8 @@ export function fotoTurma(fila){
   ctx.textAlign='center';ctx.fillStyle='#ffda94';ctx.font='bold 24px system-ui'
   ctx.fillText('CINEMINHA   •   '+new Date().toLocaleDateString('pt-BR'),tela.width/2,48,tela.width-20)
   fila.forEach(({av,nome},i)=>{
-    const img=av.querySelector('img'),x=i%cols*212+106,y=72+Math.floor(i/cols)*246
-    if(img?.naturalWidth)ctx.drawImage(img,x-98,y,196,196)
+    const img=av.querySelector('.sprite-composto')||av.querySelector('img'),x=i%cols*212+106,y=72+Math.floor(i/cols)*246
+    if(img?.width)ctx.drawImage(img,x-98,y,196,196)
     ctx.fillText(nome,x,y+220,195)
   })
   const link=document.createElement('a')
