@@ -1,12 +1,14 @@
+import {camadasTela} from './call.js'
+
 // A sala de dados continua no Trystero. Só desligamos a cópia direta depois
 // de o destinatário confirmar que recebeu a faixa correspondente no LiveKit.
 export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=()=>{}){
-  const {Room,RoomEvent,Track,LocalAudioTrack}=await import('../vendor/voz/livekit.js')
+  const {Room,RoomEvent,Track,LocalAudioTrack,VideoPreset}=await import('../vendor/voz/livekit.js')
   const sala=new Room({dynacast:true,disconnectOnPageLeave:true})
   const fontes=Track.Source
   const recebidos=new Map()
   const publicados=new Map()
-  const faixas=new Set(), mapa=new WeakMap()
+  const faixas=new Set(), mapa=new WeakMap(), quadros=new WeakMap()
   let bytes=0, segundos=0, ultimo=performance.now(), mes=new Date().getUTCMonth()
   function tempo(){
     const agora=performance.now()
@@ -23,6 +25,7 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=(
       if(!anteriores){anteriores=new Map();mapa.set(track,anteriores)}
       for(const r of stats.values()){
         if(r.type!=='inbound-rtp' || !Number.isFinite(r.bytesReceived))continue
+        if(r.kind==='video' && r.frameHeight)quadros.set(track.mediaStreamTrack,{h:r.frameHeight,fps:Math.round(r.framesPerSecond||0)})
         const soma=r.bytesReceived+(r.headerBytesReceived||0)
         const antes=anteriores.get(r.id)||0
         if(soma>antes){bytes+=soma-antes;anteriores.set(r.id,soma)}
@@ -124,9 +127,13 @@ export async function conectarNuvem(acesso, aoReceber, aoCair, aviso, presenca=(
       const m=publicados.get('voz')
       if(m)m.copia.enabled=on
     },
-    tela(stream,perfil){
-      publicar('tela',stream?.getVideoTracks()[0],{source:fontes.ScreenShare,simulcast:true,
-        screenShareEncoding:{maxBitrate:perfil.teto,maxFramerate:perfil.fps}})
+    quadro:faixa=>quadros.get(faixa),
+    tela(stream,perfil,limite=12){
+      const faixa=stream?.getVideoTracks()[0]
+      const {teto,camadas}=camadasTela(perfil,faixa?.getSettings().height||perfil.altura,limite)
+      publicar('tela',faixa,{source:fontes.ScreenShare,simulcast:true,
+        screenShareEncoding:{maxBitrate:teto,maxFramerate:perfil.fps},
+        screenShareSimulcastLayers:camadas.map(c=>new VideoPreset(Math.round(c.altura*16/9),c.altura,c.teto,perfil.fps))})
       publicar('som',stream?.getAudioTracks()[0],{source:fontes.ScreenShareAudio,dtx:false,forceStereo:true})
     },
     fechar(){

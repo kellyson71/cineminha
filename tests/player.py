@@ -24,7 +24,7 @@ with sync_playwright() as p:
  for page in [host,guest]:page.on('pageerror',lambda e:errors.append(str(e)))
  room=BASE+'/?sala=teste-player-'+str(int(time.time()))
  for page,key in [(host,'kellyson'),(guest,'otavio')]:
-  page.goto(room);page.fill('#pw','cineminha');page.locator('.whocard').filter(has=page.locator('input[value='+key+']')).click();page.wait_for_function("!document.body.classList.contains('locked')")
+  page.goto(room);page.locator('.whocard').filter(has=page.locator('input[value='+key+']')).click();page.locator('.escolhe__modos button').first.click();page.wait_for_function("!document.body.classList.contains('locked')")
  host.wait_for_function('__player.peers.size>=1',timeout=45000)
  host.set_input_files('#fileInput',str(VIDEO))
  host.wait_for_function('__player.share?.kind==="arquivo" && __player.share.video.paused',timeout=15000)
@@ -62,7 +62,7 @@ with sync_playwright() as p:
  assert guest.locator('.tile__sub').inner_text()=='Legenda do teste'
  # Entrar depois do filme anexado continua mostrando a prévia pausada.
  late=context().new_page();late.on('pageerror',lambda e:errors.append(str(e)))
- late.goto(room);late.fill('#pw','cineminha');late.locator('.whocard').filter(has=late.locator('input[value=gabi]')).click()
+ late.goto(room);late.locator('.whocard').filter(has=late.locator('input[value=gabi]')).click();late.locator('.escolhe__modos button').first.click()
  late.wait_for_selector('.tile.file-session .tile__preview:not([hidden])',timeout=45000)
  # Hover e controles próprios também em tela cheia.
  guest.locator('.tile').hover(position={'x':400,'y':100});guest.locator('.player-button[title="Tela cheia"]').click()

@@ -906,7 +906,7 @@ async function iniciarNuvem(ativa){
     sendHello()
     for(const p of peers.values())if(p.nuvem)nuvem.atualizar(p.nuvem)
     if(mic)nuvem.voz(mic,mic.effectiveEngine==='krisp')
-    if(myShare)nuvem.tela(myShare.stream,perfisVideo[myShare.perfil]||perfisVideo.cinema)
+    if(myShare)nuvem.tela(myShare.stream,perfisVideo[myShare.perfil]||perfisVideo.cinema,+limiteUpload.value||12)
   } catch {if(room===ativa)toast('LiveKit indisponível. A sala segue em conexão direta.')}
 }
 async function start(pw) {
@@ -2445,7 +2445,7 @@ function publish(stream, opts, localVideo, cleanup) {
   myShare = { stream, ...opts, video: localVideo, cleanup }
   for(const p of peers.values())p.recebeTela=false
   room?.addStream(stream, { metadata: { screen: 1 } })
-  nuvem?.tela(stream,perfisVideo[opts.perfil]||perfisVideo.cinema)
+  nuvem?.tela(stream,perfisVideo[opts.perfil]||perfisVideo.cinema,+limiteUpload.value||12)
   actions?.share.send(shareMsg())
   addTile(selfId, stream, localVideo)
   if (opts.kind === 'tela' && !opts.game && opts.vt) detectaMidia(opts.vt)
@@ -2697,7 +2697,7 @@ async function trocarTela() {
   const oldStop = s.share.stop
   s.share.stop = cap.stop
   s.vt = cap.vt; s.at = cap.at
-  nuvem?.tela(stream,perfisVideo[s.perfil]||perfisVideo.cinema)
+  nuvem?.tela(stream,perfisVideo[s.perfil]||perfisVideo.cinema,+limiteUpload.value||12)
   oldStop()
   // outra aba/janela: esquece o que estava passando e volta a procurar
   s.detector?.parar(); s.midia = null; s.midiaK = ''
@@ -3276,7 +3276,7 @@ async function tuneSenders() {
     const quality = peerQuality.get(peerId) || myShare?.quality || 'auto'
     const height = s.track.getSettings().height || myShare?.video?.videoHeight || 1080
     const rede=conexoes.get(peerId)
-    const want = video ? tetoVideo(perfil,qualidade,total,+limiteUpload.value||12,rede?.banda) : s.track === voiceTrack ? 64000 : 192000
+    const want = video ? tetoVideo(perfil,quality,total,+limiteUpload.value||12) : s.track === voiceTrack ? 64000 : 192000
     const alvo = Math.min(perfil.altura, Number(quality)||1080, want<900000?480:want<2200000?720:1080)
     const scale = video ? Math.max(1,height/alvo) : 1
     const fps = rede?.cpu ? Math.min(perfil.fps,24) : perfil.fps
@@ -3365,7 +3365,10 @@ async function checkStreams() {
     lastBytes.set(id, bytes)
     const mbps = prev != null ? Math.max(0, (bytes - prev) * 8 / 2 / 1e6) : 0
     t.q = have && info?.h ? `${info.h}p · ${Math.round(info.fps || 0)} fps · ${mbps.toFixed(1).replace('.', ',')} Mbps${info.lim === 'bandwidth' ? ' · rede limitando' : info.lim === 'cpu' ? ' · CPU limitando' : ''}` : ''
-    if(id!==selfId && peers.get(id)?.videoRemoto){t.q='LiveKit · adaptativo'; renderTile(id); continue}
+    if(id!==selfId && peers.get(id)?.videoRemoto){
+      const q=nuvem?.quadro(peers.get(id).videoRemoto)
+      t.q=q?`LiveKit · ${q.h}p · ${q.fps} fps`:'LiveKit · adaptativo'; renderTile(id); continue
+    }
     if (id !== selfId && info) qualidadeAuto(id, t, info)
     if (t.aqNivel) t.q += ` · automático ${AQ[t.aqNivel]}p`
     renderTile(id)

@@ -5,12 +5,21 @@ export const perfisVideo = {
   texto: { nome:'Apresentação', fps:12, altura:1080, teto:3200000, dica:'detail' },
   leve: { nome:'Economia', fps:24, altura:720, teto:1400000, dica:'motion' },
 }
-export function tetoVideo(perfil, qualidade, total, limite, disponivel) {
+// Quem reage à rede é o próprio WebRTC. Limitar também pela banda estimada segura a estimativa embaixo.
+export function tetoVideo(perfil, qualidade, total, limite) {
   const escolhido = {480:1400000,720:3500000,1080:6000000}[qualidade] || perfil.teto
   // Margem para pacotes de controle, áudio da tela e voz em cada conexão.
   const porPessoa = limite * 1e6 * .85 / Math.max(1,total) - 256000
-  const rede = disponivel > 0 ? disponivel * .88 - 256000 : Infinity
-  return Math.round(Math.max(180000, Math.min(escolhido,perfil.teto,porPessoa,rede)))
+  return Math.round(Math.max(180000, Math.min(escolhido,perfil.teto,porPessoa)))
+}
+// Versões que o LiveKit recebe da tela: quem não aguenta a maior cai para 720p, e só depois para 360p.
+export function camadasTela(perfil, altura, limite) {
+  const total = limite * 1e6 * .85 - 256000
+  const baixa = Math.round(Math.min(500000,perfil.teto*.25))
+  const media = altura > 720 && total >= 6e6 ? Math.round(Math.min(2200000,perfil.teto*.4)) : 0
+  const camadas = [{altura:360,teto:baixa}]
+  if (media) camadas.push({altura:720,teto:media})
+  return {teto:Math.round(Math.min(perfil.teto,total-baixa-media)),camadas}
 }
 export function calibrar(silencio, fala) {
   const quantil=(xs,q)=>[...xs].sort((a,b)=>a-b)[Math.floor(xs.length*q)]
