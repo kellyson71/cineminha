@@ -53,7 +53,7 @@ function laboratorio(){
     const texto=criar(bloco,'div')
     criar(texto,'small',itens.find(i=>i.id===pet).nome)
     criar(texto,'span',cenaPet[nome].linhas[pet])
-    return {bloco,src:'sounds/pets/'+pet+'-'+cenaPet[nome].indice+'.mp3?v=2'}
+    return {bloco,src:'sounds/pets/'+pet+'-'+cenaPet[nome].indice+'.mp3?v=3'}
   }
   let fila
   function atualizar(){
@@ -129,7 +129,7 @@ for(const [chave,titulo,ids] of [
           if(mesmo)return
           tocando=b
           b.setAttribute('aria-pressed','true')
-          voz.src='sounds/pets/'+id+'-'+n+'.mp3?v=2'
+          voz.src='sounds/pets/'+id+'-'+n+'.mp3?v=3'
           voz.play().catch(()=>{if(tocando===b)parar()})
         }
       })

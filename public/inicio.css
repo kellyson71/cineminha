@@ -1,0 +1,108 @@
+/* Tela inicial da sala. O tamanho segue a própria tela do cinema, não a janela. */
+body:not(.so-jogar) #empty{container:inicio/size;overflow:hidden auto;scrollbar-width:none;text-shadow:none;padding:0}
+.so-jogar :is(.inicio,.inicio__convite),.so-jogar~.inicio-soltar{display:none}
+body:not(.so-jogar) #empty .empty__bg{background:linear-gradient(#1204099e,#0d0408c7 55%,#0d0408e0)}
+body.madrugada:not(.so-jogar) #empty .empty__bg{background:linear-gradient(#060620cc,#070613eb)}
+body:not(.so-jogar) .empty__box{--ouro:#ffcc86;--tinta:#301913;width:min(800px,100% - 44px);margin:auto;padding:clamp(12px,4cqh,34px) 0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;text-align:left}
+body.madrugada:not(.so-jogar) .empty__box{--ouro:#c4beff;--tinta:#201b41;--cartao:#1b1a35f2;--cartao2:#28274b}
+body:not(.so-jogar) .empty__box h2{margin:0;font:700 clamp(21px,6.4cqh,36px)/1.1 'Bricolage Grotesque',system-ui;letter-spacing:-.035em;color:#fff4de}
+.inicio{grid-column:1/-1;display:grid;gap:clamp(8px,2.2cqh,14px);margin-top:clamp(10px,3cqh,20px);min-width:0}
+.inicio button,.inicio input,.inicio__convite{font-family:Inter,system-ui,sans-serif}
+.inicio :focus-visible,.inicio__convite:focus-visible{outline:2px solid var(--ouro);outline-offset:3px}
+.inicio__convite{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 15px 0 12px;border:0;border-radius:99px;background:#fff1;color:#fff4de;font-size:13px;font-weight:600;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff26;transition:background-color .18s}
+.inicio__convite[hidden]{display:none}.inicio__convite:hover{background:#ffffff2b}.inicio__convite svg{width:17px;height:17px}
+
+.inicio__acoes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sem-tela .inicio__acoes{grid-template-columns:1fr}
+.sem-tela .inicio__acao .a-corpo{fill:var(--tinta)}
+.inicio__acao{display:flex;align-items:center;gap:14px;min-width:0;padding:clamp(9px,2.8cqh,18px) 16px;border:0;border-radius:18px;text-align:left;color:#fff4de;background:var(--cartao,#2a171bf2);box-shadow:inset 0 0 0 1px #ffffff17;cursor:pointer;transition:transform .32s var(--mola,ease),background-color .18s,box-shadow .18s}
+.inicio__acao:hover{transform:translateY(-3px);background:var(--cartao2,#382026);box-shadow:inset 0 0 0 1px #ffffff2e,0 14px 28px #0006}
+.inicio__acao:active{transform:scale(.98);transition-duration:.08s}
+.inicio__acao:first-child{background:var(--ouro);color:var(--tinta);box-shadow:none}
+.inicio__acao:first-child:hover{background:color-mix(in srgb,var(--ouro) 88%,#fff);box-shadow:0 14px 30px #0007}
+.inicio__txt{display:grid;gap:3px;min-width:0}
+.inicio__txt b{font-size:16px;font-weight:700;letter-spacing:-.015em;line-height:1.2}
+.inicio__txt small{font-size:13px;line-height:1.3;opacity:.78}
+.inicio__arte{flex:none;width:clamp(56px,15cqh,84px)}
+.inicio__arte svg{display:block;width:100%;height:auto;overflow:visible}
+.a-corpo{fill:#f3dfcb}.a-sombra{fill:#0003}.a-topo{fill:#6b4046}.a-aba path{fill:#8d5a60}.a-play{fill:#e5484d}.a-furos{fill:#6b4046}.a-bandeja{fill:#a8646b}
+.inicio__acao:first-child .a-corpo{fill:var(--tinta)}.inicio__acao:first-child .a-play{fill:var(--ouro)}
+.inicio__acao:first-child .a-topo{fill:color-mix(in srgb,var(--tinta) 72%,var(--ouro))}
+.inicio__acao:first-child .a-aba path{fill:#fff4de}
+.a-aba,.a-fita,.a-play{transition:transform .42s var(--mola,ease);transform-box:fill-box;transform-origin:center}
+.inicio__acao:hover .a-aba{transform:translateX(24px)}
+.inicio__acao:hover .a-fita{transform:translateY(5px)}
+.inicio__acao:hover .a-play{transform:scale(1.18)}
+
+.inicio__link{display:flex;align-items:center;gap:10px;height:clamp(44px,11cqh,54px);padding:5px 5px 5px 8px;border-radius:16px;background:#0b0508d9;box-shadow:inset 0 0 0 1px #ffffff24;transition:box-shadow .18s}
+.inicio__link:focus-within,.inicio__link.pronto{box-shadow:inset 0 0 0 2px var(--ouro)}
+.inicio__link input{flex:1;min-width:0;height:100%;border:0;outline:0!important;background:none;color:#fff;font-size:15px;text-overflow:ellipsis}
+.inicio__link input::placeholder{color:#d9c9c6;opacity:.85}
+.inicio__link-capa{flex:none;display:grid;place-items:center;height:100%;aspect-ratio:16/10;border-radius:9px;overflow:hidden;background:#ffffff14;color:#fff4de}
+.inicio__link-capa svg{width:16px;height:16px;fill:currentColor}.inicio__link-capa img{width:100%;height:100%;object-fit:cover}
+.inicio__ir{display:flex;align-items:center;gap:7px;height:100%;padding:0 16px;border:0;border-radius:12px;background:var(--ouro);color:var(--tinta);font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer;transition:opacity .18s,transform .3s var(--mola,ease)}
+.inicio__ir svg{width:14px;height:14px;fill:currentColor}
+.inicio__ir:disabled{opacity:0;visibility:hidden;transform:translateX(8px);position:absolute}
+/* o aviso ocupa o lugar do título dos jogos, para nada pular enquanto se digita */
+.inicio__aviso{color:#ffd9a6;font-size:13px;line-height:1.35}.inicio__aviso[hidden]{display:none}
+@media(min-width:701px){
+  .inicio__aviso{height:0;margin-bottom:calc(-1*clamp(8px,2.2cqh,14px));transform:translateY(19px);padding-right:110px}
+  .inicio__aviso:not([hidden])+.inicio__jogos h3{visibility:hidden}
+  body:not(.so-jogar) .theater:is(:fullscreen,.palco):not(.no-chat) #empty{padding-right:min(372px,34vw)}
+}
+
+.inicio__jogos{min-width:0}
+.inicio__jogos header{display:flex;align-items:center;justify-content:space-between;margin-bottom:clamp(4px,1.4cqh,9px)}
+.inicio__jogos h3{margin:0;color:#fff4de;font:600 15px/1.3 Inter,system-ui;letter-spacing:-.01em}
+.inicio__todos{display:flex;align-items:center;gap:3px;padding:6px 4px 6px 10px;border:0;border-radius:9px;background:none;color:var(--ouro);font-size:13px;font-weight:600;cursor:pointer}
+.inicio__todos:hover{background:#ffffff14}.inicio__todos svg{width:16px;height:16px}
+.inicio__janela{position:relative}
+.inicio__trilho{display:flex;gap:10px;margin:0 -6px;padding:6px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:6px;scrollbar-width:none}
+.inicio__trilho::-webkit-scrollbar{display:none}
+.inicio__jogo{position:relative;flex:none;width:clamp(116px,33cqh,172px);aspect-ratio:3/2;padding:0;border:0;border-radius:13px;overflow:hidden;background:#2a171b;cursor:pointer;scroll-snap-align:start;transition:transform .32s var(--mola,ease),box-shadow .2s}
+.inicio__jogo img{display:block;width:100%;height:100%;object-fit:cover;transition:filter .2s}
+.inicio__jogo:hover{transform:translateY(-3px) scale(1.035);box-shadow:0 12px 24px #0008;z-index:1}
+.inicio__jogo:active{transform:scale(.97);transition-duration:.08s}
+.inicio__jogo.aberta{box-shadow:0 0 0 3px #7ce0a3}
+.inicio__jogo.falta img{filter:saturate(.35) brightness(.5)}
+.inicio__jogo.falta:hover img{filter:none}
+.inicio__selo{position:absolute;left:6px;bottom:6px;max-width:calc(100% - 12px);padding:4px 8px;border-radius:7px;background:#0d0408e0;color:#fff;font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap}
+.inicio__selo:empty{display:none}.aberta .inicio__selo{background:#7ce0a3;color:#08331b}
+.inicio__seta{position:absolute;z-index:2;top:50%;display:grid;place-items:center;width:38px;height:38px;margin-top:-19px;border:0;border-radius:50%;background:#fff4de;color:#301913;cursor:pointer;box-shadow:0 6px 18px #0009;transition:transform .25s var(--mola,ease)}
+.inicio__seta:first-child{left:-15px}.inicio__seta:last-child{right:-15px}
+.inicio__seta:hover{transform:scale(1.1)}.inicio__seta[hidden]{display:none}.inicio__seta svg{width:20px;height:20px}
+@media(hover:none){.inicio__seta{display:none}}
+
+@container inicio (min-height:700px) and (min-width:900px){
+  body:not(.so-jogar) .empty__box{width:min(1040px,100% - 80px)}
+  body:not(.so-jogar) .empty__box h2{font-size:clamp(36px,5cqh,52px)}
+  .inicio{gap:18px;margin-top:26px}.inicio__acao{padding:24px 24px;gap:20px}.inicio__arte{width:104px}
+  .inicio__txt b{font-size:20px}.inicio__txt small{font-size:15px}.inicio__link{height:62px}.inicio__link input{font-size:17px}
+  .inicio__jogo{width:216px}.inicio__jogos h3{font-size:18px}.inicio__todos{font-size:15px}
+}
+@container inicio (max-height:400px){.inicio__txt small{display:none}.inicio__arte{width:48px}.inicio__acao{padding-block:8px}}
+
+.inicio-soltar{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:20px;background:#0d0408d9;color:#fff4de;pointer-events:none}
+.inicio-soltar[hidden]{display:none}
+.inicio-soltar>div{display:grid;place-content:center;justify-items:center;gap:8px;width:100%;height:100%;border:3px dashed #ffcc86;border-radius:26px;text-align:center;animation:inicioSolta .28s var(--mola,ease)}
+.inicio-soltar b{font:700 clamp(24px,4vw,44px)/1.1 'Bricolage Grotesque',system-ui;letter-spacing:-.035em}
+.inicio-soltar span{font:500 16px/1.4 Inter,system-ui;opacity:.85}
+@keyframes inicioSolta{from{transform:scale(.97);opacity:0}}
+
+/* celular: a tela do cinema cresce para caber tudo, em vez de espremer */
+@media(max-width:700px){
+  body:not(.so-jogar) .theater:not(:fullscreen,.palco):has(#empty:not([hidden],[inert])) #screenInner{aspect-ratio:auto}
+  body:not(.so-jogar) .theater:not(:fullscreen,.palco) #empty:not([hidden],[inert]){position:relative;container-type:inline-size;min-height:0;overflow:visible}
+  body:not(.so-jogar) .empty__box{width:calc(100% - 28px);padding:16px 0 12px}
+  body:not(.so-jogar) .empty__box h2{font-size:23px}
+  .inicio{gap:10px;margin-top:14px}
+  .inicio__acoes{gap:8px}
+  .inicio__acao{flex-direction:column;align-items:flex-start;gap:8px;padding:12px}
+  .sem-tela .inicio__acao{flex-direction:row;align-items:center}
+  .inicio__arte{width:52px}.inicio__txt b{font-size:15px}.inicio__txt small{display:block}
+  .inicio__link{height:48px}.inicio__link input{font-size:16px}
+  .inicio__link:not(.pronto) .inicio__link-capa{display:none}.inicio__link:not(.pronto){padding-left:14px}
+  .inicio__link.pronto .inicio__ir span{display:none}
+  .inicio__jogo{width:132px}.inicio__trilho{margin-inline:-14px;padding-inline:14px;scroll-padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.inicio *,.inicio-soltar>div{transition:none!important;animation:none!important}}

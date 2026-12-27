@@ -1,0 +1,130 @@
+/* Presença: voz, saída da aba e sussurro. A pessoa e a cadeira ficam paradas; quem se move é a luz e a onda. */
+.seat{--voz:0}
+.seat::before{content:'';position:absolute;left:50%;bottom:16px;width:min(150%,170px);aspect-ratio:1.25;translate:-50%;z-index:-1;border-radius:50%;pointer-events:none;opacity:0;background:radial-gradient(closest-side,color-mix(in srgb,var(--speak) 62%,#0000),#0000);transition:opacity .3s}
+.seat{isolation:isolate}
+.seat.speaking::before{opacity:calc(.34 + var(--voz)*.62);scale:calc(.86 + var(--voz)*.2);transition:opacity .09s linear,scale .09s linear}
+.seat.sus-fala::before,.seat.sus-voz::before{background:radial-gradient(closest-side,color-mix(in srgb,var(--sus) 66%,#0000),#0000)}
+.seat.speaking .seat__avatar img{filter:drop-shadow(0 6px 8px rgba(0,0,0,.7))}
+.seat--pfp.speaking .seat__avatar .pfp{box-shadow:0 0 0 calc(2px + var(--voz)*4px) var(--speak)}
+.onda{display:none;align-items:center;gap:2px;height:13px;flex:none}
+.onda i{width:2.5px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.2);transition:transform .05s linear}
+.seat__name .onda{color:var(--speak)}
+.seat.sus-fala .seat__name .onda,.seat.sus-voz .seat__name .onda{color:var(--sus)}
+.seat.speaking .seat__name .onda{display:inline-flex}
+.seat.speaking .seat__name::before{display:none}
+.seat.speaking .seat__muted{display:none!important}
+
+/* Plaquinha de situação */
+.placa{position:absolute;left:50%;top:-6px;z-index:7;translate:-50%;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border:0;border-radius:12px;background:#17151f;color:#e9e6f2;font-family:inherit;font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px #0007}
+.placa svg{width:13px;height:13px;flex:none}
+button.placa{pointer-events:auto;cursor:pointer}
+.placa__chama{display:none;align-items:center;gap:5px;color:#ffd76b}
+button.placa:is(:hover,:focus-visible)>:not(.placa__chama){display:none}
+button.placa:is(:hover,:focus-visible) .placa__chama{display:inline-flex}
+button.placa:focus-visible{outline:2px solid #ffd76b;outline-offset:2px}
+.placa--projetando{color:#ffb4a8}
+.placa--digitando{gap:4px;padding:0 10px}
+.placa--digitando i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.placa--voltou{background:#d9f7e6;color:#0d3b22}
+.seat.speaking .placa--projetando,.seat.sus-fala .placa,.seat.sus-ouve .placa{display:none}
+/* Fora da aba: a pessoa apaga e continua no lugar */
+.seat.fora:not(.speaking) .seat__avatar{filter:grayscale(.75) brightness(.62);opacity:.62!important;transition:filter .7s ease,opacity .7s ease}
+.seat.fora .seat__nm{opacity:.62}
+@media(max-width:1000px){.placa:not(.placa--digitando,.placa--voltou){padding:0 6px}.placa__txt,button.placa:is(:hover,:focus-visible) .placa__chama{font-size:0;gap:0}}
+
+/* ---------- Sussurro ---------- */
+.sus-fios{position:fixed;inset:0;width:100%;height:100%;z-index:99980;pointer-events:none;overflow:visible}
+.sus-fios path{fill:none;stroke:var(--sus);stroke-linecap:round}
+.sus-fios path:first-child{stroke-width:2;opacity:.34}
+.sus-fios path:last-child{stroke-width:5;stroke-dasharray:.1 18;opacity:.55}
+.sus-fios .fala path:last-child{opacity:1;stroke-width:7}
+.seat__orelha,.seat__concha{position:absolute;top:4%;z-index:6;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--sus);color:#1d1030;pointer-events:none;box-shadow:0 2px 8px #0008;scale:none!important}
+.seat__orelha svg,.seat__concha svg{width:16px;height:16px}
+.seat[data-sus-ouvido=e] .seat__orelha,.seat[data-sus-lado=e] .seat__concha{left:2%;right:auto}
+.seat[data-sus-ouvido=d] .seat__orelha,.seat[data-sus-lado=d] .seat__concha{right:2%;left:auto}
+.seat[data-sus-ouvido=e] .seat__orelha svg{scale:-1 1}
+.pfp.cine-ouvindo{outline:3px solid var(--sus);outline-offset:2px;box-shadow:0 0 0 7px color-mix(in srgb,var(--sus) 26%,#0000);animation:none}
+/* Quem recebe sente na tela inteira, também dentro do jogo. */
+.sus-borda{position:fixed;inset:0;z-index:99979;pointer-events:none;opacity:0;box-shadow:inset 0 0 90px 6px color-mix(in srgb,var(--sus) 62%,#0000);transition:opacity .3s}
+.sus-borda.on{opacity:calc(.42 + var(--voz,0)*.58)}
+
+.sus-aviso{align-items:center;padding:10px 14px 10px 12px;gap:12px;border-color:#ffffff1f;background:#17151ff5;box-shadow:0 10px 30px #0008;z-index:99985}
+.sus-aviso__ic{animation:none;position:relative;display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;background:var(--sus);color:#1d1030}
+.sus-aviso__ic svg{width:22px;height:22px}
+.sus-aviso__ic .pfp{width:44px;height:44px;border-radius:50%;object-fit:cover;outline:3px solid var(--sus)}
+.sus-aviso__btn{height:34px;padding:0 14px;border:0;border-radius:17px;background:var(--sus);color:#1d1030;font-size:.8rem;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none}
+.sus-aviso__btn:hover{background:#cbb1fb}
+.sus-aviso__btn.segurando{background:#fff;scale:.96}
+
+/* Miolo da roleta: parar aqui sussurra. */
+.roleta__ouvido{position:absolute;left:-33px;top:-33px;width:66px;height:66px;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:#17151ff2;color:#d9c7fb;cursor:pointer;transition:color .15s,opacity .15s,scale .2s}
+.roleta__ouvido svg{width:25px;height:25px}
+@property --enche{syntax:'<angle>';inherits:false;initial-value:0deg}
+.roleta__ouvido::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--sus) var(--enche),#ffffff1f 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px));mask:radial-gradient(closest-side,#0000 calc(100% - 5px),#000 calc(100% - 4px))}
+.roleta__ouvido.enchendo{color:#fff}
+.roleta__ouvido.enchendo::before{animation:ouvido-enche var(--espera) linear both}
+.roleta__ouvido.longe{opacity:.4;scale:.86}
+.roleta:not(.segurando) .roleta__ouvido:hover{background:var(--sus);color:#1d1030}
+@keyframes ouvido-enche{to{--enche:360deg}}
+
+/* Cápsula perto do ponteiro enquanto segura */
+.sus-capsula{position:fixed;z-index:99994;translate:-50% -50%;display:flex;align-items:center;gap:11px;height:52px;padding:0 20px 0 7px;border-radius:26px;background:var(--sus);color:#1d1030;white-space:nowrap;pointer-events:none;box-shadow:0 10px 26px #0009}
+.sus-capsula .pfp{width:38px;height:38px;border-radius:50%;object-fit:cover}
+.sus-capsula__txt{display:grid;font-size:12.5px;line-height:1.3}
+.sus-capsula__txt b{font-size:15px;line-height:1.25}
+.sus-capsula .onda{display:inline-flex;height:22px;gap:3px}
+.sus-capsula .onda i{width:3.5px}
+.sus-capsula__trava{position:absolute;left:50%;bottom:calc(100% + 12px);translate:-50%;display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:15px;background:#17151f;color:#e9e6f2;font-size:12px;font-weight:600}
+.sus-capsula__trava svg{width:14px;height:14px}
+.sus-capsula.travou{background:#fff}
+.sus-capsula.fecha{opacity:0;scale:.7;transition:opacity .16s,scale .16s ease-in}
+
+/* Ensina o gesto ao passar o mouse, até a pessoa usar uma vez cada. */
+.dica-gesto{position:fixed;z-index:99978;translate:-50% 0;display:flex;gap:14px;height:32px;align-items:center;padding:0 14px;border-radius:16px;background:#17151f;color:#e9e6f2;font-size:12.5px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px #0008}
+.dica-gesto span{display:inline-flex;align-items:center;gap:6px}
+.dica-gesto svg{width:15px;height:15px}
+.dica-gesto span:first-child svg{color:var(--sus)}
+.dica-gesto span+span svg{color:#ffd76b}
+
+@media(prefers-reduced-motion:no-preference){
+  .placa{animation:placa-entra .4s var(--mola) .1s backwards}
+  .placa--fora{animation-delay:1.1s}
+  .placa.foi{animation:bolha-nega .3s}
+  .placa--voltou{animation:placa-voltou 2.2s ease both}
+  .placa--digitando i{animation:digita 1.1s ease-in-out infinite}
+  .placa--digitando i:nth-child(2){animation-delay:.14s}
+  .placa--digitando i:nth-child(3){animation-delay:.28s}
+  .sus-fios path:last-child{animation:fio-corre 1.1s linear infinite}
+  .sus-fios .fala path:last-child{animation-duration:.55s}
+  .sus-capsula{animation:capsula-entra .34s var(--mola)}
+  .sus-capsula__trava{animation:placa-entra .4s var(--mola) .5s backwards}
+  .sus-capsula__trava svg{animation:trava-sobe 1.5s ease-in-out infinite}
+  .dica-gesto{animation:placa-entra .26s ease-out}
+  .seat__orelha,.seat__concha{animation:susPop .35s var(--mola)!important}
+}
+@keyframes placa-entra{from{opacity:0;transform:translateY(8px) scale(.8)}}
+@keyframes placa-voltou{0%{opacity:0;transform:translateY(10px)}12%,78%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
+@keyframes digita{30%{transform:translateY(-4px)}60%{transform:none}}
+@keyframes fio-corre{to{stroke-dashoffset:-18.1}}
+@keyframes capsula-entra{from{transform:scale(.3)}}
+@keyframes trava-sobe{50%{transform:translateY(-3px)}}
+
+/* Rostos na barra durante um jogo: o lugar fixo para segurar e sussurrar */
+.plateia{display:flex;align-items:center;gap:4px;min-width:0;max-width:min(46%,420px);overflow-x:auto;scrollbar-width:none;padding:6px;margin:-6px 0}
+.plateia[hidden]{display:none}
+.plateia::-webkit-scrollbar{display:none}
+.plateia__rosto{flex:none;width:32px;height:32px;border-radius:50%;transition:opacity .25s,transform .25s var(--mola,ease)}
+.plateia__rosto .pfp{display:block;width:32px;height:32px;border-radius:50%;box-shadow:0 0 0 2px transparent;transition:box-shadow .18s}
+.plateia__rosto .pfp[data-cochicho]{cursor:grab}
+.plateia__rosto:has([data-cochicho]):hover{transform:translateY(-2px) scale(1.08)}
+.plateia__rosto.fala .pfp{box-shadow:0 0 0 2px #7ce0a3}
+.plateia__rosto.fora{opacity:.42}
+.plateia__rosto .pfp.cine-ouvindo{box-shadow:0 0 0 2px #b892ff}
+@media (max-width:700px){
+  .stage>.toolbar>.plateia{order:0;flex:1 0 100%;max-width:100%;margin:0;gap:10px;justify-content:safe center}
+  .plateia__rosto,.plateia__rosto .pfp{width:40px;height:40px}
+  /* a fileira já está invisível durante o jogo; aqui ela só empurrava a barra para fora da tela */
+  .theater:is(.coup-on,.dc-on,.pp-on,.ab-on,.db-on,.du-on,.nt-on,.qq-on,.ag-on,.im-on,.up-on):not(:fullscreen,.palco) .row{display:none}
+}
+.theater:is(:fullscreen,.palco) .plateia{flex:none;max-width:260px}
+@media (prefers-reduced-motion:reduce){.plateia__rosto{transition:none}}

@@ -19,6 +19,9 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
 <link rel="stylesheet" href="poltronas.css">
 <link rel="stylesheet" href="sala-viva.css">
 <link rel="stylesheet" href="clube.css">
+<link rel="stylesheet" href="brincadeiras.css">
+<link rel="stylesheet" href="presenca.css">
+<link rel="stylesheet" href="inicio.css">
 <link rel="modulepreload" href="vendor/trystero.js">
 </head>
 <body class="locked">
@@ -148,12 +151,16 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
   </form>
 </div>
 
-<div id="kicked" class="gate" hidden>
-  <div class="paper gate__card mic-card" role="dialog">
-    <svg data-icon="door-open" class="mic-card__icon"></svg>
+<div id="kicked" class="gate saida" role="dialog" aria-modal="true" aria-labelledby="kickedTit" aria-describedby="kickedMsg" hidden>
+  <div class="saida__pano saida__pano--e"></div>
+  <div class="saida__pano saida__pano--d"></div>
+  <div class="saida__luz"></div>
+  <div class="saida__cena">
     <h2 id="kickedTit">Você saiu da sala</h2>
-    <p id="kickedMsg">O admin te tirou da sala.</p>
-    <button class="btn btn--primary btn--block" type="button" onclick="location.reload()">Entrar de novo</button>
+    <p id="kickedMsg"></p>
+    <div class="saida__turma" id="saidaTurma"></div>
+    <button class="saida__voltar" type="button" id="saidaVoltar">Entrar de novo</button>
+    <div class="saida__boneco" id="saidaBoneco"></div>
   </div>
 </div>
 
@@ -221,13 +228,7 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
         <div id="empty" class="empty">
           <div class="empty__bg" aria-hidden="true"></div>
           <div class="empty__box">
-            <h2>O que vamos fazer?</h2>
-            <div class="empty__acoes">
-              <button type="button" class="empty__acao" id="emptyTela" title="Netflix, YouTube, um jogo…"><svg data-icon="monitor"></svg><b>Projetar aba</b><small>Tela ou janela</small></button>
-              <button type="button" class="empty__acao" id="emptyArquivo" title=".mp4 ou .mkv do seu PC"><svg data-icon="film"></svg><b>Projetar arquivo</b><small>Vídeo do dispositivo</small></button>
-              <button type="button" class="empty__acao" id="emptyJogo" title="Escolher um jogo da sala"><svg data-icon="gamepad-2"></svg><b>Escolher jogo</b><small>Jogar com a turma</small></button>
-            </div>
-
+            <h2>O que vai passar hoje?</h2>
           </div>
         </div>
         <div class="curtain" aria-hidden="true"><i class="curtain__l"></i><i class="curtain__r"></i></div>
@@ -237,6 +238,7 @@ try { var nv = performance.getEntriesByType('navigation')[0], vt = JSON.parse(se
     </div>
 
     <div class="toolbar">
+      <div class="plateia" id="plateia" role="group" aria-label="Quem está na sala" hidden></div>
       <div class="popwrap">
         <button class="btn btn--project" id="btnShare" aria-expanded="false"><svg data-icon="projector"></svg><span>Projetar</span></button>
         <div class="pop sharemenu" id="shareMenu" hidden>

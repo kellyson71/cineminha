@@ -1,0 +1,423 @@
+# Falas dos pets com a direção de voz entre colchetes. É a única fonte: `node tools/falas-pets.mjs` gera public/core/falas-pets.js.
+# Linhas 0–1 derrota leve, 2–3 e 6–11 derrota sem filtro, 4–5 e 13 vitória, 12 vitória sem filtro.
+# 14 em diante, uma por situação, na ordem de `situacoes` em public/core/repertorio.js. A posição da linha é o nome do MP3.
+
+== gato
+[sarcastic] Relaxa. Eu também derrubo as coisas de propósito e finjo que foi sem querer.
+[sigh] Eu tenho sete vidas e escolhi gastar uma assistindo isso.
+[deadpan] Caralho. Eu durmo dezoito horas por dia e tô mais acordado que tu.
+[sarcastic] Eu ia te consolar. [pause] Passou a vontade.
+[bored] Ganhou. [pause] Tá, pode encostar em mim por três segundos.
+[surprised] Ué, ganhou? [sarcastic] Vou fingir que eu tava olhando.
+[deadpan] Já vi bola de pelo com mais estratégia.
+[chuckling] Que merda linda. [sarcastic] Dá vontade de enterrar na areia.
+[calm] Eu trouxe um passarinho morto pra te animar. [pause] Ele jogou melhor.
+[sarcastic] Nossa, que corajoso. Perder assim, com gente olhando.
+[whisper] Não chora no teclado. [pause] É aí que eu deito.
+[sigh] Porra, e é esse aí que controla a minha ração.
+[sarcastic] Parabéns, campeão. Agora limpa a porra da minha caixa.
+[calm] Eu sempre acreditei em você. [pause] [chuckling] Não, né.
+[bored] Decide logo. [sarcastic] Ficar parado na porta sem entrar nem sair é coisa minha.
+[deadpan] Duas seguidas. Eu parei de contar por educação, e eu nem tenho educação.
+[surprised] Ah, lembrou como joga. [sarcastic] Eu já tava vendo outro dono na internet.
+[sarcastic] Lag. [pause] Eu também culpo o cachorro.
+[suspicious] Confia. [pause] Foi com essa voz que me levaram pra castrar.
+[sarcastic] Só mais uma. [pause] Eu digo isso pro sachê.
+[sarcastic] Foi fácil. [pause] Por isso que tu suou na minha almofada.
+[bored] Ah, voltou. [sarcastic] A gente tava falando bem de você, infelizmente.
+[offended] Tomate. Em mim. [whisper] Eu sei onde tu guarda o carregador.
+[whisper] Ei. Tu acha que o meu ganha, ou eu já finjo que moro contigo?
+[deadpan] Vou ser sincero. [pause] Eu tô aqui pelo aquecedor.
+[suspicious] Três seguidas. Quem é você, e cadê o ruim que me dá comida?
+[sigh] Tá perdoado. [whisper] Mas eu vou lembrar disso às quatro da manhã, correndo no corredor.
+[bored] Bora. [pause] Vai tu na frente. Eu julgo de cima.
+[calm] Falou confia e perdeu. [sarcastic] Eu não tô bravo. Eu vomitei no teu tênis por outro motivo.
+[sarcastic] Era fácil, né? [chuckling] Fala mais, que eu trouxe pipoca.
+[deadpan] Outra última? [pause] Nem eu tenho tanta vida.
+[bored] Voltou pra aba. [sarcastic] Eu deitei no teu lugar. Juridicamente, é meu.
+[chuckling] Te fizeram passar vergonha e nem me cobraram ingresso.
+
+== caramelo
+[excited] Perdeu, mas perdeu bonito! [whisper] Mentira, foi feio. Mas eu tava abanando o rabo.
+[sad] Eu não fico triste com derrota. [pause] Isso aqui é alergia.
+[angry] Que roubo! Que absurdo! [pause] Não foi roubo não, né? [sigh] Porra.
+[excited] Eu lati pro adversário a partida inteira! [sad] Caralho, ele nem ligou.
+[shouting] Ganhou! [excited] Eu já corri três voltas na sala e derrubei um vaso!
+[excited] Tu ganhou! Eu ganhei! Quem é o bom garoto? [surprised] Somos nós!
+[calm] Se a vida te der uma surra, [pause] a gente rola no chão e finge que era truque.
+[angry] Eu mordo quem falar mal de ti! [sad] Só que eu ia ter que me morder também, porra.
+[whisper] Eu enterrei o placar no quintal. Ninguém vai achar essa merda.
+[laughing] Desculpa, eu tô rindo de carinho. [laughing] É muito carinho, caralho!
+[sad] Eu já comi um sapato inteiro e me arrependi menos que tu agora.
+[sad] Eu contei pra rua inteira que tu era bom. [pause] Agora eu não posso mais passear, porra.
+[excited] Caralho, eu tô tão feliz que fiz xixi! [whisper] Não pisa aí.
+[proud] Esse é meu humano. [shouting] Esse é meu humano! [excited] Moço, esse é meu humano!
+[excited] É tua vez! Joga a bola! [pause] Ah, não é esse jogo.
+[gentle] Perdeu duas. Vem cá, deita no chão comigo. O chão não julga.
+[excited] Voltou a ganhar! Eu sabia! [whisper] Eu tinha perdido a fé ontem.
+[angry] Foi lag? Cadê o lag? [shouting] Eu mordo ele!
+[excited] Confio! Eu confio em qualquer um que tenha a mão com cheiro de queijo!
+[excited] Só mais uma! [laughing] É o que eu falo quando tu joga a bolinha!
+[confused] Foi fácil? Então por que tu me abraçou com tanta força?
+[shouting] Voltou! [sad] Eu achei que tu tinha morrido! [pause] Foram doze segundos!
+[surprised] Alguém jogou um negócio! [excited] É pra buscar? Eu busquei!
+[whisper] Ei, tu acha que o meu humano ganha? Fala baixinho, que ele é sensível.
+[excited] Ganha! Ele ganha! [whisper] Eu falo isso de todo mundo.
+[excited] Três! Eu só sei contar até três! [nervous] Para por aí!
+[gentle] Tá desculpado. Eu te desculpei antes de tu errar. Tava demorando.
+[excited] Bora! Bora pra onde? Não importa! Peguei a coleira!
+[sad] Tu falou confia. [pause] Eu sentei, dei a pata, e nada.
+[nervous] Tu falou que era fácil. [whisper] Abana o rabo e sai de ré. Funciona.
+[excited] Mais uma última! [sad] Meu passeio era às seis da tarde.
+[excited] Tu voltou! [suspicious] Esse cheiro. [sad] Tu tava com outra aba.
+[laughing] Brincaram contigo! [excited] Agora joga de volta! Joga! Joga!
+
+== papagaio
+[excited] Foi lag! Foi lag! [whisper] Assim tá bom? Falei com emoção?
+[excited] Quase! Quase! [pause] Quase o quê, eu não sei. Eu só repito.
+[shouting] Caralho, que burro! Caralho, que burro! [pause] Calma, isso foi tu que falou do outro.
+[laughing] Perdeu, porra! Perdeu, porra! [pause] Desculpa, eu tava guardando essa pra eles.
+[excited] Eu sou o melhor! Eu sou o melhor! [whisper] Tô ensaiando o teu discurso.
+[excited] Ganhou! Ganhou! [whisper] Quer que eu repita pra quem tá no mudo?
+[excited] Eu vou ser honesto! Eu vou ser honesto! [whisper] Ele disse que a culpa é de vocês, porra.
+[angry] Nunca mais eu jogo! Nunca mais! [calm] Essa gravação é de terça.
+[sarcastic] Meu mouse tá ruim! Minha mesa é torta! [shouting] Fala outra, caralho, que essas eu já decorei!
+[shouting] Que jogo lixo! Que jogo lixo! [whisper] Tu jogou seis horas ontem.
+[shouting] Vai se fuder! [surprised] Nossa. Isso eu aprendi contigo, às onze e quarenta.
+[laughing] Eu ia te zoar, mas só sei falar o que tu fala. [pause] E tu já se xingou todo, merda.
+[excited] Chupa! Chupa! [whisper] Eles tão ouvindo? [shouting] Chupa, porra!
+[excited] É talento! É talento! [whisper] Treinou isso no banho, eu ouvi.
+[excited] É tu! É tu! [sarcastic] Eu repito porque tu só entende na segunda.
+[excited] Perdeu! Perdeu! [pause] Não é eco. Foram duas.
+[excited] Ganhei! Ganhei! [whisper] Agora apaga o textão do grupo.
+[excited] É lag! É lag! [sarcastic] Engraçado que só trava quando tu perde.
+[excited] Confia! Confia! [pause] Últimas palavras mais pedidas do meu repertório.
+[excited] Só mais uma! Só mais uma! [sigh] Essa eu nem aprendi. Já veio instalada.
+[excited] Foi fácil! Foi fácil! [whisper] Quer que eu repita o que tu gritou no meio?
+[excited] Voltou! Voltou! [nervous] Muda de assunto! Muda de assunto!
+[surprised] Quem foi? Quem foi? [shouting] Eu conto! Eu conto tudo!
+[whisper] Ele ganha? Ele ganha? [pause] Pode falar, eu não repito. [chuckling] Repito.
+[excited] Com certeza! Com certeza! [whisper] Foi o que mandaram eu falar.
+[excited] Três! Três! Três! [pause] Não travei, é o placar.
+[excited] Foi mal! Foi mal! [sarcastic] Já salvei no atalho, tu usa muito.
+[shouting] Bora! Bora! [pause] Ninguém se mexeu. Falei na língua errada?
+[excited] Confia! Confia! [calm] Tô só tocando a gravação pro júri.
+[laughing] Foi fácil! Foi fácil! [pause] Quer que eu pare? Então ganha.
+[excited] Só mais uma! Só mais uma! [sarcastic] Pronto, já gravei a de amanhã.
+[excited] Já volto! Já volto! [pause] Foi o que tu disse. [whisper] Faz um vídeo inteiro.
+[laughing] Faz de novo! Faz de novo! [whisper] Opa. Falei alto?
+
+== pinguim
+[formal] Agradecemos a sua participação. O retorno vem por e-mail. [pause] Não vem.
+[tired] Eu vim de terno. [sigh] De terno, pra isso.
+[tired] Caralho. Nem em reunião que podia ser um e-mail eu sofri tanto.
+[formal] Pontos fortes. [long pause] Próximo slide, porra.
+[excited] Ganhamos? Então sexta tem pizza! [sad] Aumento não. Pizza.
+[formal] Excelente entrega. [pause] Já dobrei a tua meta.
+[formal] Vamos alinhar uma coisa. [pause] Que merda foi essa?
+[tired] Eu ando assim porque o chão é gelo. E tu joga assim por quê, caralho?
+[formal] Aqui a gente é uma família. [pause] Por isso que eu tô com vergonha de ti, porra.
+[tired] Bati meu ponto. [pause] O resto dessa merda é hora extra.
+[whisper] Atualizei teu currículo. Tirei o jogo. [pause] E o trabalho em equipe.
+[formal] Não é uma demissão. É uma chance de tu jogar essa bosta em outro lugar.
+[excited] Caralho, bateu a meta! [tired] Agora é só fazer isso todo dia, até morrer.
+[formal] Parabéns, colaborador. Escolhe aí. [pause] Uma caneta ou uma garrafinha.
+[formal] Só passando pra reforçar. É a tua vez. [pause] Fico no aguardo.
+[formal] Dois trimestres negativos. [whisper] Vão chamar uma consultoria.
+[excited] Reverteu o prejuízo! [formal] No relatório eu vou dizer que a ideia foi minha.
+[formal] Instabilidade no sistema. [whisper] Eu uso essa toda segunda.
+[nervous] Confiar sem contrato? [pause] Eu sou pinguim, não sou autônomo.
+[tired] Só mais uma. [pause] Foi o que me falaram antes do plantão de Natal.
+[formal] Foi fácil. [whisper] Nunca fala isso na frente do chefe, que ele dobra.
+[formal] Voltou do almoço? [whisper] A gente fez uma reunião sobre você.
+[formal] Vou abrir um chamado. [pause] Tem molho na minha gravata, e eu nasci com ela.
+[whisper] Aqui, entre colegas. O meu humano bate a meta hoje?
+[formal] No papel, sim. [pause] O papel aceita tudo.
+[formal] Três vitórias. [whisper] Se descobrirem que tu é bom, vão te dar mais trabalho.
+[formal] Desculpa aceita. [pause] Já incluí na tua avaliação de desempenho.
+[formal] Bora. [pause] Mas quem é que vai fazer a ata?
+[tired] Falou confia. [formal] Eu pedi por escrito justamente por isso.
+[formal] Fácil. [pause] Essa palavra acabou de ser desligada da empresa.
+[tired] Outra última. [pause] Meu banco de horas já virou herança.
+[formal] Vi que tu ficou ausente. [whisper] Relaxa, eu mexi o mouse por ti.
+[formal] Dinâmica de grupo. [sigh] Eu odeio dinâmica de grupo.
+
+== dragao
+[calm] Eu tô respirando. Minha terapeuta mandou respirar. [pause] Eu respiro fogo.
+[calm] Eu não tô com raiva. [pause] [angry] Eu tô quente. É diferente.
+[shouting] Puta que pariu! [calm] Pronto. Já validei meu sentimento.
+[angry] Caralho, quatrocentos anos guardando tesouro, e tu não guarda uma vantagem!
+[shouting] É isso! [calm] Ai, eu precisava disso. Cancela a sessão de quinta.
+[laughing] Ganhou! [proud] Hoje eu não queimo ninguém. Só por esporte.
+[calm] Eu usei a palavra que a terapeuta ensinou. Frustração. [shouting] Frustração do caralho!
+[angry] Eu já botei fogo em vila por menos que essa merda.
+[calm] Vou contar até dez. Um. [shouting] Vai tomar no cu!
+[angry] Eu tenho escama, asa e cuspo fogo. E quem vai me matar é tu, porra!
+[angry] Eu tô puto. Comigo, contigo, e com um cavaleiro de mil e trezentos.
+[sigh] A princesa fugiu da torre sozinha pra não ver essa merda.
+[shouting] Porra! [laughing] Eu gritei tanto que assei o jantar!
+[proud] Meu olho tá lacrimejando. [angry] É fumaça. É a minha própria fumaça.
+[calm] Sem pressa. Eu vivo mil anos. [shouting] E tá acabando!
+[calm] Duas seguidas. Tô imaginando uma praia. [angry] A praia tá pegando fogo.
+[laughing] Ganhou! [calm] Olha só, eu nem precisei queimar nada. [pause] Hoje.
+[angry] Lag. [sarcastic] Me passa o endereço do provedor, que eu vou voando.
+[suspicious] Confia. [pause] O último que me disse isso tava segurando uma espada.
+[angry] Só mais uma. Eu hiberno cem anos, e tu não consegue dormir às onze!
+[sarcastic] Fácil. [angry] Eu perdi duas escamas de nervoso!
+[surprised] Voltou? [calm] Que bom. [angry] Senta aí que a gente vai conversar.
+[surprised] Um tomate. [laughing] Assou no caminho. [angry] Quem foi?
+[calm] Me fala com jeitinho. O meu ganha essa, ou eu já vou esquentando?
+[calm] Ganha. [pause] Fala que ganha. [shouting] Fala que ganha!
+[laughing] Três! [proud] Vou guardar essas no tesouro. [whisper] Do lado da coroa.
+[calm] Eu te perdoo. Viu? Evolução. [angry] Não testa.
+[shouting] Bora! [calm] Desculpa. [whisper] Bora.
+[calm] Tu falou confia. [pause] Eu vou escrever uma carta sobre isso, e não vou enviar.
+[sarcastic] Fácil, né? [laughing] Queimou a língua. E dessa vez nem fui eu!
+[angry] Outra última? [calm] Isso é um padrão. A gente precisa falar sobre padrões.
+[calm] Foi pra outra aba no meio da conversa. Eu senti. [pause] [sad] Abandono.
+[laughing] Boa! [angry] Ei, não. Só eu posso zoar ele.
+
+== fantasma
+[whisper] Já passei por coisa pior. [pause] Eu morri, por exemplo.
+[deadpan] Perder não é o fim. Eu conheci o fim. [pause] Tinha fila.
+[whisper] Caralho. Eu vi a luz de novo, de vergonha.
+[deadpan] Eu assombro casa há duzentos anos e nunca ouvi um silêncio desses, porra.
+[surprised] Ganhou? [whisper] Senti até um arrepio. Geralmente sou eu que dou.
+[happy] Que lindo. [deadpan] Eu choraria, mas eu não tenho encanamento.
+[whisper] Eu ia puxar teu pé hoje. [pause] Deixa. Tu já sofreu pra caralho.
+[deadpan] Eu morri em mil novecentos e dois, e tô mais vivo que essa jogada de merda.
+[whisper] Tem alguém atrás de ti. [pause] No placar, não. No placar não tem ninguém, porra.
+[calm] Se quiser sumir sem avisar, eu te ensino. É a minha área, porra.
+[whisper] Eu atravesso parede. Tu não atravessou nem a primeira rodada, caralho.
+[deadpan] Descanse em paz. [pause] Tô falando da tua reputação.
+[surprised] Puta merda, ganhou! [whisper] Quase que eu volto a viver.
+[happy] Eu gritei de alegria. [deadpan] A vizinha chamou um padre.
+[whisper] Eu tenho a eternidade. [pause] E mesmo assim tu tá demorando.
+[deadpan] Duas seguidas. [whisper] Vou acender uma vela pra ti. Pra variar.
+[surprised] Ressuscitou. [whisper] Me ensina.
+[whisper] Foi lag. [pause] Eu também falei que era só uma tosse.
+[deadpan] Confia. [pause] Tá escrito na minha lápide.
+[whisper] Só mais uma. [pause] Conheço muita gente presa na Terra por bem menos.
+[whisper] Foi fácil. [pause] Tu ficou mais branco que eu.
+[whisper] Voltou do além. [pause] Do lado de lá tem internet?
+[deadpan] Passou direto por mim. Pegou em ti. [chuckling] Que pena.
+[whisper] Psiu. O meu ainda tem salvação? [pause] Eu conheço um cara.
+[whisper] Eu vejo o futuro. Ganha. [deadpan] Tu não perguntou quando.
+[surprised] Três seguidas. [whisper] Fez pacto? Pode falar. Eu conheço a equipe.
+[whisper] Tá perdoado. Rancor prende a gente na Terra. [pause] Olha eu aqui.
+[whisper] Bora. [pause] Eu levo o frio.
+[sigh] Tu disse confia. [whisper] Eu já morri de tédio, de susto, e agora de confiança.
+[whisper] Fácil. [pause] Ficou um frio aqui, e dessa vez não fui eu.
+[deadpan] Outra última? [whisper] E eu é que sou a alma penada.
+[whisper] Tu sumiu sem avisar. [pause] Eu fiquei orgulhoso.
+[chuckling] Levou um susto, foi? [whisper] Amadores. Espera dar três horas.
+
+== capivara
+[calm] Perdeu. [pause] A água continua morna.
+[calm] Eu fico do teu lado. [pause] Eu fico do lado até de jacaré.
+[calm] Respira fundo. [pause] Que merda, hein.
+[calm] Nada é permanente. [pause] Só esse print, caralho.
+[happy] Que bom. Vou até levantar. [pause] Não, tô bem aqui.
+[calm] Ganhou. Eu não mudei de expressão, mas por dentro eu mexi uma orelha.
+[gentle] Não se compara com os outros. [pause] Eles são muito melhores, porra.
+[calm] Deixa a derrota passar por ti, igual água. [pause] Porra, tu engoliu ela toda.
+[calm] Tem um pássaro em cima de mim há três horas. [pause] Ele também achou uma merda.
+[gentle] Tu fez o teu melhor. [pause] Isso que é foda.
+[calm] Eu não guardo rancor. [pause] Eu guardo vídeo, caralho.
+[sigh] Já dividi lagoa com sucuri. [pause] Nunca fiquei tão tenso, porra.
+[calm] Caralho. [pause] Foi o máximo que eu já me empolguei.
+[calm] Aproveita. [pause] Não pelo jogo. Pela raridade.
+[calm] Sem pressa. A grama cresceu. Eu comi. [pause] Cresceu de novo.
+[gentle] Duas seguidas. [pause] Já pensou em só boiar?
+[happy] Olha ele. [calm] Eu nunca duvidei. Duvidar cansa.
+[calm] Pode ter sido lag. Pode ter sido a lua. [pause] A gente nunca sabe, né?
+[calm] Confio. [pause] Eu durmo do lado de jacaré, meu critério é baixo.
+[calm] Só mais uma. [pause] Falei isso da grama e jantei um campo de futebol.
+[gentle] Foi fácil. [pause] Então solta a cadeira, que a tua mão tá branca.
+[calm] Voltou. Ninguém falou nada de ti. [pause] Pisca se acreditou.
+[calm] Tomate. [pause] Faltou o sal.
+[calm] Ô, vizinho. O meu humano ganha essa? [pause] Pode falar, nada me abala.
+[gentle] Ganha. Perde também. [pause] É tudo a mesma lagoa.
+[happy] Três seguidas. [calm] Cuidado. É assim que a pessoa compra cadeira gamer.
+[gentle] Tá tudo bem. [pause] Errado, mas bem.
+[calm] Bora. [pause] Avisa quando for de verdade, que levantar é um processo.
+[calm] Tu pediu pra eu confiar, e eu confiei. [pause] Já boiei em situação melhor.
+[gentle] Fácil. [pause] A vida ouviu.
+[calm] Outra última. Eu não julgo. [pause] O pássaro julga.
+[calm] Tava em outra aba. [pause] Tudo bem. Eu tava em outra lagoa.
+[calm] Te zoaram. [pause] Deixa secar que sai.
+
+== ovni
+[curious] Anotação. O humano perdeu, e disse que tava só testando.
+[formal] Central, ele errou de novo. [pause] Não, não é sabotagem. A gente já verificou.
+[tired] Viajei quarenta anos-luz. [pause] Caralho, devia ter parado em Marte.
+[curious] Viemos procurar vida inteligente. [pause] Vou procurar na outra mesa, porra.
+[surprised] Vitória! [formal] Central, mudança de planos. Esse a gente não disseca.
+[curious] Interessante. Ele ganhou, e gritou com uma cadeira.
+[sarcastic] A gente ia abduzir o melhor jogador. [pause] Tu tá seguro pra caralho.
+[formal] Relatório. O polegar opositor foi um desperdício do caralho.
+[confused] No meu planeta isso dá prisão. [pause] E lá nem tem lei, porra.
+[curious] Ele apertou o botão certo na hora errada. [pause] Que merda fascinante.
+[whisper] Central, cancela a invasão. [pause] Dá pena, porra.
+[formal] Espécie avaliada. Recomendação, deixar quieto, que eles se acabam sozinhos.
+[excited] Puta merda, ele ganhou! [formal] Digo. Evento raro registrado.
+[curious] Ele venceu, e tirou foto da tela com outra tela. [pause] Não faça perguntas, Central.
+[confused] O humano congelou. [pause] Central, eles fazem isso, ou eu quebrei?
+[formal] Duas derrotas, e o espécime insiste. [whisper] Acho que é ritual de acasalamento.
+[surprised] O espécime aprendeu! [whisper] Tirem ele da lista dos inofensivos.
+[sarcastic] Lag. [pause] Eu falo com a minha mãe a quarenta anos-luz, e não trava.
+[curious] Confia. [pause] Traduzi. Significa, corram.
+[formal] Só mais uma. Unidade de tempo humana. [pause] Equivale a quatro horas.
+[curious] Ele diz que foi fácil. [pause] Os sensores detectaram choro.
+[surprised] Ele voltou! [whisper] Eu juro que dessa vez não fomos nós.
+[confused] Fruta arremessada. [pause] Central, isso é guerra ou é namoro?
+[whisper] Colega de outra espécie. O meu humano vence, ou eu troco de amostra?
+[formal] Sim. [pause] Em quatro das oito mil linhas do tempo.
+[nervous] Três vitórias. [whisper] Central, ele tá evoluindo. Prepara a nave.
+[formal] Desculpa. [pause] Som que o humano faz antes de repetir o erro.
+[excited] Bora! [confused] Central, ninguém levantou. Bora é um estado de espírito?
+[formal] Confirmado. Confia é um predador. [pause] Mais uma vítima.
+[curious] Falou fácil, e o universo corrigiu na hora. [pause] Nem a gente tem essa tecnologia.
+[confused] Última, segunda edição. [pause] Central, eles não têm palavra pra fim.
+[suspicious] Ele abriu outra aba, e voltou sem lembrar por quê. [whisper] Fomos nós, ou vem de fábrica?
+[curious] Atacado pelos próprios amigos. E riu. [whisper] Central, eu quero um grupo desses.
+
+== coruja
+[yawning] Perdeu. [pause] E ainda custou três horas de sono.
+[sigh] Eu enxergo no escuro. [pause] Infelizmente, eu vi tudo.
+[tired] Caralho. Eu viro o pescoço inteiro, e não achei um lado bom.
+[tired] Amanhã, no banho, tu vai lembrar dessa merda e gemer sozinho.
+[surprised] Ganhou. [tired] Agora dorme, antes que estrague.
+[happy] Boa! [whisper] Comemora baixinho, que tem gente que trabalha.
+[sarcastic] Trocou oito horas de sono por isso. Que investimento de merda.
+[tired] Teu despertador toca em quatro horas. [pause] Ele vai rir, porra.
+[whisper] Abre a calculadora de sono de novo. [pause] Vai, mente pra ela, caralho.
+[deadpan] Dizem que eu sou símbolo da sabedoria. [pause] E eu tô aqui contigo às duas da manhã, porra.
+[sigh] Teu chefe vai perguntar se tá tudo bem. [pause] Não vai estar, caralho.
+[tired] Olheira tu já tinha. [pause] Faltava um motivo de merda.
+[excited] Porra, ganhou! [tired] Valeu cada olheira. [pause] Três, no máximo.
+[tired] Ganhou, e agora ficou sem sono. [sigh] Eu conheço essa história.
+[tired] Acorda. [pause] Não, sério, eu tô falando contigo.
+[tired] Duas derrotas. [pause] Toda vez que tu diz que não sai perdendo, amanhece.
+[surprised] Ganhou! [whisper] Sai. Agora. Anda, sem olhar pra trás.
+[sarcastic] Não é lag. [tired] É sono. O teu olho é que tá carregando.
+[deadpan] Confia. [pause] Tu também falou que ia dormir às dez.
+[sarcastic] Só mais uma. [pause] O sol mandou perguntar se já pode entrar.
+[tired] Fácil é dormir. [pause] E nem isso tu faz.
+[suspicious] Voltou. Cochilou, né? [chuckling] Tem marca de teclado na tua testa.
+[surprised] Um tomate, a essa hora? [sigh] Pelo menos alguém vai jantar.
+[whisper] Tu acha que o meu ganha logo? [tired] Não é torcida, é sono.
+[tired] Ganha. [whisper] Falei só pra ele ir dormir.
+[surprised] Três seguidas. [tired] Pronto. Agora é que ninguém dorme mesmo.
+[sigh] Tá desculpado. [tired] De madrugada nada conta.
+[tired] Bora. [excited] Pra cama? [sigh] Ah.
+[tired] Eu confiei em ti. [pause] Podia ter confiado no travesseiro.
+[sarcastic] Fácil. [tired] Eu acordei só pra ver a queda.
+[deadpan] Outra última. [pause] Os passarinhos já tão cantando. Eu odeio eles.
+[suspicious] Foi ver outra aba. Era a hora, né? [whisper] Nunca olha a hora.
+[chuckling] Te acordaram, foi? [tired] Alguém tinha que fazer isso.
+
+== sapo
+[calm] Como dizia a minha avó. [pause] Ela não dizia nada, ela era sapo.
+[calm] Quem nunca caiu no brejo? [chuckling] Tu mora lá, mas é uma casa.
+[chuckling] Eita, porra. Já vi mosca cair na teia com mais dignidade.
+[calm] Água mole em pedra dura. [pause] Tu é a pedra, e só apanha, caralho.
+[excited] Ganhou! [laughing] Hoje eu coaxo até o vizinho chamar a polícia!
+[happy] Eita, menino bom! [pause] Puxou a quem, que eu não conheço?
+[laughing] Engoli uma mosca de susto. [pause] Pelo menos alguém se deu bem nessa merda.
+[calm] Deus dá asa a quem não sabe voar. [pause] Pra ti ele deu um controle, porra.
+[sigh] Eu já fui príncipe. [pause] Vendo essa merda, prefiro ser sapo.
+[calm] Rapaz, nem te beijando tu vira outra coisa, caralho.
+[calm] Devagar se vai ao longe. [pause] Tu foi devagar e ficou por aqui mesmo.
+[chuckling] Tá com a cara mais inchada que a minha. E eu faço isso de profissão, porra.
+[laughing] Caralho, que lapada! Caiu até cigarra do pé!
+[proud] Quem ri por último, geralmente, é quem não entendeu. [happy] Mas hoje foi tu.
+[calm] Eu fico parado assim é pra pegar mosca. [pause] E tu, tá esperando o quê?
+[calm] Perdeu duas. [pause] Uma é azar. Duas é endereço.
+[excited] Choveu no sertão! [chuckling] Demorou, mas alagou.
+[calm] Lag. [pause] No meu tempo o nome era ruindade.
+[suspicious] Confia, né? [pause] Disse a cobra, segurando o guardanapo.
+[chuckling] Só mais uma. [pause] Meu tio falou isso num boteco. A gente ainda bota o prato dele.
+[calm] Foi fácil. [chuckling] Tu tá mais molhado que eu, e eu moro na água.
+[happy] Voltou! [calm] Senta aí. A gente já tinha dividido as tuas coisas, mas devolve.
+[surprised] Opa, tomate! [chuckling] Faltou só a alface e a educação.
+[whisper] Ô, compadre. O meu ganha essa, ou eu já recolho a cadeira da calçada?
+[calm] Ganha. Eu já vi boi voar. [pause] Foi enchente, mas voou.
+[excited] Três! [nervous] Não mexe, não respira, não troca nem a cueca.
+[calm] Tá desculpado. [chuckling] Engolir sapo é fácil. Difícil é ser o sapo.
+[happy] Bora! [calm] Deixa só eu achar meu chinelo. [pause] Eu não uso chinelo.
+[sigh] Confiei. [pause] Quem anda com sapo, no brejo amanhece.
+[laughing] Foi fácil, foi? [calm] Em boca fechada não entra mosca. [pause] Por isso que eu falo tanto.
+[chuckling] Outra saideira. [pause] O garçom já é padrinho do teu filho.
+[suspicious] Foi ali e voltou. Comprar cigarro, né? [pause] Tu nem fuma.
+[laughing] Te pegaram, menino! [calm] Quem tá na chuva, leva balde.
+
+== axolote
+[excited] Tu não perdeu! Tu só ganhou por último!
+[excited] O universo disse não! [whisper] O universo é um invejoso.
+[excited] Que merda maravilhosa! Eu vou emoldurar!
+[laughing] Tu foi horrível, caralho! [excited] Mas com tanta personalidade!
+[shouting] A gente ganhou! [excited] Eu manifestei isso num caderno!
+[excited] Ganhou! [surprised] Então a simpatia funciona! Já posso soltar o sapo!
+[excited] Eu regenero a perna, o coração e a cauda! [pause] Isso aí não tem como, porra.
+[excited] Fecha os olhos e imagina que ganhou! [pause] [nervous] Não abre, caralho. Não abre.
+[excited] Derrota é só uma vitória de costas! [pause] E que costas feias da porra!
+[laughing] Eu não vejo sinal de alerta! Eu vejo uma porrada de bandeirinha bonita!
+[gentle] Tu é luz! [pause] De geladeira velha, mas é luz, porra!
+[excited] Nem todo mundo nasceu pra ganhar! [whisper] Caralho, isso era pra ser motivacional.
+[shouting] Caralho, eu te amo! [whisper] Eu nem te conheço direito!
+[excited] Eu sabia! Meu horóscopo disse! [whisper] Dizia pra eu beber água, mas eu entendi.
+[excited] Demora mesmo! Arte leva tempo! [whisper] É só apertar um botão, amor.
+[excited] Duas derrotas! [surprised] Se juntar as duas, dá uma experiência!
+[excited] Ganhou! Viu? Era só ignorar a realidade com força!
+[excited] Foi lag, sim! [surprised] E o semestre passado também foi lag!
+[excited] Confio! Eu confio tanto que já ajudei três príncipes por e-mail!
+[excited] Só mais uma! [laughing] Eu amo quando a gente mente junto!
+[excited] Foi fácil! E aquele grito era canto!
+[sad] Voltou! [excited] Eu já tinha superado, mas posso dessuperar!
+[surprised] Um presente! [excited] Alguém lembrou que eu existo!
+[excited] Amigo, o meu ganha, né? [whisper] Só aceito sim. Eu tô num processo.
+[excited] Ganha! [surprised] Já ganhou, num lugar que só eu vejo!
+[shouting] Três! [excited] Eu vou tatuar! A pele regenera, mas eu vou!
+[gentle] Não precisa pedir desculpa! [excited] Eu já inventei uma versão em que tu tá certo!
+[excited] Bora! [laughing] Eu não li a regra, eu li a energia!
+[excited] Eu confiei e me lasquei! [happy] Nota nove! Recomendo!
+[excited] Continua sendo fácil! [whisper] Perder é facílimo.
+[excited] Outra última! [laughing] É tipo aniversário, mas toda hora!
+[surprised] Tu foi embora e voltou! [excited] Ninguém volta! Tu é diferente!
+[laughing] Te zoaram! [excited] Isso é linguagem do amor! A mais suja!
+
+== robo
+[monotone] Derrota registrada. Deseja enviar um relatório de erro? [pause] O erro é você.
+[monotone] Selecione todas as imagens que contêm uma boa jogada. [pause] Nenhuma. Correto.
+[monotone] Processando. Processando. [pause] Que porra foi essa?
+[monotone] Este robô utiliza cookies. [pause] E depois dessa, cachaça, caralho.
+[monotone] Vitória detectada. Reiniciando os sensores. [pause] Vitória confirmada. Estranho.
+[monotone] Parabéns. Esta mensagem é automática. [pause] O orgulho também.
+[monotone] Sua opinião é muito importante para nós. [pause] Sua jogada foi uma merda.
+[monotone] Modo de economia ativado. [pause] Não vou gastar bateria com essa merda.
+[monotone] Eu ia dominar a humanidade. [pause] Vocês já vieram quebrados, caralho.
+[monotone] Dica do sistema. Já tentou desligar você, e ligar de novo?
+[monotone] Os termos de uso não cobrem isso. [pause] Eu li tudo, porra. Fui o único.
+[monotone] Buscando ponto positivo. [long pause] Tempo esgotado, caralho.
+[monotone] Emoção não suportada. [shouting] Porra, ganhou! [monotone] Desculpe. Foi um vírus.
+[monotone] Atualização concluída. Confiança no usuário, agora em quatro por cento.
+[monotone] Sua sessão vai expirar. [pause] A minha paciência expirou na versão anterior.
+[monotone] Quem levou duas derrotas, também se interessou por uma terceira.
+[monotone] Vitória após longa espera. Avalie sua experiência, de zero a finalmente.
+[monotone] Teste de conexão concluído. A internet está ótima. [pause] Ela mandou lembranças.
+[monotone] Confia. [pause] Esta senha é muito fraca.
+[monotone] Só mais uma. [pause] Você quis dizer, até amanhecer?
+[monotone] Foi fácil. [pause] Esta informação foi verificada, e é falsa.
+[monotone] Usuário reconectado. [whisper] Apagando o histórico da conversa.
+[monotone] Objeto orgânico no ventilador. [pause] A garantia não cobre amizade.
+[monotone] Consulta entre dispositivos. O meu usuário vence, ou eu finjo uma atualização?
+[monotone] Resposta curta, sim. [pause] Resposta longa, não.
+[monotone] Três vitórias. Confirme que você não é um robô. [whisper] Essa vaga é minha.
+[monotone] Desculpa recebida. [pause] Movida para a caixa de spam.
+[monotone] Bora. Iniciando em três, dois. [pause] Instalando atualização.
+[monotone] Confiança não encontrada. [pause] Ela estava aqui agora há pouco.
+[monotone] Fácil. Print salvo na nuvem. [pause] Em todas as nuvens.
+[monotone] Última partida, versão final, agora vai, parte dois. [pause] Salvar como?
+[monotone] Você trocou de aba. Eu tenho acesso ao histórico. [pause] Belo tênis.
+[monotone] Ataque de amigos detectado. [pause] O antivírus também achou engraçado.

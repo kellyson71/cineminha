@@ -15,7 +15,7 @@ export const grupos=[
   {id:'placas',nome:'Placas',icone:'lightbulb',tipos:['Placa'],frase:'Ao lado da sua poltrona.'},
   {id:'chegada',nome:'Chegada e saída',icone:'door-open',tipos:['Entrada','SomEntrada','Saída','SomSaida'],frase:'O que a turma vê e ouve quando você entra ou sai.'},
   {id:'placar',nome:'Vitória e derrota',icone:'flag',tipos:['Vitória','Derrota','Reação'],frase:'O que aparece sobre você no fim da partida.'},
-  {id:'brincadeiras',nome:'Brincadeiras',icone:'party-popper',tipos:['Brincadeira'],frase:'Para mandar a um amigo. Ficam no menu de reações.'}
+  {id:'brincadeiras',nome:'Brincadeiras',icone:'party-popper',tipos:['Brincadeira'],frase:'Segure numa pessoa da sala, arraste e solte para mandar.'}
 ]
 // Um lugar por tipo no boneco: nome do espaço e ícone.
 export const espacos={

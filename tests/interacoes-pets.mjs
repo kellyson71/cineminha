@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {stat} from 'node:fs/promises'
-import {cenasPet,indiceCena,cenaPet} from '../public/core/repertorio.js'
+import {cenasPet,indiceCena,cenaPet,PALAVRAO} from '../public/core/repertorio.js'
 import {memoriaPet,gatilho,pendencia,sequencia,relogioPet} from '../public/core/interacoes-pets.js'
 import {escutaPet} from '../public/core/escuta-pets.js'
-import {falas} from '../public/core/falas-pets.js'
+import {falas,situacoes,pausas} from '../public/core/falas-pets.js'
 import {JOGOS} from '../public/core/jogos.js'
 
 test('cada situação tem a voz de cada pet, com nomes de arquivo exclusivos',async()=>{
@@ -18,8 +18,21 @@ test('cada situação tem a voz de cada pet, com nomes de arquivo exclusivos',as
   }
   assert.equal(arquivos.size,cenasPet.length*Object.keys(falas).length)
   assert.equal(Object.keys(falas).length,12)
-  assert.equal(indiceCena(cenaPet.faseRuim,'dragao',false),1)
-  assert.equal(indiceCena(cenaPet.lag,'dragao',false),undefined)
+  const feia={id:'faseRuim',indice:15,linhas:{gato:'Que merda.'}}
+  assert.equal(indiceCena(feia,'gato',false),1)
+  assert.equal(indiceCena(feia,'gato',true),15)
+  assert.equal(indiceCena({...feia,id:'lag'},'gato',false),undefined)
+})
+test('com o filtro ligado nenhum palavrão escapa, e a pausa cai dentro da frase',()=>{
+  for(const id of Object.keys(falas)){
+    for(const n of [0,1,4,5,13])assert.doesNotMatch(falas[id][n],PALAVRAO,id+' '+n)
+    // Quem responde na conversa em dupla é o pet do amigo: sempre limpo.
+    for(const c of ['pergunta','resposta'])assert.doesNotMatch(cenaPet[c].linhas[id],PALAVRAO)
+    const todas=[...falas[id],...situacoes[id]]
+    assert.equal(todas.length,33)
+    todas.forEach((f,i)=>{assert.ok(pausas[id][i]<f.length);assert.doesNotMatch(f,/[[\]]/)})
+  }
+  assert.equal(new Set(Object.values(falas).flat().concat(Object.values(situacoes).flat())).size,396)
 })
 test('expressões exigem palavras inteiras, com ou sem acento',()=>{
   for(const [txt,id] of [['Pets, conversem!','dupla'],['FOI FÁCIL','facil'],['so mais uma','ultima'],['lagou!','lag'],['Foi mal aí','desculpa'],['CONFIA','confia'],['Bora?','equipe']])assert.equal(gatilho(txt),id)

@@ -51,18 +51,23 @@ const grupos={
     ['robo','Bip',210,'#8fd8ff','Registra as suas jogadas e a antena pisca quando ele julga.']
   ],
   Brincadeira:[
-    ['balde','Chuva de pipoca',35,'#ffd280','Vire o balde e veja os grãos quicarem na poltrona.'],
-    ['rosa','Uma rosa',25,'#ff7998','Envie uma rosa com uma trilha de pétalas.'],
-    ['lanterna','Na mira da luz',55,'#ffe690','O facho atravessa a sala e ilumina um amigo.'],
-    ['tomate','Tomatada',40,'#ff795f','Arremesse um tomate que estoura e escorre no impacto.'],
-    ['ursinho','Passa o urso',60,'#ffb577','Mande o ursinho para alguém. Quem recebe pode passar adiante.'],
-    ['foto','Foto da turma',80,'#f7a7d0','Revele uma lembrança em PNG só com os bonecos. Sem câmera.'],
-    ['campainha','Serviço de quarto',30,'#ffbd3b','Chame alguém com um toque de sino.'],
-    ['microfone','Palco livre',70,'#ffd76b','Entregue o microfone de ouro e apresente a estrela da sala.'],
-    ['varinha','Passe de mágica',100,'#cc9dff','Transforme a poltrona de um amigo por alguns segundos.'],
-    ['brinde','Tim-tim',45,'#7cecdf','Dois copos se encontram no meio do caminho.'],
-    ['neve','Bola de neve',40,'#bfe6ff','Arremesse uma bola que se desfaz em flocos.'],
-    ['aviao','Aviãozinho',30,'#cfd9ee','Um avião de papel dá uma volta e pousa no colo de alguém.']
+    ['balde','Chuva de pipoca',35,'#ffd280','O balde vira em cima da pessoa, a pipoca quica nela e o balde fica de chapéu.'],
+    ['rosa','Uma rosa',25,'#ff7998','Uma rosa vai flutuando, solta pétalas e derrete quem recebe.'],
+    ['lanterna','Na mira da luz',55,'#ffe690','A sala escurece e a lanterna procura até achar a pessoa.'],
+    ['tomate','Tomatada',40,'#ff795f','Estoura na cabeça, respinga e fica escorrendo. Repita para fazer sequência.'],
+    ['ursinho','Passa o urso',60,'#ffb577','O ursinho vai pulando e fica abraçado com a pessoa, que pode passar adiante.'],
+    ['foto','Foto da turma',80,'#f7a7d0','Flash na cara, polaroid da pessoa na sala e a foto da turma para você salvar. Sem câmera.'],
+    ['campainha','Serviço de quarto',30,'#ffbd3b','O sino pousa em cima da pessoa e toca três vezes. Ela pula em todas.'],
+    ['microfone','Palco livre',70,'#ffd76b','Holofote, confete e palmas: a pessoa vira a estrela da sala.'],
+    ['varinha','Passe de mágica',100,'#cc9dff','Puf! A pessoa vira um bicho por alguns segundos.'],
+    ['brinde','Tim-tim',45,'#7cecdf','Os copos batem no meio do caminho, espirra tudo e os dois bebem.'],
+    ['neve','Bola de neve',40,'#bfe6ff','Estoura em neve, deixa um gorro gelado e a pessoa tremendo.'],
+    ['aviao','Aviãozinho',30,'#cfd9ee','Dá um looping pela sala e fica espetado no cabelo da pessoa.'],
+    ['bigorna','Bigorna',65,'#9fb0c6','Cai do teto e achata a pessoa, que volta feito sanfona. Repita e ela cai de mais alto.'],
+    ['carimbo','Carimbo',45,'#ff6b6b','Um veredito oficial na testa: CRINGE, LENDA, SUS e outros. Nunca dá para saber qual sai.'],
+    ['dinheiro','Chuva de dinheiro',75,'#7ddc8b','Notas e moedas caem sem parar. A pessoa fica se achando.'],
+    ['oculos','Lidou com isso',60,'#c3c9d6','Os óculos escuros descem devagar, encaixam e o mundo para por um segundo.'],
+    ['abducao','Abdução',95,'#8dffcf','O disco puxa a pessoa no feixe, chacoalha e devolve no lugar. Mais ou menos no lugar.']
   ],
   SomEntrada:[
     ['entrada-slack','Slack · entrada',0,'#73e2bb','Som de entrada de Slack.'],
@@ -131,9 +136,11 @@ export const entradas=ids('SomEntrada'), saidas=ids('SomSaida')
 export const vitorias=[...ids('Vitória'),'chuva'], derrotas=[...ids('Derrota'),'fumaca']
 export const sons=[...entradas,...saidas]
 export const artefatos=novidades.map(i=>i.id)
-export const nomeItem=id=>novidades.find(i=>i.id===id)?.nome
+export const nomeItem=id=>id==='cutucao'?'Cutucar':novidades.find(i=>i.id===id)?.nome
+// Cutucar é de todos: a roleta nunca abre vazia.
+export const gratis=['cutucao']
 export function podeBrincar(id,itens,comUrso=false){
-  return brincadeiras.includes(id) && (itens.includes(id) || (id==='ursinho' && comUrso))
+  return gratis.includes(id) || brincadeiras.includes(id) && (itens.includes(id) || (id==='ursinho' && comUrso))
 }
 
 export const gravacoes=Object.fromEntries(novidades.filter(i=>sons.includes(i.id)&&!i.preco).map(({id})=>[
@@ -141,7 +148,7 @@ export const gravacoes=Object.fromEntries(novidades.filter(i=>sons.includes(i.id
 ]))
 
 // Itens da última leva, para a fileira "Chegaram agora" da loja.
-export const estreias=['racer','axolote','lounge','streamer','balanco','capitone','puff','vaquinha','papai','jeans','boucle','bergere','oncinha','camisa10','conversivel','holo','drivein','robo','viking','synth','sapo','cogumelo','cha','portal','taca','ovo','neve','coracao','vinil','treno','aureola','pizza','lapide','nevada','baldao','flores','foguete','aviao','lava','nachos','noar','orelhas','estrelato','confete','algodao','claquete','hotdog','gorro']
+export const estreias=['bigorna','abducao','carimbo','dinheiro','oculos','racer','axolote','lounge','streamer','balanco','capitone','puff','vaquinha','papai','jeans','boucle','bergere','oncinha','camisa10','conversivel','holo','drivein','robo','viking','synth','sapo','cogumelo','cha','portal','taca','ovo','neve','coracao','vinil','treno','aureola','pizza','lapide','nevada','baldao','flores','foguete','aviao','lava','nachos','noar','orelhas','estrelato','confete','algodao','claquete','hotdog','gorro']
 // O jeito de cada pet e o que ele faz na sala.
 export const perfilPets={
   caramelo:['Late primeiro, pergunta depois','Abana o rabo quando alguém chega'],

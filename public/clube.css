@@ -370,7 +370,6 @@ dialog.jogosmenu[open]{display:flex;flex-direction:column}
 .cartao__lugar button:hover{background:#ffffff28}
 .cartao__lugar svg{width:18px;height:18px}
 .cartao__lugar span{display:grid;margin-right:auto}
-.cartao .brincar{grid-template-columns:repeat(5,1fr);margin:0}
 .seat__calado{color:#ff8a8e;width:.95em;height:.95em}
 .seat .seat__calado{display:none}
 .seat.calado .seat__calado{display:inline-block}

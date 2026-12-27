@@ -4,7 +4,7 @@ import {temDesenho,imagemDe} from './desenhos.js'
 import {assentos,assento} from './assentos.js'
 // Ordem das células de pets.png e brinquedos.png. Itens mais novos ficam em desenhos.js.
 const bichos=['caramelo','papagaio','pinguim','dragao','capivara','ovni','gato','fantasma','ursinho']
-const brinquedos=['balde','rosa','lanterna','tomate','foto','campainha','microfone','varinha','brinde']
+export const brinquedos=['balde','rosa','lanterna','tomate','foto','campainha','microfone','varinha','brinde']
 const eventos=[...brincadeiras,...sons,...vitorias,...derrotas,...despedidas,'aplauso']
 // Um único atlas para a loja, a sala e os distintivos.
 export const atlas = ['milho','refri','gato','fantasma','ouro-real','mago','bilhete','direcao','coruja']
@@ -107,8 +107,19 @@ export function gesto(node,id) {
 }
 
 // Delegação para retratos que os jogos substituem durante uma rodada.
-export function instalarGesto({inicio,fim,pode}) {
+// Abre ao segurar; com o mouse, arrastar já abre na hora.
+const ESPERA=230
+export function instalarGesto({inicio,mover,fim,cancelar,pode}) {
   let atual, bloquear
+  function ativar(a){
+    clearTimeout(a.timer)
+    if(atual!==a)return
+    // Os jogos redesenham a mesa o tempo todo: se o retrato foi trocado, segue no novo.
+    if(!a.no.isConnected)a.no=[...document.querySelectorAll('[data-cochicho]')].find(n=>n.dataset.cochicho===a.key&&n.getClientRects().length)||a.no
+    if(!a.no.isConnected || !pode(a.key)){atual=null;a.no.classList.remove('cochicho-alvo');return}
+    a.ativo=true
+    inicio(a.key,a.x,a.y,a.no)
+  }
   function soltar(e) {
     if(e.type==='blur' && e.target!==window)return
     if(!atual || (e.pointerId!=null && e.pointerId!==atual.id)) return
@@ -116,28 +127,37 @@ export function instalarGesto({inicio,fim,pode}) {
     atual=null
     clearTimeout(a.timer)
     a.no.classList.remove('cochicho-alvo')
-    if(a.ativo) {
-      bloquear={x:a.x,y:a.y,key:a.key,ate:performance.now()+450}
-      fim(a.key)
-    }
+    if(!a.ativo)return
+    bloquear={x:e.clientX??a.x,y:e.clientY??a.y,key:a.key,ate:performance.now()+450}
+    if(e.type==='pointerup')fim(a.key,e.clientX,e.clientY)
+    else cancelar(a.key)
   }
-  const alvo=e=>e.target.closest?.('[data-cochicho]')
+  // Com a barra do vídeo à mostra, os cliques atravessam a fileira. O gesto ainda vale fora dos botões.
+  const alvo=e=>e.target.closest?.('[data-cochicho]')||(e.target.closest?.('.stage')&&!e.target.closest('button,a,input,select,[role=slider],[role=menu]')?
+    [...document.querySelectorAll('.stage:has(.tile.player-visible) .seat.online [data-cochicho]')].find(n=>{const r=n.getBoundingClientRect();return e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom}):null)
   document.addEventListener('pointerdown',e=>{
     bloquear=null
     const no=alvo(e), key=no?.dataset.cochicho
     if(atual || e.button!==0 || !key || !pode(key))return
-    const a=atual={no,key,id:e.pointerId,x:e.clientX,y:e.clientY}
+    const a=atual={no,key,id:e.pointerId,x:e.clientX,y:e.clientY,mouse:e.pointerType==='mouse'}
     no.classList.add('cochicho-alvo')
-    a.timer=setTimeout(()=>{
-      if(!no.isConnected || !pode(key))return soltar(e)
-      a.ativo=true
-      inicio(key)
-    },420)
+    a.timer=setTimeout(()=>ativar(a),ESPERA)
   },true)
   document.addEventListener('pointermove',e=>{
-    if(atual && !atual.ativo && Math.hypot(e.clientX-atual.x,e.clientY-atual.y)>10)soltar(e)
+    const a=atual
+    if(!a || e.pointerId!==a.id)return
+    if(!a.ativo){
+      if(Math.hypot(e.clientX-a.x,e.clientY-a.y)<=10)return
+      if(!a.mouse)return soltar(e)
+      ativar(a)
+    }
+    if(a.ativo)mover(e.clientX,e.clientY)
   },true)
   for(const ev of ['pointerup','pointercancel','blur','pagehide'])window.addEventListener(ev,soltar,true)
+  // Segurando: o navegador não arrasta a imagem nem rola a página.
+  document.addEventListener('dragstart',e=>{if(atual)e.preventDefault()},true)
+  document.addEventListener('touchmove',e=>{if(atual?.ativo&&e.cancelable)e.preventDefault()},{passive:false,capture:true})
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&atual?.ativo){e.stopPropagation();soltar({})}},true)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)soltar({})})
   document.addEventListener('contextmenu',e=>{if(atual && alvo(e))e.preventDefault()},true)
   document.addEventListener('click',e=>{

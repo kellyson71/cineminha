@@ -1,9 +1,13 @@
 import {memoriaPet,gatilho,pendencia,relogioPet,sequencia} from './core/interacoes-pets.js'
 import {escutaPet} from './core/escuta-pets.js'
 import {cenaPet,indiceCena} from './core/repertorio.js'
-import {brincadeiras,podeBrincar,nomeItem,entradas,saidas,vitorias,derrotas} from './core/catalogo-sala.js'
+import {brincadeiras,gratis,podeBrincar,nomeItem,entradas,saidas,vitorias,derrotas} from './core/catalogo-sala.js'
 import {falas} from './core/falas-pets.js'
 import {pararFala,pararPrevia,falar,escolherFala,efeito,somItem,passeio,reagirPet,fotoTurma} from './core/palco.js'
+import {brincar,somBrincadeira,somRoleta,aquecer,ritmo,sequencias} from './core/brincadeiras.js'
+import {criarRoleta,criarBolha} from './core/roleta.js'
+import { criaInicio } from './core/inicio.js'
+import {medidorDeVoz,onda,plaquinha,fiosDeSussurro,volume} from './core/presenca.js'
 import {basePadrao,encaixe,escolherObjeto,compor} from './core/sprites.js'
 import {cadeiraDe, objetos, figura, vestir, gesto, instalarGesto, madrugada } from './core/poltronas.js'
 import { cotas } from './core/rede.js'
@@ -152,6 +156,10 @@ async function loadPrefs() {
 // sussurro (ver "Sussurrar" mais abaixo): o meu e os que chegam (peerId de quem sussurra -> key de quem ouve)
 let sus = null
 const sussurros = new Map()
+let inicio // tela inicial da sala (core/inicio.js)
+let capsula // o que aparece ao lado do ponteiro enquanto segura
+const bordaSussurro=el('div',{className:'sus-borda',ariaHidden:'true'})
+const fios=fiosDeSussurro(()=>document.fullscreenElement||document.body,key=>foco&&foco!=='faixa'?[...$('#plateia').querySelectorAll('.pfp')].find(n=>n.dataset.quem===key):avatarSala(key))
 const mix = { ac: null, movie: null, voice: null, sfx: null, peer: new Map(), userSounds: new Set() }
 let needGesture = false
 function audioCtx() {
@@ -453,7 +461,7 @@ async function enter(pw, key, name) {
     voltaFim()
     $('#kickedTit').textContent = 'Sala aberta em outra aba'
     $('#kickedMsg').textContent = 'Para evitar eco, saia da sala na outra aba antes de entrar aqui.'
-    $('#kicked').hidden = false
+    mostrarSaida()
     document.body.classList.add('locked')
     return
   }
@@ -514,7 +522,7 @@ function aplicaModo() {
   const sair = $('#btnSairCall')
   sair.title = sair.querySelector('span').textContent = solo ? 'Sair da sala' : 'Sair da call'
   setIcon(iconOf(sair), solo ? 'log-out' : 'phone-off')
-  $('.empty__box h2').textContent = solo ? 'Jogos' : 'O que vamos fazer?'
+  $('.empty__box h2').textContent = solo ? 'Jogos' : 'O que vai passar hoje?'
   if (solo && !$('.galeria-acoes')) {
     const acao = (ic, nome, fn) => el('button', { type: 'button', ariaLabel: nome, onclick: fn }, icon(ic), el('span', { textContent: nome }))
     const chat = acao('message-square', 'Chat', () => setChat(!chatVisible()))
@@ -2043,10 +2051,11 @@ function ctxJogo(id) {
     nomeDe: k => k === me.key ? me.name : [...peers.values()].find(p => p.key === k)?.name || person(k).nome,
     pfp: (k, s, n) => {
       const img=pfpImg(k,s,n)
+      if(k)img.dataset.quem=k
       if(k && k!==me.key && !me.soJogar) {
         img.dataset.cochicho=k
         img.draggable=false
-        img.title='Segure para sussurrar com '+nomeDe(k)
+        img.removeAttribute('title') // a dica do navegador cobria a cápsula do sussurro
       }
       return img
     },
@@ -2264,6 +2273,7 @@ function gradeJogos(abrir) {
   return raiz
 }
 function atualizaGrade(root = document) {
+  if (root === document) inicio?.atualiza()
   const rostos = root.querySelector('.galeria-rostos')
   if (rostos) {
     const grupo = [me, ...peers.values()].filter(p => p.key)
@@ -2319,15 +2329,25 @@ function menuJogos(btn) {
   m.showModal()
 }
 $('#btnJogo').addEventListener('click', e => { closePops(); menuJogos(e.currentTarget) })
-// tela vazia: atalhos grandes para começar
-$('#emptyTela')?.addEventListener('click', () => shareScreen())
-$('#emptyArquivo')?.addEventListener('click', () => $('#shareFile').click())
-$('#emptyJogo')?.addEventListener('click', e => { closePops(); menuJogos(e.currentTarget) })
+// Tela inicial: link, aba, arquivo ou jogo, tudo a um passo
+inicio = criaInicio({
+  el, icon, toast, jogos: LISTA_JOGOS,
+  capa: id => JOGOS[id].capa, nome: id => JOGOS[id].nome, sobre: id => DESC_JOGO[id],
+  recentes: () => store.get('jogosRecentes') || [], guardaRecentes: v => store.set('jogosRecentes', v),
+  lerLink: parseMidia, abrirLink: startMidia,
+  projetar: () => shareScreen(), escolherArquivo: () => $('#fileInput').click(), abrirArquivo: shareFile,
+  abrirJogo: id => abreJogo(id), verJogos: b => { closePops(); menuJogos(b) }, convidar: () => quickInvite(),
+  livre: () => !!room && !me.soJogar && !$('#empty').hidden && !foco && !document.querySelector('dialog[open]'),
+  estado: () => ({ gente: genteAqui(), destaque: jogoDestaque()[0], abertas: Object.fromEntries(LISTA_JOGOS.map(([id]) => [id, naMesa(id).length]).filter(([id, n]) => n || jogos[id]?.ativo?.())) }),
+})
+$('.empty__box').append(inicio.convite, inicio.raiz)
+document.body.append(inicio.alvo)
+inicio.atualiza()
 // Dicas estilizadas (no lugar do title do navegador, que demora e é feio) nos botões das barras
 const dica = el('div', { className: 'dica', role: 'tooltip', hidden: true })
 let dicaDe = null, dicaT = 0
 document.addEventListener('pointerover', e => {
-  const b = e.target.closest?.('.toolbar [title], .toolbar--voz [title], .player-controls [title], .nfx-acoes [title], .lat-rail [title], .empty__acao[title]')
+  const b = e.target.closest?.('.toolbar [title], .toolbar--voz [title], .player-controls [title], .nfx-acoes [title], .lat-rail [title]')
   if (!b || e.pointerType !== 'mouse' || b === dicaDe || b.id === 'btnReact') return
   escondeDica()
   dicaDe = b; b.dataset.dica = b.title; b.removeAttribute('title')
@@ -2336,7 +2356,7 @@ document.addEventListener('pointerover', e => {
     if (dicaDe !== b) return
     dica.textContent = b.dataset.dica; (imersivo() ? theater : document.body).append(dica); dica.hidden = false
     const r = b.getBoundingClientRect(), w = dica.offsetWidth, h = dica.offsetHeight
-    const cima = r.top - h - 10 > 4 && !b.closest('.empty__acao')
+    const cima = r.top - h - 10 > 4
     dica.classList.toggle('dica--lado', !!b.closest('.lat-rail'))
     if (b.closest('.lat-rail')) { dica.style.left = r.right + 12 + 'px'; dica.style.top = r.top + r.height / 2 - h / 2 + 'px' } // no trilho, à direita (como no Discord)
     else {
@@ -2985,13 +3005,13 @@ $('#btnMixer').addEventListener('click', () => {
 /* ---------- Cartão da pessoa ----------
    Um só para a sala inteira: poltrona, lista lateral e retratos dentro dos jogos. Silenciar vem primeiro. */
 const cartao = el('div', { className: 'cartao', hidden: true, role: 'dialog' })
-let cartaoDe = '', cartaoAncora = null, cartaoBrinca = false
+let cartaoDe = '', cartaoAncora = null
 function mudaPessoa() { applyPrefs(); savePrefs(); applyPeerVols(); renderSeats(); renderLateral() }
 function cartaoPessoa(key, ancora, manter) {
   if (!key) return
   if (!manter && !cartao.hidden && cartaoDe === key && cartaoAncora === ancora) return closePops()
   closePops(cartao)
-  cartaoDe = key; cartaoAncora = ancora; cartaoBrinca = false
+  cartaoDe = key; cartaoAncora = ancora
   const casa = imersivo() ? theater : document.body
   if (cartao.parentNode !== casa) casa.append(cartao)
   cartao.hidden = false
@@ -3059,18 +3079,9 @@ function pintaCartao() {
     const direto = peersDaKey(key).length > 0
     if (direto) {
       const acao = (ic, txt, fn, dica) => el('button', { type: 'button', title: dica || '', onclick: fn }, icon(ic), txt)
-      const brincar = acao('party-popper', 'Brincar', () => { cartaoBrinca = !cartaoBrinca; pintaCartao() })
-      brincar.ariaExpanded = String(cartaoBrinca)
       partes.push(el('div', { className: 'cartao__acoes' },
-        me.soJogar || st.soJogar ? '' : acao('ear', sus?.key === key ? 'Parar' : 'Sussurrar', () => { closePops(); sus?.key === key ? paraSussurro() : sussurrar(key, 'fixo') }, 'Só essa pessoa ouve. Dica: segure na poltrona para sussurrar enquanto segura'),
-        acao('bell', 'Cutucar', () => {
-          closePops()
-          if (!intervaloToque('para:' + key, 15000)) return toast('Dê um tempinho para a pessoa responder')
-          manda('react', { cutucar: true }, peersDaKey(key))
-          gesto(seatNodes.get(key), 'toque')
-          toast('Você cutucou ' + nome)
-        }), brincar))
-      if (cartaoBrinca) { const caixa = el('div', { className: 'brincar' }); botoesBrincar(caixa, key); partes.push(caixa) }
+        me.soJogar || st.soJogar ? '' : acao('ear', sus?.key === key ? 'Parar' : 'Sussurrar', () => { closePops(); sus?.key === key ? paraSussurro() : sussurrar(key, 'fixo') }, 'Só essa pessoa ouve'),
+        acao('party-popper', 'Brincar', () => { const r = cartaoAncora.getBoundingClientRect(); closePops(); roleta.abrir(key, r.left + r.width / 2, r.top + r.height / 2, { titulo: nome }) }, 'Dica: segure na pessoa e arraste')))
     }
     const outros = Object.keys(AUDIO_CHANNELS).filter(k => k !== 'voice')
     const detalhes = el('details', {}, el('summary', { textContent: 'Outros sons de ' + nome }), ...outros.map(kind => personAudioRow(key, kind)), tudo)
@@ -3409,7 +3420,7 @@ function seatNode(key) {
   if (seatNodes.has(key)) return seatNodes.get(key)
   const p = person(key)
   const art = p.boneco ? el('img', { src: basePadrao(p), alt: '' }) : pfpImg(key, 64)
-  const name = el('span', { className: 'seat__name' }, el('span', { className: 'seat__nm', textContent: p.nome }), icon('mic-off'), icon('headphone-off'), icon('volume-x'))
+  const name = el('span', { className: 'seat__name' }, el('span', { className: 'seat__nm', textContent: p.nome }), icon('mic-off'), icon('headphone-off'), icon('volume-x'), onda(el))
   name.children[1].classList.add('seat__muted')
   name.children[2].classList.add('seat__deaf')
   name.children[3].classList.add('seat__calado')
@@ -3480,6 +3491,7 @@ function falaLateral() {
   lateral.querySelector('.lat-eu .lat-rosto')?.classList.toggle('fala', !!me.speaking)
 }
 function renderSeats() {
+  desenhaPlateia()
   try { falaLateral() } catch {}
   const people = [{ ...me, id: selfId }, ...[...peers].map(([id, p]) => ({ ...p, id })), ...[...srvPres].map(([key, name]) => ({ key, name, id: 'srv:' + key, ghost: true })), ...[...sumindo].filter(([key]) => !srvPres.has(key) && ![...peers.values()].some(p => p.key === key)).map(([key, s]) => ({ key, name: s.name, seat: s.seat, id: 'volta:' + key, ghost: true, volta: true }))].filter(x => x.key)
   // convidados entram e saem da fileira
@@ -3511,20 +3523,14 @@ function renderSeats() {
     node.classList.toggle('sharing', here.some(x => tiles.has(x.id)))
     node.classList.toggle('calado', here.length > 0 && key !== me.key && !!prefs.pmute[key])
     node.classList.toggle('ghost', here.length > 0 && here.every(x => x.ghost))
-    // balãozinho de estado: projetando ou assistindo (mudo, som cortado e ausente já têm ícone no nome e o zzz)
-    // 🍿 só para quem não tem boneco com poses (os outros comem pipoca de verdade, no sprite)
-    const est = !here.length || node.classList.contains('away') ? '' : here.some(x => tiles.has(x.id)) ? '📽️' : !node._poses && tiles.size && !node.classList.contains('speaking') ? '🍿' : ''
-    if (node.dataset.estado !== est) {
-      node.dataset.estado = est
-      let b = node.querySelector('.seat__estado')
-      if (!est) b?.remove()
-      else { if (!b) { b = el('span', { className: 'seat__estado' }); node.append(b) } b.textContent = est; b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop') }
-    }
     const volta = here.length > 0 && here.every(x => x.volta)
     if (volta && !node.querySelector('.seat__volta')) node.append(el('div', { className: 'seat__volta' }, el('i'), el('i'), el('i')))
     else if (!volta) node.querySelector('.seat__volta')?.remove()
     const nm = here[0]?.name || person(key).nome
     node.querySelector('.seat__nm').textContent = nm
+    const situacao=situacaoDe(here,node)
+    node.classList.toggle('fora',situacao==='fora')
+    plaquinha(node,situacao,{el,icon,nome:nm,chamar:key!==me.key&&!me.soJogar?()=>chamarDeVolta(key):null})
     node._mao=key===me.key?meuEncaixe():here.find(x=>x.mao)?.mao || encaixe(key,person(key).mao)
     node._st = { jogando:here.some(x=>x.mesa),roupa, away: node.classList.contains('away'), typing: here.some(x => x.typing), hidden: here.length > 0 && here.every(x => x.hidden),
       // alguém está projetando e a pessoa só assiste: o boneco come pipoca
@@ -3539,7 +3545,7 @@ function renderSeats() {
     } else selo?.remove()
     applyPose(node)
     node.title = !here.length ? `${nm} · fora` : here.every(x => x.volta) ? `${nm} · reconectando…` : node.classList.contains('ghost') ? `${nm} · sem conexão direta (só chat)` : here.some(x => tiles.has(x.id)) ? `${nm} · projetando` : node.classList.contains('away') ? `${nm} · ausente` : node.classList.contains('deaf') ? `${nm} · som cortado` : nm
-    if(here.length && key!==me.key)node.title+=(prefs.pmute[key]?' · silenciado por você':'')+' · Clique para volume e opções · Segure para sussurrar'
+    if(here.length && key!==me.key)node.title+=(prefs.pmute[key]?' · silenciado por você':'')+' · Segure para sussurrar · Arraste para brincar · Clique para opções'
   })
   // planta da sala
   const uniq = new Map()
@@ -3572,6 +3578,39 @@ function renderSeats() {
   if (!sameKids(seatsEl, lineNodes)) seatsEl.replaceChildren(...lineNodes)
   updatePans()
   pintaSussurros()
+  medirVozes()
+}
+// O que a plaquinha mostra. O celular na mão e o boneco dormindo continuam contando a mesma história.
+function situacaoDe(here,node){
+  if(!here.length||here.every(x=>x.ghost||x.saindo))return ''
+  if(node.classList.contains('speaking'))return here.some(x=>tiles.has(x.id))?'projetando':''
+  if(here.every(x=>x.hidden))return 'fora'
+  if(node.classList.contains('away'))return 'dormindo'
+  if(here.some(x=>x.typing))return 'digitando'
+  return here.some(x=>tiles.has(x.id))?'projetando':''
+}
+setInterval(()=>{if(room&&!document.hidden&&[...seatNodes.values()].some(n=>n._situacao))renderSeats()},20000)
+// Quem está falando agora e o analisador da voz de cada um (o mesmo do volume).
+const analisadorDe=key=>key===me.key?mic?.analyser:mix.peer.get([...peers].find(([id,p])=>p.key===key&&mix.peer.has(id))?.[0])?.an
+const medirVozes=medidorDeVoz(()=>{
+  const lista=[...seatNodes].filter(([,n])=>n.classList.contains('speaking')).map(([key,no])=>({no,an:analisadorDe(key)}))
+  const de=[...sussurros].find(([id,k])=>k===me.key&&peers.get(id)?.speaking)
+  if(de)lista.push({no:bordaSussurro,an:mix.peer.get(de[0])?.an})
+  if(capsula?.isConnected)lista.push({no:capsula,an:mic?.analyser})
+  return lista
+})
+// Chamar quem saiu da aba: toca o sino lá e o título da aba dela pisca.
+function chamarDeVolta(key){
+  if(!intervaloToque('chamar:'+key,4000))return toast('Já chamei, dá um tempinho',1400)
+  brincarNaSala(me,'cutucao',key)
+  toast('Chamou '+nomeDe(key)+' de volta',1600)
+}
+let tituloChama=0
+function piscaTitulo(nome){
+  if(!document.hidden||tituloChama)return
+  const orig=document.title
+  tituloChama=setInterval(()=>{document.title=document.title===orig?'👉 '+nome+' está te chamando':orig},1100)
+  document.addEventListener('visibilitychange',()=>{clearInterval(tituloChama);tituloChama=0;document.title=orig},{once:true})
 }
 
 /* ---------- Poses dos bonecos (assets em assets/poses/<pessoa>/) ----------
@@ -5059,10 +5098,21 @@ async function onAdmin(d, peerId) {
 // Sair da call por vontade própria: mesma saída do "te tirou", com outro título
 function sairDaCall() {
   if (myShare && !confirm('Você está projetando. Sair da call encerra a projeção. Sair mesmo?')) return
-  $('#kickedTit').textContent = me.soJogar ? 'Você saiu da sala' : 'Você saiu da call'
-  leave(me.soJogar ? 'Quando quiser jogar de novo, é só voltar.' : 'Ninguém mais te ouve. Quando quiser, é só voltar.')
+  $('#kickedTit').textContent = 'Até a próxima sessão'
+  leave(me.soJogar ? 'Quando quiser jogar de novo, é só voltar.' : 'Seu microfone já está desligado.')
 }
 $('#btnSairCall').addEventListener('click', sairDaCall)
+// A cortina fecha com o seu boneco na plateia e mostra quem continua lá dentro.
+function mostrarSaida(turma = []) {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  const p = me.key && person(me.key), nomes = turma.slice(0, 2).map(nomeDe), resto = turma.length - nomes.length
+  $('#saidaBoneco').replaceChildren(...(p?.boneco ? [el('img', { src: basePadrao(p), alt: '' })] : []))
+  $('#saidaTurma').replaceChildren(...(turma.length ? [el('span', { className: 'saida__rostos' }, ...turma.slice(0, 4).map(k => pfpImg(k, 34))),
+    el('span', { textContent: resto ? `${nomes.join(', ')} e mais ${resto} continuam na sala` : `${nomes.join(' e ')} ${nomes.length > 1 ? 'continuam' : 'continua'} na sala` })] : []))
+  $('#kicked').hidden = false
+  $('#saidaVoltar').focus({ preventScroll: true })
+}
+$('#saidaVoltar').addEventListener('click', () => location.reload())
 async function leave(msg) {
   ursoCom=null
   seriePet=proximaCena=duplaApos=0
@@ -5080,8 +5130,9 @@ async function leave(msg) {
   somDespedida()
   micOff()
   sumindo.forEach(s => clearTimeout(s.timer)); sumindo.clear(); renderReconexao()
+  roleta.cancelar(); bolha.sair()
   $('#kickedMsg').textContent = msg
-  $('#kicked').hidden = false
+  mostrarSaida([...new Set([...peers.values()].filter(p => p.key && p.key !== me.key && !p.saindo).map(p => p.key))])
   document.body.classList.add('locked')
   await envio
   const anterior = room
@@ -5534,7 +5585,7 @@ function renderSetPrefs() {
   const ABAS = [
     ['Sala',()=>[
       el('button',{className:'btn btn--ghost btn--block',type:'button',textContent:'Estúdio de bonecos',onclick:abrirAtelier}),
-      el('p',{className:'cine-atalhos',textContent:'M microfone · D som · R reações · C chat · F tela cheia · T teatro · G palco · ? atalhos. Segure um retrato para sussurrar. Shift + roda na poltrona ajusta o volume.'}),
+      el('p',{className:'cine-atalhos',textContent:'M microfone · D som · R reações · C chat · F tela cheia · T teatro · G palco · ? atalhos. Segure numa pessoa para brincar ou sussurrar. Shift + roda na poltrona ajusta o volume.'}),
       setToggle('Cenário da loja','Usar o fundo equipado na sala de espera',()=>prefs.cenario!==false,v=>{prefs.cenario=v;iluminar()}),
       setToggle('Sessão da madrugada','Luz baixa das 00h30 às 6h, no seu horário local',()=>prefs.noite!==false,v=>{prefs.noite=v;iluminar()}),
       el('button',{className:'btn btn--ghost btn--block',type:'button',textContent:'Pets: voz, falas e comportamento',onclick:()=>{closePops();clube.abrir('Pets')}}),
@@ -5911,10 +5962,31 @@ function somPresenca(nome,p){
 function filaViva(){
   return [...document.querySelectorAll('.seat.online:not(.ghost) .seat__avatar')].filter(n=>n.offsetWidth)
 }
-setInterval(()=>{if(room)passeio(filaViva())},14500)
+setInterval(()=>{if(room){passeio(filaViva());if(peers.size)aquecer(audioSala())}},14500)
+// Durante um jogo a fileira some, e nem todo jogo mostra todo mundo. Estes rostos na barra garantem
+// um lugar para segurar (sussurrar) e arrastar (brincar) em qualquer mesa.
+function desenhaPlateia(){
+  const raiz=$('#plateia'); if(!raiz)return
+  const gente=foco&&foco!=='faixa'&&room&&!me.soJogar?[me,...[...peers.values()].filter(p=>p.key&&p.key!==me.key&&!p.saindo)]:[]
+  const unicos=[...new Map(gente.map(p=>[p.key,p])).values()]
+  raiz.hidden=unicos.length<2
+  const sinal=raiz.hidden?'':unicos.map(p=>p.key+'|'+p.name).join()
+  if(raiz.dataset.sinal!==sinal){
+    raiz.dataset.sinal=sinal
+    raiz.replaceChildren(...(sinal?unicos:[]).map(p=>{
+      const img=pfpImg(p.key,32,p.name); img.dataset.quem=p.key; img.draggable=false
+      if(p!==me){img.dataset.cochicho=p.key;img.setAttribute('aria-label',p.name+': segure para sussurrar, arraste para brincar')}
+      return el('span',{className:'plateia__rosto'},img)
+    }))
+  }
+  if(sinal)unicos.forEach((p,i)=>{const n=raiz.children[i];n.classList.toggle('fala',!!p.speaking&&!p.muted);n.classList.toggle('fora',!!p.hidden)})
+}
+// Com um jogo aberto a fileira fica invisível: vale o retrato da pessoa dentro do jogo.
 function avatarSala(key){
+  const visivel=n=>n?.offsetWidth&&n.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false
   const av=seatNodes.get(key)?.querySelector('.seat__avatar')
-  return av?.offsetWidth?av:[...document.querySelectorAll('[data-cochicho]')].find(n=>n.dataset.cochicho===key&&n.offsetWidth)
+  if(visivel(av))return av
+  return [...document.querySelectorAll('.pfp[data-quem]')].find(n=>n.dataset.quem===key&&visivel(n))||(av?.offsetWidth?av:undefined)
 }
 function petDe(p){return p?.aderecos?.find(id=>Object.hasOwn(falas,id))}
 const lembranca=memoriaPet()
@@ -6044,69 +6116,82 @@ function resultadoLocal(m,mesa){
   if(me.aderecos?.some(id=>id==='dragao'||vitorias.includes(id)||derrotas.includes(id)))actions?.react.send({final:!!m.venceu})
 }
 let ursoCom=null
-function brincarNaSala(p,id,para){
-  if(!p?.key||p.key===para||!podeBrincar(id,p.aderecos||[],ursoCom===p.key))return
-  if(para!==me.key&&![...peers.values()].some(q=>q.key===para&&!q.saindo))return
-  const meu=p.key===me.key
-  if(!intervaloToque('item:'+p.key,3000)){
-    if(meu)toast('Espere um instante antes da próxima brincadeira.')
-    return
-  }
+// Rajada curta e depois uma por vez. Quem recebe tolera um pouco mais, por causa do atraso da rede.
+const meuRitmo=ritmo(5,650), ritmoDeles=ritmo(8,500), sequenciaDe=sequencias()
+// Devolve quantas seguidas já foram, ou 0 se não saiu.
+function brincarNaSala(p,id,para,semente){
+  if(!p?.key||p.key===para||!podeBrincar(id,p.aderecos||[],ursoCom===p.key))return 0
+  if(para!==me.key&&![...peers.values()].some(q=>q.key===para&&!q.saindo))return 0
+  const meu=p.key===me.key, unica=id==='foto'
+  if(!(meu?meuRitmo:ritmoDeles)(p.key)||unica&&!intervaloToque('foto:'+p.key,5000))return 0
+  semente=Number.isInteger(semente)&&semente>=0?semente%1000:meu?Math.floor(Math.random()*1000):0
   if(id==='ursinho')ursoCom=para
-  if(meu)actions?.react.send({brincar:id,para})
-  else if(prefs.brincadeiras===false||(id==='campainha'&&prefs.cutucadas===false)||!intervaloToque('item:geral',850))return
-  if(para===me.key&&id==='tomate')cenaLocal('tomate')
+  if(meu)actions?.react.send({brincar:id,para,n:semente})
+  else if(prefs.brincadeiras===false||(para===me.key&&['campainha','cutucao'].includes(id)&&prefs.cutucadas===false))return 0
+  const n=sequenciaDe(p.key,id,para)
+  if(para===me.key&&id==='tomate'&&n===1)cenaLocal('tomate')
   if(id==='ursinho'&&para===me.key)cenaLocal('dupla',p)
-  const alvo=avatarSala(para)
-  efeito(id,avatarSala(p.key),alvo)
-  somItem(id,audioSala(),personGain(p.key,'effects'))
-  if(id==='foto'&&meu){
+  brincar(id,{de:avatarSala(p.key),para:avatarSala(para),n,semente})
+  somBrincadeira(id,audioSala(),personGain(p.key,'effects'),n)
+  if(para===me.key&&!meu){
+    piscaTitulo(nomeDe(p.key))
+    if(Math.random()<.3)setTimeout(()=>cenaLocal('brincaram'),2600)
+  }
+  if(unica&&meu){
     const fila=[...seatNodes].filter(([,n])=>n.matches('.online:not(.ghost)')).map(([key,n])=>({av:n.querySelector('.seat__avatar'),nome:nomeDe(key)}))
-    setTimeout(()=>fotoTurma(fila),850)
+    setTimeout(()=>fotoTurma(fila),2600)
   }
-  if(para===me.key)toast(nomeDe(p.key)+' · '+nomeItem(id)+(id==='ursinho'?' · Passe adiante nas reações!':''),3200)
+  if(para===me.key)oferecerRevide(p,id)
+  return n
 }
-function botoesBrincar(box,key){
-  box.replaceChildren()
-  const ids=brincadeiras.filter(id=>podeBrincar(id,me.aderecos||[],ursoCom===me.key))
-  if(key&&petDe(me)&&prefs.duplasPet!==false&&nivelPet()!=='Quieto'){
-    const amigo=[...peers.values()].find(p=>p.key===key&&petDe(p))
-    if(amigo)box.append(el('button',{className:'explorar',textContent:'Ouvir os pets conversarem',onclick:()=>{
-      closePops()
-      cenaLocal('dupla',amigo,true)
-    }}))
-  }
-  if(!ids.length){
-    if(key)box.append(el('button',{className:'explorar',textContent:'Ver brincadeiras na loja',onclick:()=>{closePops();clube.abrir('Loja','Brincadeira')}}))
-    return
-  }
-  const quem=el('select',{ariaLabel:'Brincar com quem?'})
-  if(!key){
-    for(const k of new Set([...peers.values()].filter(p=>!p.saindo&&p.key&&p.key!==me.key).map(p=>p.key)))quem.append(el('option',{value:k,textContent:nomeDe(k)}))
-    if(!quem.value)return
-    box.append(quem)
-  }
-  for(const id of ids)box.append(el('button',{type:'button',title:nomeItem(id),ariaLabel:nomeItem(id),onclick:()=>{
-    closePops()
-    brincarNaSala(me,id,key||quem.value)
-  }},figura(id)))
+const bolha=criarBolha({el})
+// Logo depois de mandar, a bolha fica embaixo do ponteiro: clicar de novo repete.
+function mandar(key,id,x,y){
+  const n=brincarNaSala(me,id,key)
+  if(n)aprendeu('brinca')
+  if(!n)return toast('Calma, uma de cada vez',1400)
+  if(['foto','ursinho'].includes(id))return
+  bolha.mostrar({arte:figura(id),titulo:'Mandar de novo: '+nomeItem(id),x,y,ms:2600,acao:()=>brincarNaSala(me,id,key)})
 }
+function oferecerRevide(p,id){
+  const troco=podeBrincar(id,me.aderecos||[],ursoCom===me.key)?id:'cutucao'
+  const r=avatarSala(me.key)?.getBoundingClientRect()
+  bolha.mostrar({arte:figura(troco),texto:[el('span',{textContent:nomeDe(p.key)+' · '+nomeItem(id)}),el('strong',{textContent:id==='ursinho'?'Passar de volta':'Revidar'})],titulo:'Revidar com '+nomeItem(troco),
+    x:r?r.left+r.width/2:innerWidth/2,y:r?r.top-86:innerHeight-90,ms:5000,acao:()=>brincarNaSala(me,troco,p.key)&&true})
+}
+function opcoesPara(key){
+  const pessoa=[...peers.values()].find(p=>p.key===key&&!p.saindo)
+  if(!pessoa||key===me.key)return []
+  const lista=[...gratis,...brincadeiras].filter(id=>podeBrincar(id,me.aderecos||[],ursoCom===me.key)).map(id=>({id,nome:nomeItem(id),arte:()=>figura(id)}))
+  if(petDe(me)&&petDe(pessoa)&&prefs.duplasPet!==false&&nivelPet()!=='Quieto')lista.push({nome:'Pets conversarem',classe:'roleta__item--acao',arte:()=>icon('paw-print'),dica:'Solte para ouvir',dicaClique:'Clique para ouvir',acao:()=>cenaLocal('dupla',pessoa,true)})
+  if(brincadeiras.some(id=>!(me.aderecos||[]).includes(id)))lista.push({nome:'Mais brincadeiras',classe:'roleta__item--acao',arte:()=>icon('plus'),dica:'Solte para abrir a loja',dicaClique:'Abrir a loja',acao:()=>clube.abrir('Loja','Brincadeira')})
+  return lista
+}
+const roleta=criarRoleta({el,opcoes:opcoesPara,
+  escolher:(key,o,x,y)=>o.acao?o.acao():mandar(key,o.id,x,y),
+  som:(nome,volume,vel)=>somRoleta(nome,audioSala(),volume,vel),
+  parado:key=>{
+    const pessoa=[...peers.values()].find(p=>p.key===key&&!p.saindo)
+    if(me.soJogar||me.deaf||!pessoa||pessoa.soJogar)return null
+    const ligado=sus?.key===key
+    // Dentro do jogo o gesto é quase sempre para sussurrar: espera menos.
+    return {espera:foco?380:560,arte:()=>icon(ligado?'ear-off':'ear'),nome:ligado?'Parar o sussurro':'Sussurrar para '+nomeDe(key),
+      clique:()=>{aprendeu('sus');ligado?paraSussurro():sussurrar(key,'fixo')},
+      inicio:(x,y)=>{aprendeu('sus');sussurrar(key,'segura');abreCapsula(key,x,y)},
+      mover:moveCapsula,
+      fim:()=>{const fica=capsula?.classList.contains('travou');fechaCapsula();if(!fica&&sus?.key===key&&sus.modo==='segura')paraSussurro()}}
+  }
+})
 
 function gotReact(d, peerId) {
   const autor=peers.get(peerId)
   if(d?.brincar||typeof d?.final==='boolean'){
     if(!autor?.key||autor.saindo||autor.key===me.key)return
-    if(d.brincar)return brincarNaSala(autor,d.brincar,d.para)
+    if(d.brincar)return brincarNaSala(autor,d.brincar,d.para,d.n)
     if(prefs.brincadeiras!==false&&intervaloToque('final:'+autor.key,4500))fimVisual(autor,d.final)
     return
   }
   const key = peers.get(peerId)?.key
-  if(d?.cutucar){
-    if(!key || prefs.cutucadas===false || !intervaloToque('de:'+key,15000) || !intervaloToque('geral',3000))return
-    gesto(seatNodes.get(me.key),'toque')
-    if(personGain(key,'effects'))toque(key)
-    return toast(nomeDe(key)+' cutucou você',3500)
-  }
   if (d?.stop) { if (liveSounds.size) { stopSounds(); toast(`${peers.get(peerId)?.name || 'Alguém'} parou o som`, 1800) } return }
   if (typeof d?.s === 'string') {
     if (Date.now() - (soundFrom.get(peerId) || 0) < 2500) return
@@ -6230,11 +6315,8 @@ document.querySelectorAll('.reactgrid__tab').forEach(t => t.addEventListener('cl
   if (t.dataset.tab === 'sons') { loadSons(); $('#sonsQ').focus() }
 }))
 const bis=el('button',{type:'button',title:'Bis!',className:'reactgrid__item',onclick:()=>react('aplauso'),hidden:true},reactArt(REACT_BY.aplauso,34),el('span',{textContent:'Bis!'}))
-const barraItens=el('div',{className:'brincar'})
-$('#reactEmoji').prepend(barraItens)
 $('#reactEmoji').append(bis)
 function toggleReactGrid(open = rgrid.hidden) {
-  if(open)botoesBrincar(barraItens)
   bis.hidden=!me.aderecos?.includes('aplauso')
   closePops(open ? rgrid : null)
   rgrid.hidden = !open
@@ -7038,8 +7120,8 @@ function renderMic() {
 }
 /* ---------- Sussurrar: a voz vai só para uma pessoa ----------
    Quem sussurra silencia a faixa pública e envia um clone privado só para o alvo, e o "falando" (spk)
-   vai só para quem ouve. A sala vê a animação (mão em concha e orelha), a menos que a pessoa desligue nos ajustes.
-   Botão direito na poltrona > Sussurrar: fica ligado até parar (Esc ou o aviso). Segurar na poltrona: só enquanto segura. */
+   vai só para quem ouve. A sala vê o fio entre os dois, a menos que a pessoa desligue nos ajustes.
+   Segurar parado em alguém (na poltrona ou no retrato dentro do jogo): só enquanto segura. Subir trava; pelo cartão também fica ligado até parar. */
 function peersDaKey(key) { return [...peers].filter(([, p]) => p.key === key).map(([id]) => id) }
 function nomeDe(key) { return [...peers.values()].find(p => p.key === key)?.name || person(key)?.nome || 'Alguém' }
 function micTrack() { return mic?.stream.getAudioTracks()[0] || null }
@@ -7150,23 +7232,66 @@ function gotSussurro(d, peerId) {
   atualizaOuvir(); renderSussurro(); renderSeats()
 }
 function atualizaOuvir() { applyPeerVols(); applyAudioLevels(); updatePans() }
-// "psssst" sintetizado: chiado agudo que cresce e some
+// Dois toques agudos bem baixos, gravação que já existia. Só quem recebe ouve.
 function psst(key) {
-  const ac = mix.ac
-  if (!ac || prefs.sfx <= 0 || me.deaf) return
-  const t0 = ac.currentTime + .02, dur = .6
-  const buf = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), x = buf.getChannelData(0)
-  for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1
-  const src = ac.createBufferSource(); src.buffer = buf
-  const bp = new BiquadFilterNode(ac, { type: 'bandpass', frequency: 5600, Q: 1.4 })
-  const env = ac.createGain(), g = ac.createGain()
-  env.gain.setValueAtTime(0, t0)
-  env.gain.linearRampToValueAtTime(.55, t0 + .006); env.gain.exponentialRampToValueAtTime(.04, t0 + .05) // "p"
-  env.gain.linearRampToValueAtTime(.4, t0 + .2); env.gain.setValueAtTime(.4, t0 + .4); env.gain.exponentialRampToValueAtTime(.001, t0 + dur) // "sssst"
-  g.gain.value = 1.6 * personGain(key, 'effects')
-  src.connect(bp).connect(env).connect(g).connect(mix.sfx)
-  src.onended = () => g.disconnect()
-  src.start(t0)
+  if (!mix.ac || prefs.sfx <= 0 || me.deaf) return
+  const v = .55 * personGain(key, 'effects')
+  somRoleta('brilho', [mix.ac, mix.sfx], v, 1.5)
+  setTimeout(() => somRoleta('brilho', [mix.ac, mix.sfx], v, 1.9), 130)
+}
+
+// Cápsula ao lado do ponteiro enquanto segura. Subir o ponteiro trava o sussurro ligado.
+function abreCapsula(key,x,y){
+  fechaCapsula()
+  const trava=el('span',{className:'sus-capsula__trava'},icon('lock'),'Suba para travar')
+  capsula=el('div',{className:'sus-capsula',role:'status'},pfpImg(key,38),el('span',{className:'sus-capsula__txt'},el('b',{textContent:'Só '+nomeDe(key)+' ouve'}),el('small',{textContent:'Solte para voltar à sala'})),onda(el),trava)
+  ;(document.fullscreenElement||document.body).append(capsula)
+  capsula._y=y
+  const w=capsula.offsetWidth/2+10
+  capsula.style.left=Math.max(w,Math.min(innerWidth-w,x))+'px'
+  capsula.style.top=Math.max(92,Math.min(innerHeight-40,y-56))+'px'
+  medirVozes()
+}
+function moveCapsula(x,y){
+  if(!capsula||capsula.classList.contains('travou')||capsula._y-y<64||!sus)return
+  sus.modo='fixo'
+  capsula.classList.add('travou')
+  capsula.querySelector('small').textContent='Travado. Esc para parar'
+  capsula.querySelector('.sus-capsula__trava').remove()
+  somRoleta('escolhe',audioSala(),.35)
+  navigator.vibrate?.(12)
+  renderSussurro()
+}
+function fechaCapsula(){
+  const c=capsula
+  capsula=null
+  if(!c)return
+  c.classList.add('fecha')
+  setTimeout(()=>c.remove(),180)
+}
+
+// Dica do gesto ao parar o mouse em alguém, até a pessoa usar uma vez cada.
+function aprendeu(o){if(!prefs.gestos?.[o]){prefs.gestos={...prefs.gestos,[o]:1};savePrefs()}}
+{
+  let dica,espera
+  const sai=()=>{clearTimeout(espera);dica?.remove();dica=null}
+  document.addEventListener('pointerover',e=>{
+    if(e.pointerType!=='mouse'||(prefs.gestos?.sus&&prefs.gestos?.brinca))return
+    const no=e.target.closest?.('[data-cochicho]'), key=no?.dataset.cochicho
+    sai()
+    if(!room||!key||key===me.key||!peersDaKey(key).length)return
+    espera=setTimeout(()=>{
+      const r=no.getBoundingClientRect()
+      if(!r.width||roleta.aberta||capsula)return
+      dica=el('div',{className:'dica-gesto',ariaHidden:'true'},...(me.soJogar?[]:[el('span',{},icon('ear'),'Segure: sussurra')]),el('span',{},icon('hand'),'Arraste: brinca'))
+      ;(document.fullscreenElement||document.body).append(dica)
+      const w=dica.offsetWidth/2+8, abaixo=r.top<54
+      dica.style.left=Math.max(w,Math.min(innerWidth-w,r.left+r.width/2))+'px'
+      dica.style.top=(abaixo?r.bottom+10:r.top-42)+'px'
+    },380)
+  })
+  for(const ev of ['pointerdown','pointercancel','blur'])addEventListener(ev,sai,true)
+  document.addEventListener('pointerout',e=>{if(!e.relatedTarget?.closest?.('[data-cochicho]'))sai()})
 }
 
 // aviso no canto
@@ -7176,28 +7301,54 @@ function renderSussurro() {
   const pramim = [...sussurros].filter(([, k]) => k === me.key).map(([id]) => peers.get(id)?.key).filter(Boolean)
   const de = [...new Set(pramim)]
   for(const img of theater.querySelectorAll('.pfp[data-cochicho]'))img.classList.toggle('cine-ouvindo',img.dataset.cochicho===sus?.key || de.includes(img.dataset.cochicho))
-  if (!sus && !de.length) { susAviso.hidden = true; susAviso.replaceChildren(); return }
-  const b = (txt, ic, fn, cls = '') => { const x = el('button', { type: 'button', className: 'sus-aviso__btn ' + cls }, icon(ic), el('span', { textContent: txt })); x.addEventListener('click', fn); return x }
+  if(bordaSussurro.parentNode!==(document.fullscreenElement||document.body))(document.fullscreenElement||document.body).append(bordaSussurro)
+  bordaSussurro.classList.toggle('on',!!de.length)
+  if(!sus)fechaCapsula()
+  // Segurando, a cápsula ao lado do ponteiro já diz tudo.
+  const meu=sus && sus.modo==='fixo'
+  if (!meu && !de.length) { susAviso.hidden = true; susAviso.replaceChildren(); return }
+  const b = (txt, ic, fn) => { const x = el('button', { type: 'button', className: 'sus-aviso__btn' }, icon(ic), el('span', { textContent: txt })); if (fn) x.addEventListener('click', fn); return x }
   const linhas = []
-  if (sus && de.includes(sus.key)) {
-    linhas.push(el('p', {}, el('b', { textContent: `Cochichando com ${sus.nome}` }), el('small', { textContent: 'Só vocês dois se ouvem. A sala não escuta nada.' })),
-      b(sus.modo === 'segura' ? 'Solte para voltar' : 'Parar (Esc)', 'x', () => paraSussurro(), sus.modo === 'segura' ? 'off' : ''))
-  } else {
-    if (sus) linhas.push(el('p', {}, el('b', { textContent: `Sussurrando para ${sus.nome}` }), el('small', { textContent: sus.modo === 'segura' ? `Só ${sus.nome} ouve você enquanto você segura` : `Todo mundo continua aqui, mas só ${sus.nome} ouve você` })),
-      b(sus.modo === 'segura' ? 'Solte para voltar' : 'Parar (Esc)', 'x', () => paraSussurro(), sus.modo === 'segura' ? 'off' : ''))
-    for (const k of de) linhas.push(el('p', {}, el('b', { textContent: `${nomeDe(k)} está falando só com você` }), el('small', { textContent: 'Tá todo mundo na call, mas só você ouve o que chega no seu ouvido' })),
-      b('Responder no ouvido', 'ear', () => sussurrar(k, 'fixo')))
-  }
-  susAviso.replaceChildren(el('span', { className: 'sus-aviso__ic', textContent: '🤫' }), el('div', { className: 'sus-aviso__txt' }, ...linhas))
+  const texto = (t, s) => el('p', {}, el('b', { textContent: t }), el('small', { textContent: s }))
+  if (meu) linhas.push(texto(de.includes(sus.key) ? `Cochichando com ${sus.nome}` : `Só ${sus.nome} ouve você`, de.includes(sus.key) ? 'A sala não escuta nenhum dos dois.' : 'A sala não escuta nada do que você fala.'), b('Parar (Esc)', 'x', () => paraSussurro()))
+  for (const k of de) if (!meu || k !== sus.key) linhas.push(texto(`${nomeDe(k)} está falando só com você`, 'Mais ninguém ouve.'), ...(sus?.key === k ? [] : [botaoResponder(k, b)]))
+  susAviso.replaceChildren(el('span', { className: 'sus-aviso__ic' }, meu || !de[0] ? icon('ear') : pfpImg(de[0], 44)), el('div', { className: 'sus-aviso__txt' }, ...linhas))
   susAviso.classList.toggle('eu', !!sus)
+  const pai=document.fullscreenElement||theater
+  if(susAviso.parentNode!==pai)pai.append(susAviso)
   if (susAviso.hidden) { susAviso.hidden = false; susAviso.classList.remove('entra'); void susAviso.offsetWidth; susAviso.classList.add('entra') }
+}
+// Segurar responde só enquanto segura; um toque rápido deixa ligado.
+function botaoResponder(k, b) {
+  const x = b('Segure para responder', 'ear')
+  x.addEventListener('pointerdown', e => {
+    if (e.button) return
+    e.preventDefault()
+    const t = performance.now()
+    sussurrar(k, 'segura')
+    if (sus?.key !== k) return
+    abreCapsula(k, e.clientX, e.clientY)
+    const move = m => moveCapsula(m.clientX, m.clientY)
+    const solta = () => {
+      removeEventListener('pointermove', move, true)
+      for (const ev of ['pointerup', 'pointercancel', 'blur']) removeEventListener(ev, solta, true)
+      const fica = capsula?.classList.contains('travou') || performance.now() - t < 280
+      fechaCapsula()
+      if (sus?.key !== k) return
+      if (fica) { sus.modo = 'fixo'; renderSussurro() } else if (sus.modo === 'segura') paraSussurro()
+    }
+    addEventListener('pointermove', move, true)
+    for (const ev of ['pointerup', 'pointercancel', 'blur']) addEventListener(ev, solta, true)
+  })
+  x.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sussurrar(k, 'fixo') } })
+  return x
 }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || !sus || sus.modo !== 'fixo' || e.target.closest?.('input, textarea, [contenteditable]')) return
   paraSussurro()
 })
 
-// animação nas poltronas: quem sussurra se inclina com a mão em concha; quem ouve ganha uma orelha que pulsa com a voz
+// Na sala e no jogo: quem sussurra se inclina, um fio liga os dois e a luz de quem fala segue a voz
 function pintaSussurros() {
   const pares = [...sussurros].map(([id, para]) => ({ de: peers.get(id)?.key, para, fala: !!peers.get(id)?.speaking })).filter(x => x.de && x.para)
   if (sus) pares.push({ de: me.key, para: sus.key, fala: me.speaking })
@@ -7216,20 +7367,23 @@ function pintaSussurros() {
       const alvo = seatNodes.get(a.para)
       const lado = alvo && alvo.getBoundingClientRect().left < node.getBoundingClientRect().left ? 'e' : 'd'
       node.dataset.susLado = lado
-      if (!concha) node.append(concha = el('span', { className: 'seat__concha', ariaHidden: 'true' }, el('span', { className: 'seat__mao', textContent: '✋' }), el('i', { textContent: 'psst' }), el('i', { textContent: 'psst' })))
+      if (!concha) node.append(concha = el('span', { className: 'seat__concha', ariaHidden: 'true' }, icon('megaphone')))
     } else { delete node.dataset.susLado; concha?.remove() }
     if (o) {
       const quem = seatNodes.get(o.de)
       node.dataset.susOuvido = quem && quem.getBoundingClientRect().left < node.getBoundingClientRect().left ? 'e' : 'd'
-      if (!orelha) node.append(orelha = el('span', { className: 'seat__orelha', ariaHidden: 'true', textContent: '👂' }))
+      if (!orelha) node.append(orelha = el('span', { className: 'seat__orelha', ariaHidden: 'true' }, icon('ear')))
     } else { delete node.dataset.susOuvido; orelha?.remove() }
   })
+  fios(pares.map(x=>({de:x.de,para:x.para,fala:x.fala})))
 }
-// segurar na poltrona de alguém: sussurra enquanto segura (o clique que vem depois não abre o menu)
+// segurar na poltrona ou no retrato de alguém: abre a roleta (o clique que vem depois não abre o cartão)
 instalarGesto({
-  pode:key=>!me.soJogar && key!==me.key && !sus && [...peers.values()].some(p=>p.key===key && !p.soJogar),
-  inicio:key=>{closePops(); sussurrar(key,'segura')},
-  fim:key=>{if(sus?.key===key && sus.modo==='segura')paraSussurro()}
+  pode:key=>!!room && key!==me.key && [...peers.values()].some(p=>p.key===key && !p.saindo),
+  inicio:(key,x,y)=>{closePops();bolha.sair();aquecer(audioSala());roleta.abrir(key,x,y,{segurando:true,titulo:nomeDe(key)})},
+  mover:(x,y)=>roleta.mover(x,y),
+  fim:(key,x,y)=>roleta.soltar(x,y),
+  cancelar:()=>roleta.cancelar()
 })
 
 const toggleMute = () => { if (me.soJogar) return toast('Entre na call para usar o microfone'); if (micTest) stopMicTest(false); if (me.deaf) setDeaf(false); return mic ? setMuted(!me.muted) : micOn() }
@@ -7258,6 +7412,7 @@ $('#btnDeaf').addEventListener('click', () => setDeaf(!me.deaf))
 let lastActive = Date.now(), hiddenSince = 0
 ;['pointermove', 'keydown', 'pointerdown'].forEach(ev => addEventListener(ev, () => { lastActive = Date.now(); if (me.away) checkAway() }, { passive: true }))
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && hiddenSince && Date.now() - hiddenSince > 45e3) setTimeout(() => cenaLocal('voltaAba'), 900)
   hiddenSince = document.hidden ? Date.now() : 0; lastActive = Date.now()
   if (me.hidden !== document.hidden) { me.hidden = document.hidden; sendHello(); renderSeats() } // aba escondida → celular no colo
   checkAway()

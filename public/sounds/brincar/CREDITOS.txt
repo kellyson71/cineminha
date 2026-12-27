@@ -1,0 +1,15 @@
+Sons das brincadeiras. Todos são gravações existentes, só recortadas.
+
+Freesound (CC0)
+  lanca          "Swinging staff whoosh (strong) 04", Nightflame   https://freesound.org/people/Nightflame/sounds/422513/
+  graos          "PlasticBall_In_Cooler_12", loganzsound           https://freesound.org/people/loganzsound/sounds/774206/
+  grao0..3       "ping_pong_1", mazbord                            https://freesound.org/people/mazbord/sounds/622626/
+  neve           "Hiking Boot Footsteps on Grass", Fission9        https://freesound.org/s/521587/
+Kenney (CC0), "Impact Sounds" e "Interface Sounds"                 https://kenney.nl
+  soco, molhado, tampa, alerta, cura, bau, abre, passa, escolhe, combo
+Pixabay (Pixabay Content License)                                  https://pixabay.com/sound-effects/
+  lanca-leve, sino-doce, clique, pop, brilho, vidro
+Tema de sons freedesktop.org (CC BY-SA 3.0 / CC BY 3.0)
+  camera         camera-shutter
+Tema Ocean, KDE, Guilherme Marçal Silva (CC BY-SA 4.0)
+  campainha      bell-window-system
